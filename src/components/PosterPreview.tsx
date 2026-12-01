@@ -1,6 +1,6 @@
 /**
  * [INPUT]: depends on lucide-react icons
- * [OUTPUT]: exports PosterPreview live canvas image preview component with slide navigation, drag-and-drop upload, hover double-click copy cue, pulse badge, and live social feed frame preview
+ * [OUTPUT]: exports PosterPreview live canvas image preview stage with floating glass HUD dock, slide navigation, drag-and-drop upload, hover double-click copy cue, pulse badge, and social feed preview
  * [POS]: left-pane live poster preview stage inside components/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -16,6 +16,7 @@ import {
   Loader2,
   MessageCircle,
   MoveVertical,
+  Smartphone,
 } from 'lucide-react';
 
 interface PosterPreviewProps {
@@ -74,7 +75,7 @@ export function PosterPreview({
 
   return (
     <div
-      className="relative flex h-full min-h-0 flex-1 flex-col items-center justify-center overflow-hidden bg-[#F1EDE5] p-5 md:p-7"
+      className="joka-stage-bg relative flex h-full min-h-0 flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border border-white/85 p-4 shadow-[0_10px_32px_-14px_rgba(45,29,88,0.08)] md:p-6"
       onDragEnter={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault();
@@ -100,8 +101,8 @@ export function PosterPreview({
       }}
     >
       {dragging && (
-        <div className="pointer-events-none absolute inset-4 z-20 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-orange-500 bg-white/85 text-orange-800 backdrop-blur-xs">
-          <ImagePlus size={26} />
+        <div className="pointer-events-none absolute inset-4 z-20 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#7C3AED] bg-white/88 text-[#6D28D9] shadow-xl backdrop-blur-md">
+          <ImagePlus size={28} />
           <p className="text-[13px] font-semibold">松开即可将图片嵌入海报</p>
         </div>
       )}
@@ -113,7 +114,7 @@ export function PosterPreview({
             aria-label="上一张"
             disabled={slideIndex <= 0}
             onClick={onPrevSlide}
-            className="absolute left-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-stone-200/90 bg-white/90 text-stone-700 shadow-sm transition hover:bg-white disabled:opacity-30"
+            className="absolute left-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/90 bg-white/90 text-[#181426] shadow-[0_8px_20px_-6px_rgba(45,29,88,0.18)] backdrop-blur-md transition hover:scale-105 hover:bg-white disabled:opacity-30"
           >
             <ChevronLeft size={16} />
           </button>
@@ -121,27 +122,27 @@ export function PosterPreview({
 
         {previewUrl ? (
           feedMode ? (
-            <div className="my-auto w-full max-w-[330px] overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl">
+            <div className="my-auto w-full max-w-[330px] overflow-hidden rounded-2xl border border-[#E6E3F0] bg-white shadow-[0_24px_56px_-16px_rgba(45,29,88,0.24)]">
               <div className="flex items-center gap-2 px-3 py-2.5">
-                <span className="h-6 w-6 rounded-full bg-gradient-to-br from-orange-400 to-rose-400" />
-                <span className="text-[12px] font-semibold text-stone-800">
+                <span className="h-6 w-6 rounded-full bg-[#7C3AED]" />
+                <span className="text-[12px] font-semibold text-[#181426]">
                   信息流预览
                 </span>
-                <span className="ml-auto rounded-full bg-stone-100 px-2 py-0.5 text-[10px] text-stone-500">
+                <span className="ml-auto rounded-full bg-[#F5F4FA] px-2 py-0.5 text-[10px] font-medium text-[#57506E]">
                   双击复制
                 </span>
               </div>
-              <div className="bg-stone-50">
+              <div className="bg-[#F8F7FC]">
                 <img
                   src={previewUrl}
                   alt="信息流预览图"
                   onDoubleClick={handleImgDoubleClick}
-                  className={`max-h-[calc(100vh-290px)] w-full cursor-pointer object-contain transition-transform duration-200 ${
+                  className={`max-h-[calc(100vh-310px)] w-full cursor-pointer object-contain transition-transform duration-200 ${
                     copyPulse ? 'scale-[0.98]' : 'scale-100'
                   }`}
                 />
               </div>
-              <div className="flex items-center justify-between px-3.5 py-2.5 text-stone-500">
+              <div className="flex items-center justify-between px-3.5 py-2.5 text-[#57506E]">
                 <div className="flex items-center gap-3.5">
                   <span className="inline-flex items-center gap-1 text-[11px]">
                     <Heart size={13} />
@@ -161,28 +162,28 @@ export function PosterPreview({
                 src={previewUrl}
                 alt="文字海报预览"
                 onDoubleClick={handleImgDoubleClick}
-                className={`max-h-[calc(100vh-175px)] w-auto max-w-full cursor-pointer rounded-xl object-contain shadow-[0_22px_60px_-15px_rgba(24,20,16,0.28)] ring-1 ring-black/5 transition-transform duration-200 ${
+                className={`max-h-[calc(100vh-195px)] w-auto max-w-full cursor-pointer rounded-xl object-contain shadow-[0_26px_64px_-18px_rgba(32,20,68,0.28),0_4px_16px_-4px_rgba(32,20,68,0.10)] ring-1 ring-[#181426]/6 transition-transform duration-200 ${
                   copyPulse ? 'scale-[0.985]' : 'scale-100'
                 }`}
               />
               <span
-                className={`pointer-events-none absolute bottom-3 right-3 rounded-full bg-stone-900/75 px-2.5 py-0.5 text-[10px] font-medium text-white shadow-sm ring-1 ring-white/15 backdrop-blur-xs transition-opacity duration-150 ${
+                className={`pointer-events-none absolute bottom-3 right-3 rounded-full bg-[#1B1530]/80 px-2.5 py-0.5 text-[10px] font-medium text-white shadow-sm ring-1 ring-white/15 backdrop-blur-md transition-opacity duration-150 ${
                   copyPulse ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'
                 }`}
               >
                 双击复制
               </span>
               {copyPulse && (
-                <span className="pointer-events-none absolute inline-flex items-center gap-1 rounded-full bg-stone-900/90 px-3 py-1 text-[12px] font-semibold text-white shadow-lg ring-1 ring-white/15 backdrop-blur-xs">
-                  <Check size={13} className="text-emerald-400" />
+                <span className="pointer-events-none absolute inline-flex items-center gap-1.5 rounded-full bg-[#1B1530]/92 px-3.5 py-1.5 text-[12px] font-semibold text-white shadow-xl ring-1 ring-white/15 backdrop-blur-md">
+                  <Check size={13} className="text-[#02CBDA]" />
                   <span>已复制</span>
                 </span>
               )}
             </div>
           )
         ) : (
-          <div className="flex items-center gap-2 text-sm text-stone-500">
-            <Loader2 size={16} className="animate-spin" />
+          <div className="flex items-center gap-2 text-sm text-[#57506E]">
+            <Loader2 size={16} className="animate-spin text-[#7C3AED]" />
             <span>正在排版渲染…</span>
           </div>
         )}
@@ -193,7 +194,7 @@ export function PosterPreview({
             aria-label="下一张"
             disabled={slideIndex >= slideTotal - 1}
             onClick={onNextSlide}
-            className="absolute right-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-stone-200/90 bg-white/90 text-stone-700 shadow-sm transition hover:bg-white disabled:opacity-30"
+            className="absolute right-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/90 bg-white/90 text-[#181426] shadow-[0_8px_20px_-6px_rgba(45,29,88,0.18)] backdrop-blur-md transition hover:scale-105 hover:bg-white disabled:opacity-30"
           >
             <ChevronRight size={16} />
           </button>
@@ -201,7 +202,7 @@ export function PosterPreview({
       </div>
 
       {slideTotal > 1 && (
-        <div className="mt-2.5 flex items-center gap-1.5">
+        <div className="mt-2 flex items-center gap-1.5">
           {Array.from({ length: slideTotal }).map((_, idx) => (
             <button
               key={idx}
@@ -210,28 +211,29 @@ export function PosterPreview({
               onClick={() => onSelectSlide(idx)}
               className={`h-1.5 rounded-full transition-all ${
                 idx === slideIndex
-                  ? 'w-5 bg-stone-800'
-                  : 'w-1.5 bg-stone-400/50 hover:bg-stone-500'
+                  ? 'w-5 bg-[#7C3AED]'
+                  : 'w-1.5 bg-[#C9C3DE] hover:bg-[#9E95BE]'
               }`}
             />
           ))}
         </div>
       )}
 
-      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-stone-500">
+      {/* 底部悬浮毛玻璃 HUD Dock */}
+      <div className="mt-2.5 flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-white/85 bg-white/85 px-2.5 py-1.5 text-[11px] text-[#57506E] shadow-[0_10px_28px_-10px_rgba(45,29,88,0.16)] backdrop-blur-xl">
         {slideTotal > 1 && (
-          <span className="rounded-full bg-stone-900 px-2.5 py-0.5 font-semibold text-white">
+          <span className="rounded-full bg-[#181426] px-2.5 py-0.5 font-semibold text-white">
             第 {slideIndex + 1} / {slideTotal} 张
           </span>
         )}
         {pixelWidth > 0 && (
-          <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-medium text-stone-600 ring-1 ring-stone-200/80">
-            {pixelWidth} × {pixelHeight} px
+          <span className="rounded-full bg-[#F5F4FA] px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0]">
+            {pixelWidth} × {pixelHeight}
           </span>
         )}
-        <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-medium text-stone-600 ring-1 ring-stone-200/80">
+        <span className="rounded-full bg-[#F5F4FA] px-2.5 py-0.5 font-medium text-[#57506E] ring-1 ring-[#E6E3F0]">
           {fontBusy ? (
-            <span className="inline-flex items-center gap-1 text-orange-600">
+            <span className="inline-flex items-center gap-1 text-[#7C3AED]">
               <Loader2 size={11} className="animate-spin" />
               正在按需加载「{fontName}」字形…
             </span>
@@ -242,20 +244,21 @@ export function PosterPreview({
         <button
           type="button"
           onClick={() => setFeedMode((f) => !f)}
-          className={`rounded-full px-2.5 py-0.5 font-medium ring-1 transition ${
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ring-1 transition ${
             feedMode
-              ? 'bg-stone-900 text-white ring-stone-900'
-              : 'bg-white/80 text-stone-600 ring-stone-200/80 hover:bg-white'
+              ? 'bg-[#181426] text-white ring-[#181426]'
+              : 'bg-white text-[#57506E] ring-[#E6E3F0] hover:bg-[#F7F6FC] hover:text-[#181426]'
           }`}
         >
-          {feedMode ? '退出信息流' : '信息流预览'}
+          <Smartphone size={11} />
+          <span>{feedMode ? '退出信息流' : '信息流预览'}</span>
         </button>
         {truncated && slideTotal === 1 && (
           <>
             <button
               type="button"
               onClick={onSwitchAutoRatio}
-              className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800 ring-1 ring-amber-300 transition hover:bg-amber-200"
+              className="inline-flex items-center gap-1 rounded-full bg-[#EFFBFD] px-2.5 py-0.5 font-medium text-[#0E7490] ring-1 ring-[#A5F3FC] transition hover:bg-[#CFFAFE]"
             >
               <MoveVertical size={11} aria-hidden="true" />
               <span>切至自适应长图</span>
@@ -263,7 +266,7 @@ export function PosterPreview({
             <button
               type="button"
               onClick={onSwitchCarouselMode}
-              className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-0.5 font-medium text-orange-800 ring-1 ring-orange-300 transition hover:bg-orange-200"
+              className="inline-flex items-center gap-1 rounded-full bg-[#F5F0FF] px-2.5 py-0.5 font-medium text-[#6D28D9] ring-1 ring-[#DDD6FE] transition hover:bg-[#EDE9FE]"
             >
               <Layers size={11} aria-hidden="true" />
               <span>拆为多图组图</span>

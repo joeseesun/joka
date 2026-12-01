@@ -1,6 +1,6 @@
 /**
  * [INPUT]: depends on defineConfig from mygo-cli
- * [OUTPUT]: exports the MyGo app config: name, identifier, dev/build commands, macOS Info.plist
+ * [OUTPUT]: exports the MyGo app config: name, identifier, dev/build commands, macOS Info.plist, Developer ID signing, and notarization profile
  * [POS]: the app's packaging contract. `mygo dev` and `mygo build` read it; main.go never does.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -19,6 +19,10 @@ export default defineConfig({
   bindings: "src/mygo.ts",
   out: "build",
   macos: {
+    signingIdentity: "Developer ID Application: xiangyang qiao (BRCU3DPFH4)",
+    notarize: {
+      keychainProfile: "notary",
+    },
     infoPlist: {
       // A menu bar app: no Dock icon, no entry in the app switcher.
       LSUIElement: true,

@@ -1,0 +1,22 @@
+{
+  "name": "Joka · 文字海报工作室",
+  "short_name": "Joka",
+  "description": "选中任意文字，按快捷键即成高清文字海报的桌面工作室。",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafafd",
+  "theme_color": "#7c3aed",
+  "icons": [
+    {
+      "src": "/assets/app-icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

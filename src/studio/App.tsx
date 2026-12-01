@@ -695,7 +695,7 @@ export default function App() {
   );
 
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-[#F1EDE5] text-stone-900">
+    <div className="flex h-screen w-full flex-col gap-2 overflow-hidden bg-[#F5F4FA] p-2 text-[#181426] md:gap-2.5 md:p-2.5">
       <StudioHeader
         themeName={activeTheme.name}
         ratioName={activeRatio.name}
@@ -718,7 +718,7 @@ export default function App() {
         <AccessBanner status={nativeStatus} onChanged={refreshStatus} />
       )}
 
-      <main className="flex min-h-0 flex-1 flex-col md:flex-row">
+      <main className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-2.5">
         <PosterPreview
           previewUrl={previewUrl}
           pixelWidth={dimensions.width}

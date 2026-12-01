@@ -1,31 +1,14 @@
 /**
  * [INPUT]: depends on types from ../core/types, DEFAULT_TYPOGRAPHY/POSTER_RATIOS/POSTER_THEMES/THEME_CATEGORIES from ../core/themes, goldenSentence helpers, AuthorPanel, BackgroundPicker, CraftPanel, FontPicker, SavedLooksBar, TypographyTab
- * [OUTPUT]: exports ControlPanel component with progressive disclosure across 4 tabs (style, font, content with inline code & callout tools, typography); the style tab orders ratio → theme → collapsed 高级设置 (background, craft, saved looks)
- * [POS]: right-hand studio control panel inside components/
+ * [OUTPUT]: exports ControlPanel floating prism inspector with progressive disclosure across 4 tabs (style, font, content, typography)
+ * [POS]: right-hand floating studio inspector panel inside components/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useMemo, useRef, useState } from 'react';
 import {
-  Bold,
-  BookmarkPlus,
-  ChevronDown,
-  ClipboardPaste,
-  Code,
-  Download,
-  Eraser,
-  FileText,
-  Heading1,
-  Highlighter,
-  Languages,
-  Lightbulb,
-  List,
-  Palette,
-  Quote,
-  Scissors,
-  Sliders,
-  Sparkles,
-  Type as TypeIcon,
-  Wand2,
+  Bold, BookmarkPlus, Check, ChevronDown, ClipboardPaste, Code, Download,
+  Eraser, FileText, Heading1, Highlighter, Languages, Lightbulb, List,
+  Palette, Quote, Scissors, Sliders, Sparkles, Type as TypeIcon, Wand2,
 } from 'lucide-react';
 import type {
   AuthorProfile,
@@ -107,6 +90,14 @@ const TABS: { id: ControlTabId; label: string; icon: typeof Palette }[] = [
   { id: 'content', label: '内容', icon: FileText },
   { id: 'typography', label: '排版', icon: Sliders },
 ];
+
+const RATIO_BOX: Record<string, string> = {
+  '3:4': 'h-3.5 w-2.5',
+  '9:16': 'h-4 w-2',
+  '1:1': 'h-3 w-3',
+  '4:3': 'h-2.5 w-3.5',
+  auto: 'h-4 w-2.5 border-dashed',
+};
 
 function getThemeSwatchBackground(th: PosterTheme): string {
   if (th.meshColors) {
@@ -292,34 +283,36 @@ export function ControlPanel({
   };
 
   return (
-    <aside className="flex min-h-0 w-full flex-1 flex-col border-t border-stone-200/80 bg-white md:h-full md:w-[392px] md:flex-none md:border-t-0 md:border-l lg:w-[416px]">
-      <nav className="grid grid-cols-4 gap-1 border-b border-stone-200/80 bg-stone-50/70 p-2">
-        {TABS.map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-[12px] font-medium transition ${
-                active
-                  ? 'bg-white text-stone-900 shadow-xs ring-1 ring-stone-200/80'
-                  : 'text-stone-500 hover:bg-stone-100 hover:text-stone-800'
-              }`}
-            >
-              <Icon size={13} />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+    <aside className="flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-2xl border border-white/85 bg-white/92 shadow-[0_12px_36px_-12px_rgba(45,29,88,0.10)] backdrop-blur-xl md:h-full md:w-[400px] md:flex-none lg:w-[424px]">
+      <div className="border-b border-[#ECE9F5] px-3 py-2.5">
+        <nav className="grid grid-cols-4 gap-1 rounded-xl bg-[#F2F0F9] p-1">
+          {TABS.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12px] font-medium transition ${
+                  active
+                    ? 'bg-white font-semibold text-[#181426] shadow-[0_2px_8px_-2px_rgba(45,29,88,0.14)] ring-1 ring-[#E6E3F0]/80'
+                    : 'text-[#57506E] hover:text-[#181426]'
+                }`}
+              >
+                <Icon size={13} className={active ? 'text-[#7C3AED]' : ''} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {tab === 'style' && (
           <>
             <section className="space-y-2">
-              <h3 className="text-[12px] font-semibold tracking-wide text-stone-500">
+              <h3 className="text-[12px] font-semibold tracking-wide text-[#57506E]">
                 画布比例
               </h3>
               <div className="grid grid-cols-5 gap-1.5">
@@ -334,16 +327,28 @@ export function ControlPanel({
                       onClick={() =>
                         onChangePrefs((p) => ({ ...p, ratioId: r.id as PosterRatioId }))
                       }
-                      className={`min-w-0 rounded-lg border px-1 py-1.5 text-center transition ${
+                      className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-center transition ${
                         active
-                          ? 'border-orange-600 bg-orange-50/60 ring-1 ring-orange-600/20'
-                          : 'border-stone-200 bg-white hover:border-stone-300'
+                          ? 'border-[#7C3AED] bg-[#F5F0FF] ring-1 ring-[#7C3AED]/20'
+                          : 'border-[#E6E3F0] bg-white hover:border-[#D4CEE6] hover:bg-[#F9F8FD]'
                       }`}
                     >
-                      <span className="block text-[12px] font-semibold tabular-nums text-stone-900">
+                      <span className="flex h-4 items-center justify-center">
+                        <span
+                          aria-hidden="true"
+                          className={`rounded-[3px] border-[1.5px] ${RATIO_BOX[r.id] ?? 'h-3 w-3'} ${
+                            active ? 'border-[#7C3AED] bg-[#7C3AED]/12' : 'border-[#A39BB9]'
+                          }`}
+                        />
+                      </span>
+                      <span
+                        className={`block text-[11.5px] font-semibold tabular-nums ${
+                          active ? 'text-[#6D28D9]' : 'text-[#181426]'
+                        }`}
+                      >
                         {r.id === 'auto' ? '长图' : r.id}
                       </span>
-                      <span className="block truncate text-[10px] text-stone-400">
+                      <span className="block w-full truncate text-[9.5px] text-[#8C85A3]">
                         {r.id === 'auto' ? '自适应' : r.platformHint.split('/')[0]?.trim()}
                       </span>
                     </button>
@@ -353,7 +358,7 @@ export function ControlPanel({
             </section>
 
             <section className="space-y-3">
-              <h3 className="text-[12px] font-semibold tracking-wide text-stone-500">
+              <h3 className="text-[12px] font-semibold tracking-wide text-[#57506E]">
                 版式（{POSTER_THEMES.length} 款）
               </h3>
               <div className="flex flex-wrap gap-1.5">
@@ -362,8 +367,8 @@ export function ControlPanel({
                   onClick={() => setThemeCat('all')}
                   className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
                     themeCat === 'all'
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                      ? 'bg-[#181426] text-white shadow-2xs'
+                      : 'bg-[#F3F1FA] text-[#57506E] hover:bg-[#EAE6F6] hover:text-[#181426]'
                   }`}
                 >
                   全部 ({POSTER_THEMES.length})
@@ -375,8 +380,8 @@ export function ControlPanel({
                     onClick={() => setThemeCat(c.id)}
                     className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
                       themeCat === c.id
-                        ? 'bg-stone-900 text-white'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                        ? 'bg-[#181426] text-white shadow-2xs'
+                        : 'bg-[#F3F1FA] text-[#57506E] hover:bg-[#EAE6F6] hover:text-[#181426]'
                     }`}
                   >
                     {c.label}
@@ -407,14 +412,22 @@ export function ControlPanel({
                           },
                         }))
                       }
-                      className={`flex w-full items-center gap-2.5 rounded-xl border p-2 text-left transition ${
+                      className={`relative flex w-full items-center gap-2.5 rounded-xl border p-2 text-left transition ${
                         active
-                          ? 'border-orange-600 bg-orange-50/50 ring-1 ring-orange-600/20'
-                          : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50'
+                          ? 'border-[#7C3AED] bg-[#F6F2FF] shadow-[0_6px_16px_-8px_rgba(124,58,237,0.32)] ring-1 ring-[#7C3AED]/20'
+                          : 'border-[#E6E3F0] bg-white hover:border-[#D4CEE6] hover:bg-[#F9F8FD]'
                       }`}
                     >
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#7C3AED] text-white"
+                        >
+                          <Check size={9} strokeWidth={3} />
+                        </span>
+                      )}
                       <span
-                        className="relative flex h-11 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-black/10 shadow-2xs"
+                        className="relative flex h-11 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-black/10 shadow-[0_4px_10px_-4px_rgba(24,20,38,0.22)]"
                         style={{ background: swatchBg }}
                       >
                         {th.surface && (
@@ -434,11 +447,11 @@ export function ControlPanel({
                           style={{ backgroundColor: th.accent }}
                         />
                       </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-[13px] font-semibold text-stone-900">
+                      <div className="min-w-0 pr-3">
+                        <p className="truncate text-[13px] font-semibold text-[#181426]">
                           {th.name}
                         </p>
-                        <p className="truncate text-[11px] text-stone-500">
+                        <p className="truncate text-[11px] text-[#8C85A3]">
                           {th.styleTag}
                         </p>
                       </div>
@@ -448,8 +461,8 @@ export function ControlPanel({
               </div>
             </section>
 
-            <div className="space-y-2.5 border-t border-stone-200/80 pt-4">
-              <h3 className="text-[12px] font-semibold tracking-wide text-stone-500">
+            <div className="space-y-2.5 border-t border-[#ECE9F5] pt-4">
+              <h3 className="text-[12px] font-semibold tracking-wide text-[#57506E]">
                 高级设置
               </h3>
               <BackgroundPicker
@@ -487,7 +500,7 @@ export function ControlPanel({
                       setSavingLookOpen((prev) => !prev);
                       setImportingLookOpen(false);
                     }}
-                    className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC] hover:text-[#181426]"
                   >
                     <BookmarkPlus size={11} />
                     <span>收藏当前</span>
@@ -498,7 +511,7 @@ export function ControlPanel({
                       setImportingLookOpen((prev) => !prev);
                       setSavingLookOpen(false);
                     }}
-                    className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC] hover:text-[#181426]"
                   >
                     <Download size={11} />
                     <span>导入配方码</span>
@@ -538,14 +551,14 @@ export function ControlPanel({
           <div className="space-y-4">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-[12px] font-semibold text-stone-700">
+                <label className="text-[12px] font-semibold text-[#181426]">
                   直接输入 / Markdown 排版
                 </label>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={onPolishText}
-                    className="inline-flex items-center gap-1 rounded-md border border-orange-200 bg-orange-50 px-2 py-1 text-[11px] font-medium text-orange-800 hover:bg-orange-100"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#DDD6FE] bg-[#F5F0FF] px-2 py-1 text-[11px] font-medium text-[#6D28D9] transition hover:bg-[#EDE9FE]"
                   >
                     <Wand2 size={11} />
                     <span>润色</span>
@@ -553,7 +566,7 @@ export function ControlPanel({
                   <button
                     type="button"
                     onClick={() => void handlePasteText()}
-                    className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-600 hover:bg-stone-100"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#57506E] transition hover:bg-[#F7F6FC] hover:text-[#181426]"
                   >
                     <ClipboardPaste size={11} />
                     <span>粘贴</span>
@@ -561,7 +574,7 @@ export function ControlPanel({
                   <button
                     type="button"
                     onClick={handleClearText}
-                    className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#8C85A3] transition hover:bg-[#F7F6FC] hover:text-[#181426]"
                   >
                     <Eraser size={11} />
                     <span>清空</span>
@@ -569,12 +582,12 @@ export function ControlPanel({
                 </div>
               </div>
 
-              <div className="space-y-1.5 rounded-xl border border-stone-200 bg-stone-50 p-1.5">
+              <div className="space-y-1.5 rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-1.5">
                 <div className="flex flex-wrap items-center gap-1">
                   <button
                     type="button"
                     onClick={() => toggleLinePrefix('# ')}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-white hover:shadow-2xs"
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
                   >
                     <Heading1 size={12} />
                     <span>标题</span>
@@ -582,7 +595,7 @@ export function ControlPanel({
                   <button
                     type="button"
                     onClick={() => wrapSelection('**', '请先选中需要加粗的词句')}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-white hover:shadow-2xs"
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
                   >
                     <Bold size={12} />
                     <span>加粗</span>
@@ -590,7 +603,7 @@ export function ControlPanel({
                   <button
                     type="button"
                     onClick={() => wrapSelection('==', '请先选中需要荧光高亮的词句')}
-                    className="inline-flex items-center gap-1 rounded-lg bg-amber-100/90 px-2 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-200"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#F4F0FF] px-2 py-1 text-[11px] font-semibold text-[#6D28D9] ring-1 ring-[#DDD6FE] transition hover:bg-[#EAE2FF]"
                   >
                     <Highlighter size={12} />
                     <span>高亮</span>
@@ -598,7 +611,7 @@ export function ControlPanel({
                   <button
                     type="button"
                     onClick={() => toggleLinePrefix('> ')}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-white hover:shadow-2xs"
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
                   >
                     <Quote size={12} />
                     <span>引用</span>
@@ -606,7 +619,7 @@ export function ControlPanel({
                   <button
                     type="button"
                     onClick={() => toggleLinePrefix('- ')}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-white hover:shadow-2xs"
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
                   >
                     <List size={12} />
                     <span>列表</span>
@@ -614,7 +627,7 @@ export function ControlPanel({
                   <button
                     type="button"
                     onClick={() => setMoreSyntaxOpen((v) => !v)}
-                    className="ml-auto inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium text-stone-500 hover:bg-white hover:text-stone-800"
+                    className="ml-auto inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium text-[#57506E] hover:bg-white hover:text-[#181426]"
                   >
                     <span>更多</span>
                     <ChevronDown
@@ -625,14 +638,14 @@ export function ControlPanel({
                 </div>
 
                 {moreSyntaxOpen && (
-                  <div className="flex flex-wrap items-center gap-1.5 border-t border-stone-200/70 pt-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-[#E6E3F0] pt-1.5">
                     <button
                       type="button"
                       onClick={() => setSentencePickerOpen((v) => !v)}
                       className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium ring-1 transition ${
                         sentencePickerOpen
-                          ? 'bg-amber-100 text-amber-900 ring-amber-300'
-                          : 'bg-white text-stone-700 ring-stone-200/70 hover:bg-stone-100'
+                          ? 'bg-[#F5F0FF] text-[#6D28D9] ring-[#C4B5FD]'
+                          : 'bg-white text-[#57506E] ring-[#E6E3F0] hover:bg-[#F9F8FD]'
                       }`}
                     >
                       <Sparkles size={12} />
@@ -641,7 +654,7 @@ export function ControlPanel({
                     <button
                       type="button"
                       onClick={() => toggleLinePrefix(':: ')}
-                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 ring-1 ring-stone-200/70 hover:bg-stone-100"
+                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
                     >
                       <Languages size={12} />
                       <span>双语原文 (::)</span>
@@ -651,7 +664,7 @@ export function ControlPanel({
                       onClick={() =>
                         wrapSelection('`', '请先选中需要标为代码的词句')
                       }
-                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 ring-1 ring-stone-200/70 hover:bg-stone-100"
+                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
                     >
                       <Code size={12} />
                       <span>行内代码</span>
@@ -659,7 +672,7 @@ export function ControlPanel({
                     <button
                       type="button"
                       onClick={insertCalloutBlock}
-                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 ring-1 ring-stone-200/70 hover:bg-stone-100"
+                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
                     >
                       <Lightbulb size={12} />
                       <span>提示卡片</span>
@@ -667,7 +680,7 @@ export function ControlPanel({
                     <button
                       type="button"
                       onClick={insertSlideBreak}
-                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 ring-1 ring-stone-200/70 hover:bg-stone-100"
+                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
                     >
                       <Scissors size={12} />
                       <span>插入分页 (===)</span>
@@ -677,8 +690,8 @@ export function ControlPanel({
               </div>
 
               {sentencePickerOpen && highlightSentences.length > 0 && (
-                <div className="space-y-1.5 rounded-xl border border-amber-200/80 bg-amber-50/50 p-2.5">
-                  <div className="flex items-center justify-between text-[11px] text-amber-900">
+                <div className="space-y-1.5 rounded-xl border border-[#DDD6FE] bg-[#F7F4FF] p-2.5">
+                  <div className="flex items-center justify-between text-[11px] text-[#6D28D9]">
                     <span className="font-semibold">点击句子切换 ==高亮==</span>
                     <button
                       type="button"
@@ -701,8 +714,8 @@ export function ControlPanel({
                         }
                         className={`max-w-full truncate rounded-lg border px-2 py-1 text-left text-[11px] transition ${
                           s.highlighted
-                            ? 'border-amber-400 bg-amber-200/80 font-semibold text-amber-950'
-                            : 'border-stone-200 bg-white text-stone-600 hover:border-amber-300'
+                            ? 'border-[#7C3AED] bg-[#EDE9FE] font-semibold text-[#4C1D95]'
+                            : 'border-[#E6E3F0] bg-white text-[#57506E] hover:border-[#C4B5FD]'
                         }`}
                       >
                         {s.text}
@@ -720,7 +733,7 @@ export function ControlPanel({
                   onChangeInput((prev) => ({ ...prev, text: e.target.value }))
                 }
                 placeholder="直接输入或粘贴任意文字，支持 # 标题、**加粗**、==高亮==、> 引用、- 列表、--- 分割线…"
-                className="w-full rounded-xl border border-stone-200 bg-stone-50/50 p-3 text-[13px] leading-relaxed text-stone-900 outline-none transition focus:border-orange-500 focus:bg-white"
+                className="w-full rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-3 text-[13px] leading-relaxed text-[#181426] outline-none transition focus:border-[#7C3AED] focus:bg-white focus:ring-2 focus:ring-[#7C3AED]/12"
               />
             </div>
 

@@ -1,7 +1,7 @@
 /**
- * [INPUT]: depends on lucide-react icons, ExportFormat from ../core/types, Tooltip/Popover/ShortcutList from ../components/ui/, prettyShortcut from ../native/bridge
- * [OUTPUT]: exports StudioHeader top toolbar: undo/redo, lookbook, copy, export as primary actions; the global capture shortcut chip; random inspiration and shortcut sheet folded into the "更多" Popover
- * [POS]: top action bar of src/studio/App.tsx. It is a z-30 stacking context so its Popover and Tooltips float above the preview stage and control panel.
+ * [INPUT]: depends on lucide-react icons, logoMark from ../assets/logo.png, ExportFormat from ../core/types, Tooltip/Popover/ShortcutList from ../components/ui/, prettyShortcut from ../native/bridge
+ * [OUTPUT]: exports StudioHeader floating glass toolbar: brand logo, capture shortcut chip, undo/redo, lookbook, quick random inspiration, more popover, copy, and primary solid-violet export
+ * [POS]: top action bar of src/studio/App.tsx. It is a z-30 stacking context without overflow-hidden so its Popover and Tooltips float cleanly above the preview stage and control panel.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import {
@@ -14,6 +14,7 @@ import {
   Sparkles,
   Undo2,
 } from 'lucide-react';
+import logoMark from '../assets/logo.png';
 import type { ExportFormat } from '../core/types';
 import { Tooltip } from '../components/ui/Tooltip';
 import { Popover } from '../components/ui/Popover';
@@ -39,7 +40,7 @@ interface StudioHeaderProps {
 }
 
 const MENU_ITEM =
-  'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] font-medium text-stone-700 transition hover:bg-stone-100';
+  'flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12px] font-medium text-[#181426] transition hover:bg-[#F5F4FA]';
 
 export function StudioHeader({
   themeName,
@@ -59,34 +60,48 @@ export function StudioHeader({
   onDownload,
 }: StudioHeaderProps) {
   return (
-    <header className="relative z-30 flex h-13 shrink-0 items-center justify-between gap-3 border-b border-stone-200/80 bg-white px-4">
+    <header className="relative z-30 flex h-13 shrink-0 items-center justify-between gap-3 rounded-2xl border border-white/85 bg-white/85 px-3.5 shadow-[0_6px_24px_-8px_rgba(45,29,88,0.10)] backdrop-blur-xl">
       <div className="flex min-w-0 items-center gap-2.5">
-        <h1 className="shrink-0 text-[14px] font-bold tracking-tight text-stone-900">
-          Joka
-        </h1>
+        <div className="flex shrink-0 items-center gap-2">
+          <img
+            src={logoMark}
+            alt="Joka"
+            className="h-7 w-7 shrink-0 rounded-lg object-contain drop-shadow-[0_2px_6px_rgba(124,58,237,0.22)]"
+          />
+          <h1 className="shrink-0 text-[15px] font-bold tracking-tight text-[#181426]">
+            Joka
+          </h1>
+        </div>
+
         {shortcut && (
-          <span
-            title="在任意 App 选中文字，按快捷键生成海报"
-            className="hidden shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 sm:inline-flex"
-          >
-            划词
-            <kbd className="font-mono">{prettyShortcut(shortcut)}</kbd>
-          </span>
+          <Tooltip content="在任意 App 选中文字，按快捷键生成海报" side="bottom" align="left">
+            <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-[#E6E3F0] bg-[#F7F6FC] px-2.5 py-0.5 text-[11px] font-medium text-[#57506E] sm:inline-flex">
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full bg-[#02CBDA] shadow-[0_0_6px_rgba(2,203,218,0.85)]"
+              />
+              <span>划词</span>
+              <kbd className="font-mono font-semibold text-[#181426]">
+                {prettyShortcut(shortcut)}
+              </kbd>
+            </span>
+          </Tooltip>
         )}
-        <span className="hidden truncate rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-medium text-stone-500 xl:inline-block">
+
+        <span className="hidden truncate rounded-full bg-[#F5F4FA] px-2.5 py-0.5 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] xl:inline-block">
           {themeName} · {ratioName}
         </span>
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <div className="mr-1 hidden items-center gap-0.5 rounded-lg border border-stone-200 bg-white p-0.5 sm:inline-flex">
+        <div className="mr-0.5 hidden items-center gap-0.5 rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-0.5 sm:inline-flex">
           <Tooltip content="撤销" shortcut="⌘Z" side="bottom">
             <button
               type="button"
               aria-label="撤销样式更改"
               disabled={!canUndo}
               onClick={onUndo}
-              className="rounded-md p-1 text-stone-600 transition hover:bg-stone-100 disabled:opacity-30"
+              className="rounded-lg p-1.5 text-[#57506E] transition hover:bg-white hover:text-[#181426] hover:shadow-2xs disabled:opacity-30"
             >
               <Undo2 size={13} />
             </button>
@@ -97,7 +112,7 @@ export function StudioHeader({
               aria-label="重做样式更改"
               disabled={!canRedo}
               onClick={onRedo}
-              className="rounded-md p-1 text-stone-600 transition hover:bg-stone-100 disabled:opacity-30"
+              className="rounded-lg p-1.5 text-[#57506E] transition hover:bg-white hover:text-[#181426] hover:shadow-2xs disabled:opacity-30"
             >
               <Redo2 size={13} />
             </button>
@@ -109,10 +124,21 @@ export function StudioHeader({
             type="button"
             aria-label="灵感画廊"
             onClick={onOpenLookbook}
-            className="inline-flex items-center gap-1 rounded-lg border border-orange-200 bg-orange-50/70 px-2.5 py-1.5 text-[12px] font-medium text-orange-800 transition hover:bg-orange-100"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#DFD5FA] bg-[#F4F0FF] px-3 text-[12px] font-semibold text-[#6D28D9] shadow-2xs transition hover:border-[#C4B5FD] hover:bg-[#EBE4FF]"
           >
-            <Sparkles size={13} />
+            <Sparkles size={13} className="text-[#7C3AED]" />
             <span className="hidden lg:inline">灵感画廊</span>
+          </button>
+        </Tooltip>
+
+        <Tooltip content="随机灵感" shortcut="R" side="bottom">
+          <button
+            type="button"
+            aria-label="随机灵感"
+            onClick={onRandomInspiration}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E6E3F0] bg-white text-[#57506E] transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC] hover:text-[#7C3AED]"
+          >
+            <Dices size={14} />
           </button>
         </Tooltip>
 
@@ -127,15 +153,19 @@ export function StudioHeader({
                   close();
                 }}
               >
-                <Dices size={13} className="text-stone-500" />
+                <Dices size={13} className="text-[#7C3AED]" />
                 <span className="flex-1">随机灵感</span>
-                <kbd className="font-mono text-[10px] text-stone-400">R</kbd>
+                <kbd className="rounded bg-[#F5F4FA] px-1.5 py-0.5 font-mono text-[10px] text-[#8C85A3]">
+                  R
+                </kbd>
               </button>
-              <div className="my-1 border-t border-stone-100" />
+              <div className="my-1 border-t border-[#ECE9F5]" />
               <ShortcutList />
             </>
           )}
         </Popover>
+
+        <div className="mx-0.5 hidden h-4 w-px bg-[#E6E3F0] sm:block" />
 
         <Tooltip content="复制图片" shortcut="⇧⌘C" side="bottom">
           <button
@@ -143,9 +173,9 @@ export function StudioHeader({
             aria-label="复制图片"
             onClick={onCopy}
             disabled={!exportReady}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[12px] font-semibold text-stone-800 shadow-2xs transition hover:bg-stone-50 disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#E6E3F0] bg-white px-2.5 text-[12px] font-semibold text-[#181426] shadow-2xs transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC] disabled:opacity-50"
           >
-            <Copy size={13} />
+            <Copy size={13} className="text-[#57506E]" />
             <span className="hidden md:inline">复制</span>
           </button>
         </Tooltip>
@@ -155,9 +185,9 @@ export function StudioHeader({
             type="button"
             onClick={onDownloadZip}
             disabled={!exportReady}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[12px] font-semibold text-stone-800 shadow-2xs transition hover:bg-stone-50 disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#E6E3F0] bg-white px-2.5 text-[12px] font-semibold text-[#181426] shadow-2xs transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC] disabled:opacity-50"
           >
-            <Archive size={13} />
+            <Archive size={13} className="text-[#57506E]" />
             <span>全部 {slideCount} 张</span>
           </button>
         )}
@@ -166,12 +196,11 @@ export function StudioHeader({
           type="button"
           onClick={onDownload}
           disabled={!exportReady}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-[12px] font-semibold text-white shadow-xs transition hover:bg-stone-800 disabled:opacity-50"
+          className="joka-btn-primary inline-flex h-8 items-center gap-1.5 rounded-xl px-3.5 text-[12px] font-semibold text-white disabled:opacity-50"
         >
           <Download size={13} />
           <span>下载 {exportFormat.toUpperCase()}</span>
         </button>
-
       </div>
     </header>
   );

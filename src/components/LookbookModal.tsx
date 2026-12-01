@@ -1,11 +1,12 @@
 /**
- * [INPUT]: depends on core types/themes, LookbookCard and its LookbookRecipe/LookbookRenderContext types
+ * [INPUT]: depends on core types/themes, logoMark from ../assets/logo.png, LookbookCard and its LookbookRecipe/LookbookRenderContext types
  * [OUTPUT]: exports LookbookModal frameless 8-card curation gallery (paging, apply, copy) and re-exports LookbookRecipe
  * [POS]: on-demand recipe comparison overlay inside components/. It owns the recipe table, paging and one shared render context; LookbookCard owns per-card font loading, idle-queued thumbnail rendering and 2x copy.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Sparkles, X } from 'lucide-react';
+import { RefreshCw, X } from 'lucide-react';
+import logoMark from '../assets/logo.png';
 import type {
   AuthorProfile,
   PhotoMode,
@@ -385,23 +386,28 @@ export function LookbookModal({
       role="dialog"
       aria-modal="true"
       aria-label="灵感画廊"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-3 md:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#140F24]/55 p-3 backdrop-blur-md md:p-5"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[92vh] w-full max-w-[1080px] flex-col overflow-hidden rounded-2xl border border-stone-900/10 bg-[#F4F0E8] shadow-2xl">
-        <div className="flex items-center justify-between gap-3 border-b border-stone-200/80 px-5 py-3.5">
+      <div className="flex max-h-[92vh] w-full max-w-[1080px] flex-col overflow-hidden rounded-2xl border border-white/80 bg-[#F6F5FB] shadow-[0_28px_72px_-16px_rgba(20,15,36,0.45)]">
+        <div className="flex items-center justify-between gap-3 border-b border-[#E6E3F0] bg-white/85 px-5 py-3.5 backdrop-blur-md">
           <div className="flex min-w-0 items-center gap-2.5">
-            <Sparkles size={16} className="shrink-0 text-orange-600" />
+            <img
+              src={logoMark}
+              alt=""
+              aria-hidden="true"
+              className="h-6 w-6 shrink-0 object-contain"
+            />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-[14px] font-bold text-stone-900">灵感画廊</h2>
-                <span className="rounded-full bg-stone-900/6 px-2 py-0.5 text-[10px] font-medium tabular-nums text-stone-600">
+                <h2 className="text-[14px] font-bold text-[#181426]">灵感画廊</h2>
+                <span className="rounded-full bg-[#F5F0FF] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#6D28D9] ring-1 ring-[#DDD6FE]">
                   {page + 1} / {TOTAL_PAGES}
                 </span>
               </div>
-              <p className="truncate text-[11px] text-stone-500">
+              <p className="truncate text-[11px] text-[#57506E]">
                 用你的文字预览 · 点海报套用 · ← → 翻页
               </p>
             </div>
@@ -411,7 +417,7 @@ export function LookbookModal({
             <button
               type="button"
               onClick={() => setPage((p) => (p + 1) % TOTAL_PAGES)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200/90 bg-white/80 px-3 py-1.5 text-[12px] font-medium text-stone-700 transition hover:bg-white"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6FE] bg-[#F5F0FF] px-3 py-1.5 text-[12px] font-semibold text-[#6D28D9] transition hover:bg-[#EDE9FE]"
             >
               <RefreshCw size={13} />
               <span>换一批</span>
@@ -420,7 +426,7 @@ export function LookbookModal({
               type="button"
               aria-label="关闭灵感画廊"
               onClick={onClose}
-              className="rounded-lg p-1.5 text-stone-500 transition hover:bg-stone-200/60 hover:text-stone-900"
+              className="rounded-xl p-1.5 text-[#8C85A3] transition hover:bg-[#ECE9F5] hover:text-[#181426]"
             >
               <X size={16} />
             </button>

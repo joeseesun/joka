@@ -1,11 +1,21 @@
 @import "tailwindcss";
 
+:root {
+  --joka-violet: #7c3aed;
+  --joka-cyan: #02cbda;
+  --joka-rose: #ec5fa8;
+  --joka-canvas: #f5f4fa;
+  --joka-ink: #181426;
+}
+
 @layer base {
   html,
   body,
   #root {
     height: 100%;
     margin: 0;
+    background-color: var(--joka-canvas);
+    color: var(--joka-ink);
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
       "Microsoft YaHei", sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -19,4 +29,88 @@
   * {
     overscroll-behavior: contain;
   }
+
+  /* 精细冷紫灰微细滚动条 */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(114, 102, 152, 0.22);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(124, 58, 237, 0.36);
+  }
+}
+
+/* 左侧预览舞台：纯色冷瓷底 */
+.joka-stage-bg {
+  background-color: #f3f2f8;
+}
+
+/* 主下载 CTA：纯色品牌紫 + 顶边高光 + 柔和紫影 */
+.joka-btn-primary {
+  background-color: #7c3aed;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 6px 16px -6px rgba(124, 58, 237, 0.42);
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.joka-btn-primary:hover:not(:disabled) {
+  background-color: #6d28d9;
+  transform: translateY(-0.5px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 8px 20px -6px rgba(109, 40, 217, 0.48);
+}
+
+.joka-btn-primary:active:not(:disabled) {
+  background-color: #5b21b6;
+  transform: translateY(0);
+}
+
+/* 自定义精细范围滑块 */
+.joka-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 9999px;
+  background: #e6e3f2;
+  outline: none;
+  cursor: pointer;
+}
+
+.joka-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2.5px solid #7c3aed;
+  box-shadow: 0 2px 6px rgba(45, 29, 88, 0.22);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.joka-range::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.14);
+}
+
+.joka-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.22);
+}
+
+.joka-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2.5px solid #7c3aed;
+  box-shadow: 0 2px 6px rgba(45, 29, 88, 0.22);
 }
