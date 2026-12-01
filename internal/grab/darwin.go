@@ -403,6 +403,17 @@ func (darwinSystem) Backup() Clip {
 	return c
 }
 
+// Discard releases the snapshot without touching the clipboard.
+func (c *darwinClip) Discard() {
+	for _, pairs := range c.items {
+		for _, p := range pairs {
+			p[0].Send(sel("release"))
+			p[1].Send(sel("release"))
+		}
+	}
+	c.items = nil
+}
+
 func (c *darwinClip) Restore() {
 	if load() != nil {
 		return

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: depends on BackgroundMode and PosterThemeId from ../../src/core/types
+ * [INPUT]: depends on BackgroundMode and PosterThemeId from ../core/types
  * [OUTPUT]: exports CURATED_INSPIRATIONS for Studio quick-dice theme & font shuffling
  * [POS]: curated cross-style inspiration pairs inside src/studio/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md

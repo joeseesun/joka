@@ -15,6 +15,7 @@ import (
 type fakeClip struct{ restored *bool }
 
 func (c fakeClip) Restore() { *c.restored = true }
+func (c fakeClip) Discard() {}
 
 type fake struct {
 	src      Source

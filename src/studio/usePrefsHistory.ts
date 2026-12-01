@@ -1,5 +1,5 @@
 /**
- * [INPUT]: depends on UserPrefs from ../../src/core/types and DEFAULT_PREFS from ../../src/core/themes
+ * [INPUT]: depends on UserPrefs from ../core/types and DEFAULT_PREFS from ../core/themes
  * [OUTPUT]: exports usePrefsHistory hook with 30-step undo/redo stack and slider-coalesced snapshots
  * [POS]: undo/redo preference state manager inside src/studio/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: depends on PhotoMode from ../../src/core/types and mediaStorage helpers from ../../src/lib/mediaStorage
+ * [INPUT]: depends on PhotoMode from ../core/types and mediaStorage helpers from ../lib/mediaStorage
  * [OUTPUT]: exports useStudioMedia hook managing compressed photo, avatar, and custom QR image assets and upload/clear handlers
  * [POS]: studio media asset state & persistence hook inside src/studio/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md

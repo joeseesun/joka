@@ -47,7 +47,11 @@ var ErrNoAccess = errors.New("grab: Accessibility permission is missing")
 // ============================================================
 
 // Clip is a snapshot of the clipboard to put back after a synthetic copy.
-type Clip interface{ Restore() }
+// Restore puts it back; Discard frees it when the clipboard never changed.
+type Clip interface {
+	Restore()
+	Discard()
+}
 
 // System is what Grab needs from the operating system.
 type System interface {
@@ -133,6 +137,8 @@ func Grab(sys System) (Capture, error) {
 		time.Sleep(settleDelay)
 		c.Text, c.HTML = sys.ReadClipboard()
 		clip.Restore()
+	} else {
+		clip.Discard()
 	}
 	if strings.TrimSpace(c.Text) == "" && axOK {
 		c.Text, c.HTML = ax, ""

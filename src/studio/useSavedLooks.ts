@@ -1,5 +1,5 @@
 /**
- * [INPUT]: depends on SavedLook, UserPrefs from ../../src/core/types, recipeCode helpers, and storage helpers
+ * [INPUT]: depends on SavedLook, UserPrefs from ../core/types, recipeCode helpers, and storage helpers
  * [OUTPUT]: exports useSavedLooks hook encapsulating saved recipe CRUD, clipboard share, and recipe code import
  * [POS]: saved visual-recipe state & sharing hook inside src/studio/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md

@@ -16,6 +16,7 @@ type noSystem struct{}
 type noClip struct{}
 
 func (noClip) Restore() {}
+func (noClip) Discard() {}
 
 // Default is the System of the running platform.
 func Default() System { return noSystem{} }

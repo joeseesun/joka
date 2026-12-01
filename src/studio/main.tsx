@@ -1,5 +1,5 @@
 /**
- * [INPUT]: depends on ReactDOM, Component from react, App from ./App, and Tailwind stylesheet from ../../src/styles/app.css
+ * [INPUT]: depends on ReactDOM, Component from react, App from ./App, and Tailwind stylesheet from ../styles/app.css
  * [OUTPUT]: mounts the InkCard poster studio application into #root wrapped in a fallback error boundary
  * [POS]: React mount entrypoint for studio.html with graceful crash recovery
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
