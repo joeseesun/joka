@@ -1,8 +1,8 @@
-const CACHE_NAME = "joka-site-v0.1.0";
+const CACHE_NAME = "joka-site-v0.2.0";
 const SHELL_ASSETS = [
   "/",
-  "/styles.css?v=0.1.0",
-  "/app.js?v=0.1.0",
+  "/styles.css?v=0.2.0",
+  "/app.js?v=0.2.0",
   "/assets/app-icon.png",
   "/site.webmanifest"
 ];

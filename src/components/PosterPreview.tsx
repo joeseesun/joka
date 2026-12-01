@@ -28,6 +28,7 @@ interface PosterPreviewProps {
   truncated: boolean;
   slideIndex: number;
   slideTotal: number;
+  isCoverSlide?: boolean;
   onPrevSlide: () => void;
   onNextSlide: () => void;
   onSelectSlide: (index: number) => void;
@@ -46,6 +47,7 @@ export function PosterPreview({
   truncated,
   slideIndex,
   slideTotal,
+  isCoverSlide = false,
   onPrevSlide,
   onNextSlide,
   onSelectSlide,
@@ -223,7 +225,9 @@ export function PosterPreview({
       <div className="mt-2.5 flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-white/85 bg-white/85 px-2.5 py-1.5 text-[11px] text-[#57506E] shadow-[0_10px_28px_-10px_rgba(45,29,88,0.16)] backdrop-blur-xl">
         {slideTotal > 1 && (
           <span className="rounded-full bg-[#181426] px-2.5 py-0.5 font-semibold text-white">
-            第 {slideIndex + 1} / {slideTotal} 张
+            {isCoverSlide && slideIndex === 0
+              ? `封面 · 第 1 / ${slideTotal} 张`
+              : `第 ${slideIndex + 1} / ${slideTotal} 张`}
           </span>
         )}
         {pixelWidth > 0 && (

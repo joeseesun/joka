@@ -1,7 +1,7 @@
 /**
- * [INPUT]: depends on lucide-react icons, logoMark from ../assets/logo.png, ExportFormat from ../core/types, Tooltip/Popover/ShortcutList from ../components/ui/, prettyShortcut from ../native/bridge
- * [OUTPUT]: exports StudioHeader floating glass toolbar: brand logo, capture shortcut chip, undo/redo, lookbook, quick random inspiration, more popover, copy, and primary solid-violet export
- * [POS]: top action bar of src/studio/App.tsx. It is a z-30 stacking context without overflow-hidden so its Popover and Tooltips float cleanly above the preview stage and control panel.
+ * [INPUT]: depends on lucide-react icons, logoMark from ../assets/logo.png, ExportFormat from ../core/types, Tooltip/Popover/ShortcutList from ../components/ui/, prettyShortcut/hideWindowNative from ../native/bridge, ShortcutMap from ../lib/shortcuts
+ * [OUTPUT]: exports StudioHeader frameless draggable toolbar: brand logo, clickable capture shortcut pill, undo/redo, AI Studio trigger, Lookbook, More popover (with settings/update/QR shortcuts), Settings gear button, export controls, and far-right close button
+ * [POS]: top action bar of src/studio/App.tsx replacing the native window titlebar. Header uses joka-drag-region while interactive button clusters use joka-no-drag.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import {
@@ -9,31 +9,44 @@ import {
   Copy,
   Dices,
   Download,
+  HeartHandshake,
+  Keyboard,
   MoreHorizontal,
   Redo2,
+  RefreshCw,
+  Settings,
   Sparkles,
   Undo2,
+  WandSparkles,
+  X,
 } from 'lucide-react';
 import logoMark from '../assets/logo.png';
 import type { ExportFormat } from '../core/types';
+import type { ShortcutMap } from '../lib/shortcuts';
 import { Tooltip } from '../components/ui/Tooltip';
 import { Popover } from '../components/ui/Popover';
 import { ShortcutList } from '../components/ui/ShortcutList';
-import { prettyShortcut } from '../native/bridge';
+import { hideWindowNative, prettyShortcut } from '../native/bridge';
+import type { SettingsTabId } from '../components/settings/SettingsModal';
 
 interface StudioHeaderProps {
   themeName: string;
   ratioName: string;
   shortcut: string;
+  customShortcuts: ShortcutMap;
   exportReady: boolean;
   slideCount: number;
   exportFormat: ExportFormat;
   canUndo: boolean;
   canRedo: boolean;
+  hasUpdate: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  onOpenAiStudio: () => void;
   onOpenLookbook: () => void;
   onRandomInspiration: () => void;
+  onOpenSettings: (tab?: SettingsTabId) => void;
+  onCheckUpdate: () => void;
   onCopy: () => void;
   onDownloadZip: () => void;
   onDownload: () => void;
@@ -46,27 +59,32 @@ export function StudioHeader({
   themeName,
   ratioName,
   shortcut,
+  customShortcuts,
   exportReady,
   slideCount,
   exportFormat,
   canUndo,
   canRedo,
+  hasUpdate,
   onUndo,
   onRedo,
+  onOpenAiStudio,
   onOpenLookbook,
   onRandomInspiration,
+  onOpenSettings,
+  onCheckUpdate,
   onCopy,
   onDownloadZip,
   onDownload,
 }: StudioHeaderProps) {
   return (
-    <header className="relative z-30 flex h-13 shrink-0 items-center justify-between gap-3 rounded-2xl border border-white/85 bg-white/85 px-3.5 shadow-[0_6px_24px_-8px_rgba(45,29,88,0.10)] backdrop-blur-xl">
+    <header className="joka-drag-region relative z-30 flex h-13 shrink-0 items-center justify-between gap-3 rounded-2xl border border-[#ECE9F5] bg-white px-3.5 shadow-[0_6px_24px_-8px_rgba(45,29,88,0.10)]">
       <div className="flex min-w-0 items-center gap-2.5">
         <div className="flex shrink-0 items-center gap-2">
           <img
             src={logoMark}
             alt="Joka"
-            className="h-7 w-7 shrink-0 rounded-lg object-contain drop-shadow-[0_2px_6px_rgba(124,58,237,0.22)]"
+            className="h-7 w-7 shrink-0 rounded-lg object-contain"
           />
           <h1 className="shrink-0 text-[15px] font-bold tracking-tight text-[#181426]">
             Joka
@@ -74,18 +92,24 @@ export function StudioHeader({
         </div>
 
         {shortcut && (
-          <Tooltip content="在任意 App 选中文字，按快捷键生成海报" side="bottom" align="left">
-            <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-[#E6E3F0] bg-[#F7F6FC] px-2.5 py-0.5 text-[11px] font-medium text-[#57506E] sm:inline-flex">
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-[#02CBDA] shadow-[0_0_6px_rgba(2,203,218,0.85)]"
-              />
-              <span>划词</span>
-              <kbd className="font-mono font-semibold text-[#181426]">
-                {prettyShortcut(shortcut)}
-              </kbd>
-            </span>
-          </Tooltip>
+          <div className="joka-no-drag hidden sm:inline-flex">
+            <Tooltip content="点击修改全局划词快捷键" side="bottom" align="left">
+              <button
+                type="button"
+                onClick={() => onOpenSettings('shortcuts')}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#E6E3F0] bg-[#F7F6FC] px-2.5 py-0.5 text-[11px] font-medium text-[#57506E] transition hover:border-[#C4B5FD] hover:bg-[#F4F0FF] hover:text-[#181426]"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-[#02CBDA]"
+                />
+                <span>划词</span>
+                <kbd className="font-mono font-semibold text-[#181426]">
+                  {prettyShortcut(shortcut)}
+                </kbd>
+              </button>
+            </Tooltip>
+          </div>
         )}
 
         <span className="hidden truncate rounded-full bg-[#F5F4FA] px-2.5 py-0.5 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] xl:inline-block">
@@ -93,7 +117,7 @@ export function StudioHeader({
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="joka-no-drag flex shrink-0 items-center gap-1.5">
         <div className="mr-0.5 hidden items-center gap-0.5 rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-0.5 sm:inline-flex">
           <Tooltip content="撤销" shortcut="⌘Z" side="bottom">
             <button
@@ -119,12 +143,24 @@ export function StudioHeader({
           </Tooltip>
         </div>
 
+        <Tooltip content="AI 创作与小红书拆多图" shortcut="⌘K" side="bottom">
+          <button
+            type="button"
+            aria-label="AI 创作"
+            onClick={onOpenAiStudio}
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#DFD5FA] bg-[#F4F0FF] px-3 text-[12px] font-semibold text-[#6D28D9] transition hover:border-[#C4B5FD] hover:bg-[#EBE4FF]"
+          >
+            <WandSparkles size={13} className="text-[#7C3AED]" />
+            <span className="hidden md:inline">AI 创作</span>
+          </button>
+        </Tooltip>
+
         <Tooltip content="灵感画廊" shortcut="G" side="bottom">
           <button
             type="button"
             aria-label="灵感画廊"
             onClick={onOpenLookbook}
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#DFD5FA] bg-[#F4F0FF] px-3 text-[12px] font-semibold text-[#6D28D9] shadow-2xs transition hover:border-[#C4B5FD] hover:bg-[#EBE4FF]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#E6E3F0] bg-white px-2.5 text-[12px] font-semibold text-[#181426] transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC]"
           >
             <Sparkles size={13} className="text-[#7C3AED]" />
             <span className="hidden lg:inline">灵感画廊</span>
@@ -159,11 +195,65 @@ export function StudioHeader({
                   R
                 </kbd>
               </button>
+              <button
+                type="button"
+                className={MENU_ITEM}
+                onClick={() => {
+                  onOpenSettings('shortcuts');
+                  close();
+                }}
+              >
+                <Keyboard size={13} className="text-[#7C3AED]" />
+                <span className="flex-1">自定义快捷键…</span>
+              </button>
+              <button
+                type="button"
+                className={MENU_ITEM}
+                onClick={() => {
+                  onCheckUpdate();
+                  onOpenSettings('about');
+                  close();
+                }}
+              >
+                <RefreshCw size={13} className="text-[#7C3AED]" />
+                <span className="flex-1">检查在线更新</span>
+                {hasUpdate && (
+                  <span className="h-2 w-2 rounded-full bg-[#02CBDA]" />
+                )}
+              </button>
+              <button
+                type="button"
+                className={MENU_ITEM}
+                onClick={() => {
+                  onOpenSettings('about');
+                  close();
+                }}
+              >
+                <HeartHandshake size={13} className="text-[#7C3AED]" />
+                <span className="flex-1">赞赏与关注公众号</span>
+              </button>
               <div className="my-1 border-t border-[#ECE9F5]" />
-              <ShortcutList />
+              <ShortcutList customShortcuts={customShortcuts} />
             </>
           )}
         </Popover>
+
+        <Tooltip content="偏好设置" shortcut="⌘," side="bottom">
+          <button
+            type="button"
+            aria-label="打开偏好设置"
+            onClick={() => onOpenSettings('ai')}
+            className="relative inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E6E3F0] bg-white text-[#57506E] transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC] hover:text-[#181426]"
+          >
+            <Settings size={14} />
+            {hasUpdate && (
+              <span
+                aria-hidden="true"
+                className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#02CBDA] ring-2 ring-white"
+              />
+            )}
+          </button>
+        </Tooltip>
 
         <div className="mx-0.5 hidden h-4 w-px bg-[#E6E3F0] sm:block" />
 
@@ -201,6 +291,17 @@ export function StudioHeader({
           <Download size={13} />
           <span>下载 {exportFormat.toUpperCase()}</span>
         </button>
+
+        <Tooltip content="隐藏到菜单栏" shortcut="⌘W" side="bottom" align="right">
+          <button
+            type="button"
+            aria-label="隐藏窗口"
+            onClick={hideWindowNative}
+            className="ml-0.5 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] text-[#57506E] transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+          >
+            <X size={14} />
+          </button>
+        </Tooltip>
       </div>
     </header>
   );
