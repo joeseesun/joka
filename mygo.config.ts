@@ -1,0 +1,27 @@
+/**
+ * [INPUT]: depends on defineConfig from mygo-cli
+ * [OUTPUT]: exports the MyGo app config: name, identifier, dev/build commands, macOS Info.plist
+ * [POS]: the app's packaging contract. `mygo dev` and `mygo build` read it; main.go never does.
+ * [PROTOCOL]: Update this header on change, then check CLAUDE.md
+ */
+import { defineConfig } from "mygo-cli";
+
+export default defineConfig({
+  name: "Joka",
+  identifier: "ai.qiaomu.joka",
+  version: "0.1.0",
+  // `mygo dev` runs devCommand and loads devUrl; `mygo build` runs
+  // buildCommand and embeds frontendDist into the app.
+  devUrl: "http://localhost:5173",
+  devCommand: "bun run dev:web",
+  buildCommand: "bun run build:web",
+  frontendDist: "dist",
+  bindings: "src/mygo.ts",
+  out: "build",
+  macos: {
+    infoPlist: {
+      // A menu bar app: no Dock icon, no entry in the app switcher.
+      LSUIElement: true,
+    },
+  },
+});

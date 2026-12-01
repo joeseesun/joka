@@ -1,0 +1,303 @@
+/**
+ * [INPUT]: none (standalone domain type definitions)
+ * [OUTPUT]: exports PosterRatioId, ThemeCategory, PosterLayoutKind, PosterThemeId, PaddingPreset, BackgroundMode, LightOverlayKind, HighlightStyle, CardSurfaceStyle, PaperTextureKind, CardRadiusPreset, FramePresentation, ExportFormat, PhotoMode, SealStyle, QrCodeMode, QrCodePlacement, QrCodeConfig, AuthorProfile, SavedLook, PosterSlide, PosterRenderOptions, SolidBackgroundPreset, GradientBackgroundPreset, PosterBackground, ResolvedBackground, AmbientGradientPreset, FontCategory, PosterFontSource, PosterFont, PosterTheme, PosterRatio, PosterInput, PosterTypography, DraftPayload, UserPrefs, RenderResult
+ * [POS]: foundational domain schema shared by core renderer, storage layer, and UI components
+ * [PROTOCOL]: Update this header on change, then check CLAUDE.md
+ */
+
+export type PosterRatioId = '3:4' | '4:5' | '1:1' | '16:9' | 'auto';
+
+export type ThemeCategory = 'minimal' | 'literary' | 'aurora' | 'social' | 'mood';
+
+export type PaddingPreset = 'compact' | 'normal' | 'airy';
+
+export type BackgroundMode = 'theme' | 'solid' | 'gradient' | 'mesh';
+
+export type LightOverlayKind =
+  | 'none'
+  | 'blinds'
+  | 'dappled'
+  | 'leak'
+  | 'paper-fold'
+  | 'prism'
+  | 'film-date';
+
+export type HighlightStyle =
+  | 'pill'
+  | 'marker'
+  | 'half-band'
+  | 'underline'
+  | 'circle';
+
+export type CardSurfaceStyle =
+  | 'theme'
+  | 'pure-white'
+  | 'warm-paper'
+  | 'frosted'
+  | 'obsidian';
+
+export type PaperTextureKind =
+  | 'auto'
+  | 'none'
+  | 'cotton'
+  | 'linen'
+  | 'grid'
+  | 'halftone';
+
+export type CardRadiusPreset = 'theme' | 'sharp' | 'rounded';
+
+export type FramePresentation = 'flat' | 'tilt' | 'mat';
+
+export type ExportFormat = 'png' | 'jpeg' | 'webp';
+
+export type PhotoMode = 'none' | 'top' | 'polaroid' | 'backdrop' | 'cinema-sub';
+
+export type SealStyle = 'zhuwen' | 'baiwen';
+
+export type QrCodeMode = 'text' | 'image';
+
+export type QrCodePlacement = 'last-slide' | 'all-slides';
+
+export interface QrCodeConfig {
+  enabled: boolean;
+  mode: QrCodeMode;
+  content: string;
+  caption: string;
+  placement: QrCodePlacement;
+}
+
+export interface AuthorProfile {
+  enabled: boolean;
+  name: string;
+  handle: string;
+  showDate: boolean;
+  showReadingMeta: boolean;
+  sealText: string;
+  sealStyle: SealStyle;
+}
+
+export interface SavedLook {
+  id: string;
+  name: string;
+  createdAt: number;
+  themeId: PosterThemeId;
+  fontId: string;
+  ratioId: PosterRatioId;
+  background: PosterBackground;
+  highlightStyle: HighlightStyle;
+  lightOverlay: LightOverlayKind;
+  paddingPreset: PaddingPreset;
+  align: PosterTypography['align'];
+  dropCap: boolean;
+  accentOverride?: string;
+  cardSurface?: CardSurfaceStyle;
+  paperStack?: boolean;
+  bookmarkRibbon?: boolean;
+  watermarkGlyph?: boolean;
+  paperTexture?: PaperTextureKind;
+  cardRadius?: CardRadiusPreset;
+  framePresentation?: FramePresentation;
+}
+
+export interface PosterSlide {
+  index: number;
+  total: number;
+  text: string;
+  isCover: boolean;
+}
+
+export interface PosterRenderOptions {
+  backgroundOverride?: ResolvedBackground | null;
+  author?: AuthorProfile;
+  avatarImage?: HTMLImageElement | null;
+  photoImage?: HTMLImageElement | null;
+  photoMode?: PhotoMode;
+  qrCode?: QrCodeConfig;
+  qrImage?: HTMLImageElement | null;
+  slideMeta?: { index: number; total: number; isCover?: boolean };
+  transparentCard?: boolean;
+}
+
+export interface SolidBackgroundPreset {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export interface GradientBackgroundPreset {
+  id: string;
+  name: string;
+  from: string;
+  via?: string;
+  to: string;
+  angle: number;
+}
+
+export interface PosterBackground {
+  mode: BackgroundMode;
+  presetId?: string;
+  solidColor: string;
+  gradientFrom: string;
+  gradientVia?: string;
+  gradientTo: string;
+  gradientAngle: number;
+}
+
+export type ResolvedBackground =
+  | { kind: 'solid'; color: string }
+  | { kind: 'gradient'; from: string; via?: string; to: string; angle: number }
+  | { kind: 'mesh'; bg: string; meshColors: [string, string, string]; dark?: boolean };
+
+export type PosterLayoutKind =
+  | 'gallery'
+  | 'swiss'
+  | 'obsidian'
+  | 'monolith'
+  | 'bookpage'
+  | 'washi'
+  | 'tategaki'
+  | 'letterpress'
+  | 'notebook'
+  | 'broadsheet'
+  | 'aurora-dawn'
+  | 'aurora-mist'
+  | 'aurora-night'
+  | 'sunset-silk'
+  | 'apple-note'
+  | 'polaroid'
+  | 'klein'
+  | 'vermilion'
+  | 'cinema'
+  | 'forest'
+  | 'calendar'
+  | 'ticket'
+  | 'placard'
+  | 'vinyl'
+  | 'chat'
+  | 'terminal';
+
+export type PosterThemeId = PosterLayoutKind;
+
+export type FontCategory = 'lxgw' | 'sourcehan' | 'editorial' | 'modern' | 'custom';
+
+export interface AmbientGradientPreset {
+  id: string;
+  name: string;
+  bg: string;
+  meshColors: [string, string, string];
+  dark?: boolean;
+}
+
+export type PosterFontSource =
+  | { cssUrls: string[]; family?: string; timeoutMs?: number }
+  | { fontUrl: string; family?: string };
+
+export interface PosterFont {
+  id: string;
+  name: string;
+  enName: string;
+  family: string;
+  category: FontCategory;
+  weight: number;
+  boldWeight?: number;
+  sources?: PosterFontSource[];
+  sans?: boolean;
+  tag: string;
+  description: string;
+  isCustom?: boolean;
+}
+
+export interface PosterRatio {
+  id: PosterRatioId;
+  name: string;
+  platformHint: string;
+  width: number;
+  height: number | null;
+  minHeight: number;
+}
+
+export interface PosterTheme {
+  id: PosterThemeId;
+  name: string;
+  styleTag: string;
+  category: ThemeCategory;
+  layout: PosterLayoutKind;
+  description: string;
+  bg: string;
+  bg2?: string;
+  surface?: string;
+  ink: string;
+  soft: string;
+  muted: string;
+  accent: string;
+  rule: string;
+  highlightBg: string;
+  highlightTextColor?: string;
+  dark?: boolean;
+  isVertical?: boolean;
+  supportsAmbientOverride?: boolean;
+  meshColors?: [string, string, string];
+}
+
+export interface PosterInput {
+  text: string;
+  attribution: string;
+  kicker: string;
+  sourceUrl?: string;
+}
+
+export interface PosterTypography {
+  fontScale: number;
+  lineHeight: number;
+  letterSpacing: number;
+  align: 'theme' | 'left' | 'center';
+  paddingPreset: PaddingPreset;
+  ambientGradientId: string;
+  background: PosterBackground;
+  lightOverlay: LightOverlayKind;
+  highlightStyle: HighlightStyle;
+  accentOverride: string;
+  cardSurface: CardSurfaceStyle;
+  paperTexture: PaperTextureKind;
+  cardRadius: CardRadiusPreset;
+  framePresentation: FramePresentation;
+  paperStack: boolean;
+  bookmarkRibbon: boolean;
+  watermarkGlyph: boolean;
+  dropCap: boolean;
+  carouselMode: boolean;
+  exportFormat: ExportFormat;
+  transparentCard: boolean;
+  panguSpacing: boolean;
+  showAttribution: boolean;
+  showKicker: boolean;
+  showDecorMark: boolean;
+  exportScale: 1 | 2;
+}
+
+export interface DraftPayload {
+  id: string;
+  input: PosterInput;
+  createdAt: number;
+}
+
+export interface UserPrefs {
+  enabled: boolean;
+  themeId: PosterThemeId;
+  fontId: string;
+  ratioId: PosterRatioId;
+  typography: PosterTypography;
+  author: AuthorProfile;
+  qrCode: QrCodeConfig;
+  showSelectionPill: boolean;
+}
+
+export interface RenderResult {
+  canvas: HTMLCanvasElement;
+  logicalWidth: number;
+  logicalHeight: number;
+  pixelWidth: number;
+  pixelHeight: number;
+  truncated: boolean;
+  effectiveFontSize: number;
+}

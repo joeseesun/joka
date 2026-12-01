@@ -1,0 +1,167 @@
+/**
+ * [INPUT]: depends on the System interface, which darwin.go implements with purego and other.go stubs
+ * [OUTPUT]: exports Capture, Source, System, Grab, ErrPrivate, ErrNoAccess, CleanTitle
+ * [POS]: the capture policy of internal/grab. It decides when to read Accessibility and when to send ⌘C.
+ *        It holds no platform code, so grab_test.go drives it with a fake System.
+ * [PROTOCOL]: Update this header on change, then check CLAUDE.md
+ */
+package grab
+
+import (
+	"errors"
+	"regexp"
+	"runtime"
+	"strings"
+	"time"
+)
+
+// ============================================================
+// 数据：一次划词的结果与它的来源
+// ============================================================
+
+// Source is the frontmost app at the moment the shortcut fired.
+type Source struct {
+	App      string `json:"app"`
+	BundleID string `json:"bundleId"`
+	Title    string `json:"title"` // the focused window's title, cleaned of the browser's name
+	URL      string `json:"url"`   // the page's address, for browsers that tell it
+	Own      bool   `json:"-"`     // Joka itself is in front: there is nothing to grab
+}
+
+// Capture is the selection of the frontmost app, as the studio receives it.
+type Capture struct {
+	Text   string `json:"text"`
+	HTML   string `json:"html"` // rich selection from browsers, Mail and Notes; the page turns it into Markdown
+	Source Source `json:"source"`
+}
+
+// ErrPrivate means the frontmost app is a password manager. Joka never reads it.
+var ErrPrivate = errors.New("grab: the frontmost app is private")
+
+// ErrNoAccess means the app lacks the Accessibility permission. Without it
+// macOS drops synthetic key presses and hides other apps' selections.
+var ErrNoAccess = errors.New("grab: Accessibility permission is missing")
+
+// ============================================================
+// 平台接口：darwin.go 用 purego 实现，测试用假实现
+// ============================================================
+
+// Clip is a snapshot of the clipboard to put back after a synthetic copy.
+type Clip interface{ Restore() }
+
+// System is what Grab needs from the operating system.
+type System interface {
+	Begin() (end func()) // an autorelease scope for the calls that follow, on this thread
+	Trusted() bool
+	Frontmost() Source
+	SelectedText() (text string, ok bool) // ok is false when Accessibility can't tell
+	WaitModifiersUp(max time.Duration)
+	ChangeCount() int
+	Backup() Clip
+	SendCopy()
+	ReadClipboard() (text, html string)
+}
+
+// ============================================================
+// 策略：先读辅助功能，富文本来源再发 ⌘C，读完恢复剪贴板
+// ============================================================
+
+// richApps answer ⌘C with HTML that keeps bold, lists and links.
+var richApps = map[string]bool{
+	"com.apple.Safari": true, "com.apple.SafariTechnologyPreview": true,
+	"com.google.Chrome": true, "com.google.Chrome.canary": true, "org.chromium.Chromium": true,
+	"company.thebrowser.Browser": true, "company.thebrowser.dia": true,
+	"com.microsoft.edgemac": true, "com.brave.Browser": true, "com.vivaldi.Vivaldi": true,
+	"org.mozilla.firefox": true, "com.operasoftware.Opera": true, "app.zen-browser.zen": true,
+	"com.apple.mail": true, "com.apple.Notes": true, "md.obsidian": true, "notion.id": true,
+}
+
+// privateApps are password managers: Joka never sends them ⌘C.
+var privateApps = map[string]bool{
+	"com.1password.1password": true, "com.agilebits.onepassword7": true,
+	"com.apple.keychainaccess": true, "com.apple.Passwords": true,
+	"com.bitwarden.desktop": true, "com.lastpass.LastPass": true, "com.dashlane.Dashlane": true,
+}
+
+// IsBrowser reports whether bundleID belongs to a web browser.
+func IsBrowser(bundleID string) bool {
+	return richApps[bundleID] && bundleID != "com.apple.mail" && bundleID != "com.apple.Notes" &&
+		bundleID != "md.obsidian" && bundleID != "notion.id"
+}
+
+const (
+	copyTimeout  = 450 * time.Millisecond // apps that never answer ⌘C give up here
+	pollInterval = 15 * time.Millisecond
+	settleDelay  = 30 * time.Millisecond // some apps write the pasteboard's types in steps
+	modifierWait = 600 * time.Millisecond
+)
+
+// Grab reads the selection of the frontmost app. It blocks for up to half a
+// second: call it on a goroutine, never on the main thread.
+func Grab(sys System) (Capture, error) {
+	// AppKit's autorelease pools belong to a thread: keep the goroutine on one.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	defer sys.Begin()()
+
+	src := sys.Frontmost()
+	if src.Own {
+		return Capture{Source: src}, nil
+	}
+	if privateApps[src.BundleID] {
+		return Capture{Source: src}, ErrPrivate
+	}
+	if !sys.Trusted() {
+		return Capture{Source: src}, ErrNoAccess
+	}
+	ax, axOK := sys.SelectedText()
+	// Accessibility answered and nothing is selected: leave the clipboard alone.
+	if axOK && strings.TrimSpace(ax) == "" {
+		return Capture{Source: src}, nil
+	}
+	if axOK && !richApps[src.BundleID] {
+		return Capture{Text: ax, Source: src}, nil
+	}
+
+	// The user still holds the shortcut's ⌥⇧: a ⌘C sent now would arrive as ⌥⇧⌘C.
+	sys.WaitModifiersUp(modifierWait)
+	before := sys.ChangeCount()
+	clip := sys.Backup()
+	sys.SendCopy()
+	c := Capture{Source: src}
+	if waitChange(sys, before) {
+		time.Sleep(settleDelay)
+		c.Text, c.HTML = sys.ReadClipboard()
+		clip.Restore()
+	}
+	if strings.TrimSpace(c.Text) == "" && axOK {
+		c.Text, c.HTML = ax, ""
+	}
+	return c, nil
+}
+
+func waitChange(sys System, before int) bool {
+	deadline := time.Now().Add(copyTimeout)
+	for time.Now().Before(deadline) {
+		if sys.ChangeCount() != before {
+			return true
+		}
+		time.Sleep(pollInterval)
+	}
+	return false
+}
+
+// ============================================================
+// 标题清洗："页面 - Google Chrome - 个人" → "页面"
+// ============================================================
+
+var browserSuffix = regexp.MustCompile(` [-—–] (Google Chrome|Microsoft Edge|Mozilla Firefox|Brave|Vivaldi|Opera|Safari|Arc)( [-—–] .*)?$`)
+
+// CleanTitle drops the app's name that browsers append to a window title.
+func CleanTitle(title, app string) string {
+	t := strings.TrimSpace(title)
+	for _, sep := range []string{" - ", " — ", " – "} {
+		t = strings.TrimSuffix(t, sep+app)
+	}
+	return strings.TrimSpace(browserSuffix.ReplaceAllString(t, ""))
+}

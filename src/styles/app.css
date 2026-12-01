@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+      "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 工作室常嵌在网页弹窗 iframe 里：滚到尽头也不把滚动链传给宿主网页 */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  * {
+    overscroll-behavior: contain;
+  }
+}
