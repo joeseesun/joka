@@ -1,15 +1,14 @@
 /**
- * [INPUT]: depends on react, core renderer/fonts/themes/paginator/imagePalette/goldenSentence/smartPolish, lib storage/customFontsDb/export, native/bridge revealNative, hooks useStudioMedia/usePrefsHistory/useSavedLooks/useNativeCapture, and components ControlPanel/PosterPreview/LookbookModal/StudioHeader/AccessBanner/Toast
- * [OUTPUT]: exports App, the desktop studio orchestrator: shortcut captures, multi-slide carousel + ZIP export through the save panel, photo mood extraction, saved looks, and 8-card Lookbook gallery
- * [POS]: top-level studio coordinator inside src/studio/; renders system font preview while remote fonts load, encodes the preview off the main thread (toBlob), and yields the keyboard to LookbookModal while it is open
+ * [INPUT]: depends on react, core renderer/fonts/themes/paginator/imagePalette/goldenSentence/smartPolish, lib storage/customFontsDb/export/aiProviders/aiPrompts/draftHistory, native/bridge (revealNative/grantAccess/setNativeShortcut), hooks useStudioMedia/usePrefsHistory/useSavedLooks/useNativeCapture/useStudioIntegrations/useStudioKeyboard, and components ControlPanel/PosterPreview/LookbookModal/SettingsModal/AiStudioModal/StudioHeader/AccessBanner/Toast
+ * [OUTPUT]: exports App, the desktop studio orchestrator: shortcut captures, AI Xiaohongshu carousel studio, multi-slide export, SubCast-style Settings, signed auto-updates, saved looks, and 8-card Lookbook gallery
+ * [POS]: top-level studio coordinator inside src/studio/; renders system font preview while remote fonts load, encodes the preview off the main thread (toBlob), and yields the keyboard to active modals
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
-  BackgroundMode,
+  ExportFormat,
   PosterFont,
   PosterInput,
-  UserPrefs,
 } from '../core/types';
 import { POSTER_FONTS, loadPosterFont } from '../core/fonts';
 import {
@@ -36,27 +35,33 @@ import {
   hydrateCustomFonts,
   saveCustomFontFile,
 } from '../lib/customFontsDb';
-import {
-  copyCanvasToClipboard,
-  downloadCanvasAsFile,
-  downloadCanvasesAsZip,
-} from '../lib/export';
+import { resolveActiveEngine } from '../lib/aiProviders';
+import type { AiTaskMode } from '../lib/aiPrompts';
+import type { DraftSnapshot } from '../lib/draftHistory';
 import { PosterPreview } from '../components/PosterPreview';
 import {
   ControlPanel,
   type ControlTabId,
 } from '../components/ControlPanel';
+import { LookbookModal } from '../components/LookbookModal';
 import {
-  LookbookModal,
-  type LookbookRecipe,
-} from '../components/LookbookModal';
+  SettingsModal,
+  type SettingsTabId,
+} from '../components/settings/SettingsModal';
+import { AiStudioModal } from '../components/ai/AiStudioModal';
 import { Toast, type ToastMessage } from '../components/ui/Toast';
-import { CURATED_INSPIRATIONS } from './inspirations';
 import { StudioHeader } from './StudioHeader';
 import { useStudioMedia } from './useStudioMedia';
 import { useNativeCapture } from './useNativeCapture';
+import { useStudioIntegrations } from './useStudioIntegrations';
+import { useStudioKeyboard } from './useStudioKeyboard';
+import { usePosterExport } from './usePosterExport';
+import { useThemeActions } from './useThemeActions';
 import { AccessBanner } from './AccessBanner';
-import { revealNative } from '../native/bridge';
+import {
+  grantAccess,
+  setNativeShortcut,
+} from '../native/bridge';
 import { usePrefsHistory } from './usePrefsHistory';
 import { useSavedLooks } from './useSavedLooks';
 
@@ -71,6 +76,10 @@ export default function App() {
     usePrefsHistory();
   const [customFonts, setCustomFonts] = useState<PosterFont[]>([]);
   const [lookbookOpen, setLookbookOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTabId>('ai');
+  const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [aiModalMode, setAiModalMode] = useState<AiTaskMode>('writeXhs');
   const [slideIndex, setSlideIndex] = useState(0);
 
   const [loadingFontId, setLoadingFontId] = useState<string | null>(null);
@@ -84,7 +93,6 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const resolvedFontRef = useRef<PosterFont>(POSTER_FONTS[0]!);
   const toastTimerRef = useRef<number | null>(null);
-  const inspirationIdxRef = useRef(0);
   const previewTokenRef = useRef(0);
   const previewUrlRef = useRef<string | null>(null);
 
@@ -191,10 +199,59 @@ export default function App() {
     handleClearQrImage,
   } = useStudioMedia(showToast);
 
+  const openSettings = useCallback((tab: SettingsTabId = 'ai') => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  }, []);
+
+  const openAiStudio = useCallback((mode: AiTaskMode = 'writeXhs') => {
+    setAiModalMode(mode);
+    setAiModalOpen(true);
+  }, []);
+
+  const {
+    nativeSettings,
+    persistNativeSettings,
+    keyState,
+    refreshKeyState,
+    agents,
+    agentsChecking,
+    refreshAgents,
+    customShortcuts,
+    updateCustomShortcuts,
+    draftHistory,
+    recordDraftSnapshot,
+    removeDraftSnapshot,
+    appInfo,
+    toggleOpenAtLogin,
+    updateState,
+    checkForUpdate,
+    installUpdate,
+    relaunchApp,
+  } = useStudioIntegrations({
+    ready,
+    showToast,
+    onOpenSettingsFromMenu: openSettings,
+  });
+
+  const activeEngine = useMemo(
+    () => resolveActiveEngine(nativeSettings, keyState, agents),
+    [nativeSettings, keyState, agents],
+  );
+
+  const inputRef = useRef(input);
+  inputRef.current = input;
+
   const { nativeStatus, refreshStatus } = useNativeCapture({
     ready,
     setInput,
-    onCaptured: () => setSlideIndex(0),
+    onCaptured: () => {
+      const prev = inputRef.current;
+      if (prev.text.trim() && prev.text !== SAMPLE_POSTER_INPUT.text) {
+        void recordDraftSnapshot(prev, '划词替换前备份');
+      }
+      setSlideIndex(0);
+    },
     showToast,
   });
 
@@ -344,87 +401,12 @@ export default function App() {
     publishPreview,
   ]);
 
-  const handleRandomInspiration = useCallback(() => {
-    inspirationIdxRef.current =
-      (inspirationIdxRef.current + 1) % CURATED_INSPIRATIONS.length;
-    const pick = CURATED_INSPIRATIONS[inspirationIdxRef.current]!;
-    const bgMode: BackgroundMode = pick.bgMode ?? 'theme';
-    const presetId = bgMode === 'theme' ? undefined : pick.presetId;
-    setActiveLookId(null);
-    setPrefs((prev) => ({
-      ...prev,
-      themeId: pick.themeId,
-      fontId: pick.fontId,
-      typography: {
-        ...prev.typography,
-        ambientGradientId: bgMode === 'mesh' && presetId ? presetId : 'theme',
-        background: {
-          ...prev.typography.background,
-          mode: bgMode,
-          presetId,
-        },
-      },
-    }));
-    const th = POSTER_THEMES.find((t) => t.id === pick.themeId);
-    const ft = POSTER_FONTS.find((f) => f.id === pick.fontId);
-    if (th && ft) {
-      showToast(`已切换灵感搭配：${th.name} × ${ft.name}`, 'info');
-    }
-  }, [setActiveLookId, setPrefs, showToast]);
-
-  const cycleTheme = useCallback(
-    (delta: 1 | -1) => {
-      const idx = POSTER_THEMES.findIndex((t) => t.id === prefs.themeId);
-      const safeIdx = idx === -1 ? 0 : idx;
-      const nextTheme =
-        POSTER_THEMES[(safeIdx + delta + POSTER_THEMES.length) % POSTER_THEMES.length]!;
-      setActiveLookId(null);
-      setPrefs((prev) => ({
-        ...prev,
-        themeId: nextTheme.id,
-        typography: {
-          ...prev.typography,
-          ambientGradientId: 'theme',
-          background: {
-            ...prev.typography.background,
-            mode: 'theme',
-            presetId: undefined,
-          },
-        },
-      }));
-      showToast(`已切换版式：${nextTheme.name}`, 'info');
-    },
-    [prefs.themeId, setActiveLookId, setPrefs, showToast],
-  );
-
-  const handleApplyRecipe = useCallback((recipe: LookbookRecipe) => {
-    setActiveLookId(null);
-    setPrefs((prev) => ({
-      ...prev,
-      themeId: recipe.themeId,
-      fontId: recipe.fontId,
-      typography: {
-        ...prev.typography,
-        background: recipe.background,
-        ambientGradientId:
-          recipe.background.mode === 'mesh' && recipe.background.presetId
-            ? recipe.background.presetId
-            : 'theme',
-        lightOverlay: recipe.lightOverlay,
-        highlightStyle: recipe.highlightStyle,
-        dropCap: Boolean(recipe.dropCap),
-        cardSurface: recipe.cardSurface ?? 'theme',
-        paperStack: Boolean(recipe.paperStack),
-        bookmarkRibbon: Boolean(recipe.bookmarkRibbon),
-        watermarkGlyph: Boolean(recipe.watermarkGlyph),
-        paperTexture: recipe.paperTexture ?? 'auto',
-        cardRadius: recipe.cardRadius ?? 'theme',
-        framePresentation: recipe.framePresentation ?? 'flat',
-        accentOverride: '',
-      },
-    }));
-    showToast(`已应用方案「${recipe.title}」`, 'success');
-  }, [setActiveLookId, setPrefs, showToast]);
+  const { handleRandomInspiration, cycleTheme, handleApplyRecipe } = useThemeActions({
+    themeId: prefs.themeId,
+    setPrefs,
+    setActiveLookId,
+    showToast,
+  });
 
   const closeLookbook = useCallback(() => setLookbookOpen(false), []);
 
@@ -493,175 +475,91 @@ export default function App() {
     showToast('已从配图提取氛围渐变配色', 'success');
   };
 
-  const handleCopy = useCallback(async () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const result = await copyCanvasToClipboard(canvas);
-    if (result.ok) {
-      showToast('已复制高清海报到剪贴板，可直接粘贴到小红书 / X / 微信', 'success');
-    } else {
-      showToast(`复制失败：${result.reason ?? '未知错误'}`, 'error');
-    }
-  }, [showToast]);
-
-  const handleDownload = useCallback(async () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    try {
-      const hint =
-        input.attribution ||
-        input.text.replace(/[#>*=\-\n]/g, '').trim().slice(0, 18) ||
-        'poster';
-      const path = await downloadCanvasAsFile(
-        canvas,
-        hint,
-        prefs.typography.exportFormat,
-      );
-      if (!path) return;
-      showToast(`已保存 ${fileNameOf(path)}`, 'success', {
-        label: '在访达中显示',
-        onAction: () => revealNative(path),
-      });
-    } catch {
-      showToast('导出失败，请重试', 'error');
-    }
-  }, [input.attribution, input.text, prefs.typography.exportFormat, showToast]);
-
-  const handleDownloadZip = useCallback(async () => {
-    if (slides.length <= 1) return;
-    try {
-      const font = resolvedFontRef.current;
-      const canvases = slides.map(
-        (sl) =>
-          renderPosterCanvas(
-            { ...input, text: sl.text },
-            activeTheme,
-            font,
-            activeRatio,
-            prefs.typography,
-            {
-              backgroundOverride: resolvedBackground,
-              author: prefs.author,
-              qrCode: prefs.qrCode,
-              qrImage,
-              avatarImage,
-              photoImage,
-              photoMode,
-              slideMeta: { index: sl.index, total: sl.total, isCover: sl.isCover },
-            },
-          ).canvas,
-      );
-      const hint =
-        input.attribution ||
-        input.text.replace(/[#>*=\-\n]/g, '').trim().slice(0, 18) ||
-        'poster';
-      const path = await downloadCanvasesAsZip(
-        canvases,
-        hint,
-        prefs.typography.exportFormat,
-      );
-      if (!path) return;
-      showToast(`已打包导出 ${slides.length} 张组图：${fileNameOf(path)}`, 'success', {
-        label: '在访达中显示',
-        onAction: () => revealNative(path),
-      });
-    } catch {
-      showToast('批量导出失败，请重试', 'error');
-    }
-  }, [
-    slides,
+  const { handleCopy, handleDownload, handleDownloadZip } = usePosterExport({
+    canvasRef,
+    resolvedFontRef,
     input,
+    slides,
     activeTheme,
     activeRatio,
-    prefs.typography,
-    prefs.author,
-    prefs.qrCode,
+    prefs,
     resolvedBackground,
+    qrImage,
     avatarImage,
     photoImage,
-    qrImage,
     photoMode,
     showToast,
-  ]);
+  });
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
-      // 画廊打开时由 LookbookModal 独占键盘（Esc / 左右翻页）
-      if (lookbookOpen) return;
-      const target = e.target as HTMLElement | null;
-      const isEditable =
-        target?.tagName === 'INPUT' ||
-        target?.tagName === 'TEXTAREA' ||
-        target?.tagName === 'SELECT' ||
-        Boolean(target?.isContentEditable);
+  useStudioKeyboard({
+    modalOpen: lookbookOpen || settingsOpen || aiModalOpen,
+    slidesCount: slides.length,
+    customShortcuts,
+    onUndo: undo,
+    onRedo: redo,
+    onPrevSlide: () => setSlideIndex((i) => Math.max(0, i - 1)),
+    onNextSlide: () => setSlideIndex((i) => Math.min(slides.length - 1, i + 1)),
+    onOpenAiStudio: () => openAiStudio('writeXhs'),
+    onOpenLookbook: () => setLookbookOpen(true),
+    onRandomInspiration: handleRandomInspiration,
+    onCycleTheme: cycleTheme,
+    onCopy: () => void handleCopy(),
+    onDownload: () => void handleDownload(),
+    onDownloadZip: () => void handleDownloadZip(),
+    onOpenSettings: () => openSettings('ai'),
+  });
 
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        void handleDownload();
-      } else if (
-        (e.metaKey || e.ctrlKey) &&
-        e.shiftKey &&
-        e.key.toLowerCase() === 'c'
-      ) {
-        e.preventDefault();
-        void handleCopy();
-      } else if (
-        !isEditable &&
-        (e.metaKey || e.ctrlKey) &&
-        e.shiftKey &&
-        e.key.toLowerCase() === 'z'
-      ) {
-        e.preventDefault();
-        redo();
-      } else if (
-        !isEditable &&
-        (e.metaKey || e.ctrlKey) &&
-        !e.shiftKey &&
-        e.key.toLowerCase() === 'z'
-      ) {
-        e.preventDefault();
-        undo();
-      } else if (!isEditable && slides.length > 1 && e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setSlideIndex((i) => Math.max(0, i - 1));
-      } else if (!isEditable && slides.length > 1 && e.key === 'ArrowRight') {
-        e.preventDefault();
-        setSlideIndex((i) => Math.min(slides.length - 1, i + 1));
-      } else if (
-        !isEditable &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey
-      ) {
-        const lower = e.key.toLowerCase();
-        if (lower === 'g') {
-          e.preventDefault();
-          setLookbookOpen(true);
-        } else if (lower === 'r') {
-          e.preventDefault();
-          handleRandomInspiration();
-        } else if (e.key === '[') {
-          e.preventDefault();
-          cycleTheme(-1);
-        } else if (e.key === ']') {
-          e.preventDefault();
-          cycleTheme(1);
-        }
+  const handleApplyAiMarkdown = useCallback(
+    (nextMarkdown: string, switchXhsRatio: boolean) => {
+      const prevInput = inputRef.current;
+      if (prevInput.text.trim() && prevInput.text !== SAMPLE_POSTER_INPUT.text) {
+        void recordDraftSnapshot(prevInput, 'AI 改写前备份');
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    lookbookOpen,
-    handleDownload,
-    handleCopy,
-    handleRandomInspiration,
-    cycleTheme,
-    undo,
-    redo,
-    slides.length,
-  ]);
+      setInput((prev) => ({ ...prev, text: nextMarkdown }));
+      setSlideIndex(0);
+      if (switchXhsRatio) {
+        setPrefs((prev) => ({
+          ...prev,
+          ratioId: '3:4',
+          typography: { ...prev.typography, carouselMode: true },
+        }));
+      }
+      showToast('已应用 AI 创作内容到画布', 'success', {
+        label: '恢复上一版',
+        onAction: () => {
+          setInput(prevInput);
+          setSlideIndex(0);
+        },
+      });
+    },
+    [recordDraftSnapshot, setPrefs, showToast],
+  );
+
+  const handleSetGlobalShortcut = useCallback(
+    async (accelerator: string) => {
+      const st = await setNativeShortcut(accelerator);
+      refreshStatus();
+      await persistNativeSettings({
+        ...nativeSettings,
+        shortcut: st.shortcut,
+      });
+      showToast('全局划词快捷键已更新', 'success');
+    },
+    [nativeSettings, persistNativeSettings, refreshStatus, showToast],
+  );
+
+  const handleRestoreDraft = useCallback(
+    (snap: DraftSnapshot) => {
+      const cur = inputRef.current;
+      if (cur.text.trim() && cur.text !== snap.input.text.trim()) {
+        void recordDraftSnapshot(cur, '恢复草稿前备份');
+      }
+      setInput(snap.input);
+      setSlideIndex(0);
+      showToast(`已恢复草稿：${snap.title}`, 'info');
+    },
+    [recordDraftSnapshot, showToast],
+  );
 
   const handleImportFont = async (file: File) => {
     try {
@@ -694,21 +592,29 @@ export default function App() {
     [handleUploadQrImage, setPrefs],
   );
 
+  const hasUpdate =
+    updateState.phase === 'available' || updateState.phase === 'ready';
+
   return (
     <div className="flex h-screen w-full flex-col gap-2 overflow-hidden bg-[#F5F4FA] p-2 text-[#181426] md:gap-2.5 md:p-2.5">
       <StudioHeader
         themeName={activeTheme.name}
         ratioName={activeRatio.name}
         shortcut={nativeStatus?.shortcut ?? ''}
+        customShortcuts={customShortcuts}
         exportReady={exportReady}
         slideCount={slides.length}
         exportFormat={prefs.typography.exportFormat}
         canUndo={canUndo}
         canRedo={canRedo}
+        hasUpdate={hasUpdate}
         onUndo={undo}
         onRedo={redo}
+        onOpenAiStudio={() => openAiStudio('writeXhs')}
         onOpenLookbook={() => setLookbookOpen(true)}
         onRandomInspiration={handleRandomInspiration}
+        onOpenSettings={openSettings}
+        onCheckUpdate={() => void checkForUpdate(true)}
         onCopy={() => void handleCopy()}
         onDownloadZip={() => void handleDownloadZip()}
         onDownload={() => void handleDownload()}
@@ -728,6 +634,7 @@ export default function App() {
           truncated={truncated}
           slideIndex={clampedSlideIndex}
           slideTotal={slides.length}
+          isCoverSlide={activeSlide.isCover}
           onPrevSlide={() => setSlideIndex((i) => Math.max(0, i - 1))}
           onNextSlide={() => setSlideIndex((i) => Math.min(slides.length - 1, i + 1))}
           onSelectSlide={setSlideIndex}
@@ -782,6 +689,10 @@ export default function App() {
           onUploadQrImage={handleUploadQrAndEnable}
           onClearQrImage={handleClearQrImage}
           onNotify={(msg) => showToast(msg, 'info')}
+          draftHistory={draftHistory}
+          onOpenAiStudio={openAiStudio}
+          onRestoreDraft={handleRestoreDraft}
+          onDeleteDraft={(id) => void removeDraftSnapshot(id)}
         />
       </main>
 
@@ -803,11 +714,63 @@ export default function App() {
         onNotify={showToast}
       />
 
+      <SettingsModal
+        open={settingsOpen}
+        tab={settingsTab}
+        onChangeTab={setSettingsTab}
+        onClose={() => setSettingsOpen(false)}
+        nativeSettings={nativeSettings}
+        onSaveNativeSettings={persistNativeSettings}
+        keyState={keyState}
+        onRefreshKeys={async () => {
+          await refreshKeyState();
+        }}
+        agents={agents}
+        agentsChecking={agentsChecking}
+        onDetectAgents={async () => {
+          await refreshAgents();
+        }}
+        nativeStatus={nativeStatus}
+        onSetGlobalShortcut={handleSetGlobalShortcut}
+        onGrantAccess={async () => {
+          await grantAccess();
+          refreshStatus();
+        }}
+        customShortcuts={customShortcuts}
+        onSaveCustomShortcuts={updateCustomShortcuts}
+        appInfo={appInfo}
+        onToggleOpenAtLogin={toggleOpenAtLogin}
+        prefs={prefs}
+        onChangeDefaultExportFormat={(fmt: ExportFormat) =>
+          setPrefs((prev) => ({
+            ...prev,
+            typography: { ...prev.typography, exportFormat: fmt },
+          }))
+        }
+        updateState={updateState}
+        onCheckUpdate={checkForUpdate}
+        onInstallUpdate={installUpdate}
+        onRelaunch={relaunchApp}
+        onNotify={showToast}
+      />
+
+      <AiStudioModal
+        open={aiModalOpen}
+        initialMode={aiModalMode}
+        currentText={input.text}
+        activeProvider={activeEngine.provider}
+        engineReady={activeEngine.ready}
+        engineLabel={activeEngine.label}
+        onClose={() => setAiModalOpen(false)}
+        onOpenAiSettings={() => {
+          setAiModalOpen(false);
+          openSettings('ai');
+        }}
+        onApplyMarkdown={handleApplyAiMarkdown}
+        onNotify={showToast}
+      />
+
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
-}
-
-function fileNameOf(path: string): string {
-  return path.split('/').pop() ?? path;
 }

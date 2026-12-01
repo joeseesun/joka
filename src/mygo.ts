@@ -4,6 +4,51 @@ import { bind, event } from "mygo-runtime";
 
 // ---- Types ----
 
+/** AICompleteRequest configures one AI writing, splitting, polishing, or caption generation call. */
+export interface AICompleteRequest {
+  provider: AIProviderConfig;
+  system: string;
+  user: string;
+  maxTokens?: number;
+}
+
+/** AICompleteResult returns the generated text and elapsed latency in milliseconds. */
+export interface AICompleteResult {
+  text: string;
+  latencyMs: number;
+}
+
+/** AIProviderConfig stores one AI provider or local CLI endpoint configuration without secrets. */
+export interface AIProviderConfig {
+  id: string;
+  name: string;
+  /** "cli" | "provider" | "relay" | "local" */
+  group: string;
+  /** "cli" | "openai" | "anthropic" */
+  protocol: string;
+  baseUrl: string;
+  model: string;
+  models?: string[];
+  needsKey: boolean;
+  keyUrl?: string;
+}
+
+/** AITestResult verifies a provider or local CLI connection. */
+export interface AITestResult {
+  ok: boolean;
+  reply?: string;
+  error?: string;
+  latencyMs: number;
+}
+
+/** AppInfo exposes read-only runtime metadata to the settings & about panels. */
+export interface AppInfo {
+  version: string;
+  openAtLogin: boolean;
+  updaterEnabled: boolean;
+  platform: string;
+}
+
 /** Capture is the selection of the frontmost app, as the studio receives it. */
 export interface Capture {
   text: string;
@@ -17,6 +62,33 @@ export interface Delivery {
   seq: number;
   capture: Capture;
   notice: string;
+}
+
+/** FoundAgent describes one locally installed AI CLI tool discovered on the user's machine. */
+export interface FoundAgent {
+  kind: string;
+  name: string;
+  vendor: string;
+  path: string;
+  version: string;
+  /** "ready" | "needsLogin" | "unknown" */
+  login: string;
+  loginCmd: string;
+  plan: string;
+  installUrl: string;
+  models?: string[];
+}
+
+/** Settings are the Go-side studio preferences persisted in Application Support/Joka/settings.json. */
+export interface Settings {
+  shortcut: string;
+  activeProvider?: string;
+  activeModel?: string;
+  modelChosen?: boolean;
+  autoPicked?: string;
+  providers?: Record<string, AIProviderConfig>;
+  proxy?: string;
+  autoCheckUpdate?: boolean;
 }
 
 /** Source is the frontmost app at the moment the shortcut fired. */
@@ -39,17 +111,63 @@ export interface Status {
   trusted: boolean;
 }
 
+/** UpdateCheckResult summarizes whether an Ed25519-signed update is available. */
+export interface UpdateCheckResult {
+  enabled: boolean;
+  available: boolean;
+  currentVersion: string;
+  latestVersion?: string;
+  notes?: string;
+  date?: string;
+}
+
+/** UpdateProgressEvent notifies the page while downloading and installing an update. */
+export interface UpdateProgressEvent {
+  /** "downloading" | "ready" | "error" */
+  phase: string;
+  percent: number;
+  downloaded: number;
+  total: number;
+  error?: string;
+}
+
 // ---- Services ----
 
 /** Studio is the API of the poster studio page. */
 export const Studio = {
+  /** AIComplete runs a prompt against a configured HTTP provider or local CLI agent. */
+  aiComplete: bind<[AICompleteRequest], AICompleteResult>("Studio.AIComplete", (req: AICompleteRequest) => [req]),
+  /** AITest performs a quick ping check against an HTTP provider or local CLI agent. */
+  aiTest: bind<[AIProviderConfig], AITestResult>("Studio.AITest", (cfg: AIProviderConfig) => [cfg]),
+  /** AppInfo reports version, login item, updater capability, and OS platform. */
+  appInfo: bind<[], AppInfo>("Studio.AppInfo", () => []),
+  /** CheckUpdate checks the signed GitHub release feed for a newer version. */
+  checkUpdate: bind<[], UpdateCheckResult>("Studio.CheckUpdate", () => []),
   /** CopyImage puts a PNG poster on the clipboard. */
   copyImage: bind<[string], void>("Studio.CopyImage", (png: string) => [png]),
+  /** DetectAgents scans the machine for installed local AI CLI tools and their login states. */
+  detectAgents: bind<[], FoundAgent[]>("Studio.DetectAgents", () => []),
+  /** GetSettings returns the current Go-side settings. */
+  getSettings: bind<[], Settings>("Studio.GetSettings", () => []),
   /**
    * GrantAccess opens System Settings at Accessibility, with Joka ready to drag
    * into the list, and waits until the user grants it.
    */
   grantAccess: bind<[], boolean>("Studio.GrantAccess", () => []),
+  /** HasAPIKey checks whether an API key exists in Keychain or environment for providerID. */
+  hasAPIKey: bind<[string], boolean>("Studio.HasAPIKey", (providerID: string) => [providerID]),
+  /** HasAPIKeys checks key presence for a batch of provider IDs in one IPC call. */
+  hasAPIKeys: bind<[string[]], Record<string, boolean>>("Studio.HasAPIKeys", (providerIDs: string[]) => [providerIDs]),
+  /** HideWindow hides the studio window back to the menu bar tray. */
+  hideWindow: bind<[], void>("Studio.HideWindow", () => []),
+  /** InstallUpdate downloads, verifies, and stages the pending update for relaunch. */
+  installUpdate: bind<[], void>("Studio.InstallUpdate", () => []),
+  /** ListProviderModels fetches available model IDs from an OpenAI/Anthropic compatible endpoint. */
+  listProviderModels: bind<[AIProviderConfig], string[]>("Studio.ListProviderModels", (cfg: AIProviderConfig) => [cfg]),
+  /** OpenExternal opens an HTTP(S) URL in the system default browser. */
+  openExternal: bind<[string], void>("Studio.OpenExternal", (rawURL: string) => [rawURL]),
+  /** RelaunchApp restarts Joka so a staged update takes effect immediately. */
+  relaunchApp: bind<[], void>("Studio.RelaunchApp", () => []),
   /** Reveal shows a saved poster in Finder. */
   reveal: bind<[string], void>("Studio.Reveal", (path: string) => [path]),
   /**
@@ -57,6 +175,12 @@ export const Studio = {
    * path, or "" when the user cancels.
    */
   saveImage: bind<[string, string], string>("Studio.SaveImage", (name: string, data: string) => [name, data]),
+  /** SaveSettings persists settings, applies proxy changes, and updates the global shortcut if changed. */
+  saveSettings: bind<[Settings], Settings>("Studio.SaveSettings", (next: Settings) => [next]),
+  /** SetAPIKey stores or deletes an API key in the OS Keychain / Credential Manager. */
+  setAPIKey: bind<[string, string], void>("Studio.SetAPIKey", (providerID: string, key: string) => [providerID, key]),
+  /** SetOpenAtLogin updates whether Joka opens automatically when signing in. */
+  setOpenAtLogin: bind<[boolean], boolean>("Studio.SetOpenAtLogin", (enabled: boolean) => [enabled]),
   /** SetShortcut replaces the global shortcut and remembers it. */
   setShortcut: bind<[string], Status>("Studio.SetShortcut", (accelerator: string) => [accelerator]),
   /** Status reports the shortcut and whether Accessibility is granted. */
@@ -71,4 +195,8 @@ export const Studio = {
 export const events = {
   /** Captured tells the page a new Delivery waits: it calls Studio.Take. */
   captured: event<number>("captured"),
+  /** UpdateProgress tells the page how far the update download has progressed. */
+  updateProgress: event<UpdateProgressEvent>("update-progress"),
+  /** OpenSettingsEvent asks the page to open the Settings modal on a named section ("general", "ai", "shortcuts", "about"). */
+  openSettings: event<string>("open-settings"),
 } as const;

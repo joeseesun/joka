@@ -1,7 +1,7 @@
 {
   "name": "joka",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Joka · 选中任意文字，一键生成文字海报的桌面应用（MyGo）",
   "type": "module",
   "scripts": {

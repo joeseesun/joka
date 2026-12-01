@@ -52,6 +52,17 @@
   background-color: #f3f2f8;
 }
 
+/* 隐藏系统标题栏后的自定义拖拽区 */
+.joka-drag-region {
+  --app-region: drag;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.joka-no-drag {
+  --app-region: no-drag;
+}
+
 /* 主下载 CTA：纯色品牌紫 + 顶边高光 + 柔和紫影 */
 .joka-btn-primary {
   background-color: #7c3aed;

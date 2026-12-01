@@ -25,6 +25,14 @@ func setupTray() {
 		{ID: "capture", Label: "从选中文字生成海报", Click: func(*mygo.MenuItem, *mygo.Window) { captureSelection() }},
 		{Label: "打开工作室", Click: func(*mygo.MenuItem, *mygo.Window) { showStudio() }},
 		mygo.Separator(),
+		{Label: "偏好设置…", Click: func(*mygo.MenuItem, *mygo.Window) {
+			showStudio()
+			emitSettingsTab("ai")
+		}},
+		{Label: "检查更新…", Click: func(*mygo.MenuItem, *mygo.Window) {
+			showStudio()
+			emitSettingsTab("about")
+		}},
 		{Label: "开启辅助功能权限…", Click: func(*mygo.MenuItem, *mygo.Window) {
 			go func() { _, _ = studio.GrantAccess(context.Background()) }()
 		}},

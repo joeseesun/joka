@@ -43,13 +43,15 @@ func main() {
 
 func ready() {
 	studioWin = mygo.NewWindow(mygo.WindowOptions{
-		Title:           "Joka",
-		Width:           1220,
-		Height:          790,
-		MinWidth:        760,
-		MinHeight:       560,
-		BackgroundColor: "#F5F4FA", // the studio's cool porcelain backdrop, so the window never flashes white
-		StateKey:        "studio",
+		Title:             "Joka",
+		Width:             1220,
+		Height:            790,
+		MinWidth:          760,
+		MinHeight:         560,
+		TitleBarStyle:     mygo.TitleBarHidden,
+		HideWindowButtons: true,
+		BackgroundColor:   "#F5F4FA", // the studio's cool porcelain backdrop, so the window never flashes white
+		StateKey:          "studio",
 		Hidden:          true,
 		URL:             "/",
 	})
@@ -60,7 +62,9 @@ func ready() {
 		}
 	})
 	setupTray()
-	studio.registerShortcut(loadSettings().Shortcut)
+	initial := loadSettings()
+	syncUpdaterProxy(initial.Proxy)
+	studio.registerShortcut(initial.Shortcut)
 	// The first launch shows the studio, where Joka explains its shortcut.
 	if !mygo.App.WasOpenedAtLogin() {
 		showStudio()
