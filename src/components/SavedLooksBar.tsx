@@ -70,7 +70,7 @@ export function SavedLooksBar({
   };
 
   return (
-    <div className="space-y-2 rounded-xl border border-stone-200/80 bg-stone-50/70 p-2.5">
+    <div className="space-y-2 rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-2.5">
       {savingOpen && (
         <div className="flex items-center gap-1.5">
           <input
@@ -87,13 +87,13 @@ export function SavedLooksBar({
                 onCloseSave();
               }
             }}
-            className="min-w-0 flex-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] text-stone-800 outline-none focus:border-orange-500"
+            className="min-w-0 flex-1 rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 text-[11px] text-[#181426] outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/12"
           />
           <button
             type="button"
             disabled={busy}
             onClick={() => void submitSave()}
-            className="inline-flex items-center gap-1 rounded-lg bg-stone-900 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg bg-[#181426] px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-[#2C2444] disabled:opacity-50"
           >
             <Check size={11} />
             <span>保存</span>
@@ -102,7 +102,7 @@ export function SavedLooksBar({
             type="button"
             aria-label="取消收藏配方"
             onClick={onCloseSave}
-            className="rounded-lg p-1 text-stone-400 hover:bg-stone-200/70 hover:text-stone-700"
+            className="rounded-lg p-1 text-[#8C85A3] hover:bg-[#EAE6F6] hover:text-[#181426]"
           >
             <X size={12} />
           </button>
@@ -124,13 +124,13 @@ export function SavedLooksBar({
                 onCloseImport();
               }
             }}
-            className="min-w-0 flex-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 font-mono text-[11px] text-stone-800 outline-none focus:border-orange-500"
+            className="min-w-0 flex-1 rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 font-mono text-[11px] text-[#181426] outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/12"
           />
           <button
             type="button"
             disabled={busy || !codeInput.trim()}
             onClick={() => void submitImport()}
-            className="inline-flex items-center gap-1 rounded-lg bg-stone-900 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg bg-[#181426] px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-[#2C2444] disabled:opacity-50"
           >
             <Download size={11} />
             <span>导入</span>
@@ -139,7 +139,7 @@ export function SavedLooksBar({
             type="button"
             aria-label="取消导入配方"
             onClick={onCloseImport}
-            className="rounded-lg p-1 text-stone-400 hover:bg-stone-200/70 hover:text-stone-700"
+            className="rounded-lg p-1 text-[#8C85A3] hover:bg-[#EAE6F6] hover:text-[#181426]"
           >
             <X size={12} />
           </button>
@@ -148,7 +148,7 @@ export function SavedLooksBar({
 
       {looks.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-stone-400">
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#8C85A3]">
             <Bookmark size={10} />
             我的配方
           </span>
@@ -159,8 +159,8 @@ export function SavedLooksBar({
                 key={look.id}
                 className={`group inline-flex items-center overflow-hidden rounded-full border text-[11px] transition ${
                   active
-                    ? 'border-orange-600 bg-orange-50 text-orange-800'
-                    : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'
+                    ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
+                    : 'border-[#E6E3F0] bg-white text-[#57506E] hover:border-[#D4CEE6]'
                 }`}
               >
                 <button
@@ -174,7 +174,7 @@ export function SavedLooksBar({
                   type="button"
                   aria-label={`分享配方码 ${look.name}`}
                   onClick={() => onShareLook(look)}
-                  className="px-1 text-stone-400 transition hover:text-orange-600"
+                  className="px-1 text-[#8C85A3] transition hover:text-[#7C3AED]"
                 >
                   <Share2 size={10} />
                 </button>
@@ -182,7 +182,7 @@ export function SavedLooksBar({
                   type="button"
                   aria-label={`删除配方 ${look.name}`}
                   onClick={() => void onDeleteLook(look.id)}
-                  className="pr-1.5 text-stone-400 transition hover:text-rose-600"
+                  className="pr-1.5 text-[#8C85A3] transition hover:text-rose-600"
                 >
                   <X size={10} />
                 </button>

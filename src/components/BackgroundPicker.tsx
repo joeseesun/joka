@@ -136,7 +136,7 @@ export function BackgroundPicker({
   return (
     <DisclosureCard title="背景配色" status={activeStatus}>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] text-stone-400">
+        <p className="text-[11px] text-[#8C85A3]">
           {activeTheme.surface ? '外框自由换底' : '画布换色 · 文字自动适配'}
         </p>
 
@@ -144,7 +144,7 @@ export function BackgroundPicker({
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#57506E] transition hover:bg-[#F7F6FC] hover:text-[#181426]"
           >
             <RotateCcw size={11} />
             <span>恢复默认</span>
@@ -153,7 +153,7 @@ export function BackgroundPicker({
       </div>
 
       {/* Mode Browsing Tabs (does not mutate active background until selection) */}
-      <div className="grid grid-cols-3 gap-1 rounded-lg bg-stone-200/60 p-1">
+      <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#F2F0F9] p-1">
         {BROWSE_TABS.map((t) => {
           const active = browseMode === t.id;
           return (
@@ -166,8 +166,8 @@ export function BackgroundPicker({
               }}
               className={`rounded-md py-1 text-[11px] font-medium transition ${
                 active
-                  ? 'bg-white text-stone-900 shadow-2xs'
-                  : 'text-stone-600 hover:text-stone-900'
+                  ? 'bg-white text-[#181426] shadow-2xs'
+                  : 'text-[#57506E] hover:text-[#181426]'
               }`}
             >
               {t.label}
@@ -201,13 +201,13 @@ export function BackgroundPicker({
                   style={{ backgroundColor: item.color }}
                   className={`relative flex h-8 w-full items-center justify-center rounded-lg border transition ${
                     active
-                      ? 'scale-105 border-orange-600 ring-2 ring-orange-500/35'
+                      ? 'scale-105 border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
                       : 'border-black/15 hover:scale-105'
                   }`}
                 >
                   {active && (
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/90 text-stone-900 shadow-2xs">
-                      <Check size={10} strokeWidth={2.5} />
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/95 text-[#7C3AED] shadow-2xs">
+                      <Check size={10} strokeWidth={2.8} />
                     </span>
                   )}
                 </button>
@@ -230,8 +230,8 @@ export function BackgroundPicker({
             }}
             className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
               isCustomSolid || openPicker === 'solid'
-                ? 'border-orange-600 bg-orange-50/50 text-stone-900'
-                : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100/70'
+                ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#181426]'
+                : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC]'
             }`}
           >
             <span className="inline-flex items-center gap-2">
@@ -241,7 +241,7 @@ export function BackgroundPicker({
               />
               <span>自定义纯色</span>
             </span>
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-stone-500">
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#57506E]">
               {background.solidColor}
               <Pipette size={11} />
             </span>
@@ -296,13 +296,13 @@ export function BackgroundPicker({
                   style={{ backgroundImage: cssGrad }}
                   className={`relative flex h-8 w-full items-center justify-center rounded-lg border transition ${
                     active
-                      ? 'scale-105 border-orange-600 ring-2 ring-orange-500/35'
+                      ? 'scale-105 border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
                       : 'border-black/15 hover:scale-105'
                   }`}
                 >
                   {active && (
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/90 text-stone-900 shadow-2xs">
-                      <Check size={10} strokeWidth={2.5} />
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/95 text-[#7C3AED] shadow-2xs">
+                      <Check size={10} strokeWidth={2.8} />
                     </span>
                   )}
                 </button>
@@ -319,16 +319,16 @@ export function BackgroundPicker({
               }
               className={`flex flex-1 items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
                 openPicker === 'from'
-                  ? 'border-orange-600 bg-orange-50/50 text-stone-900'
-                  : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100/70'
+                  ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#181426]'
+                  : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC]'
               }`}
             >
               <span
                 className="h-4 w-4 shrink-0 rounded-full border border-black/15"
                 style={{ backgroundColor: background.gradientFrom }}
               />
-              <span className="text-stone-500">起点</span>
-              <span className="ml-auto font-mono text-[10px] text-stone-700">
+              <span className="text-[#8C85A3]">起点</span>
+              <span className="ml-auto font-mono text-[10px] text-[#181426]">
                 {background.gradientFrom}
               </span>
             </button>
@@ -337,7 +337,7 @@ export function BackgroundPicker({
               type="button"
               aria-label="交换起止颜色"
               onClick={handleSwapGradient}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-600 transition hover:bg-stone-100 hover:text-stone-900"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E6E3F0] bg-white text-[#57506E] transition hover:bg-[#F7F6FC] hover:text-[#181426]"
             >
               <ArrowLeftRight size={12} />
             </button>
@@ -349,16 +349,16 @@ export function BackgroundPicker({
               }
               className={`flex flex-1 items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
                 openPicker === 'to'
-                  ? 'border-orange-600 bg-orange-50/50 text-stone-900'
-                  : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100/70'
+                  ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#181426]'
+                  : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC]'
               }`}
             >
               <span
                 className="h-4 w-4 shrink-0 rounded-full border border-black/15"
                 style={{ backgroundColor: background.gradientTo }}
               />
-              <span className="text-stone-500">终点</span>
-              <span className="ml-auto font-mono text-[10px] text-stone-700">
+              <span className="text-[#8C85A3]">终点</span>
+              <span className="ml-auto font-mono text-[10px] text-[#181426]">
                 {background.gradientTo}
               </span>
             </button>
@@ -382,8 +382,8 @@ export function BackgroundPicker({
                   }
                   className={`rounded-md border py-1 text-[10px] font-medium transition ${
                     active
-                      ? 'border-orange-600 bg-orange-50 text-orange-700'
-                      : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'
+                      ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
+                      : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC]'
                   }`}
                 >
                   {opt.label}
@@ -450,15 +450,15 @@ export function BackgroundPicker({
                 }
                 className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 transition ${
                   active
-                    ? 'border-orange-600 bg-orange-50/50 ring-1 ring-orange-500/30'
-                    : 'border-stone-200/80 bg-white hover:border-stone-300'
+                    ? 'border-[#7C3AED] bg-[#F5F0FF] ring-1 ring-[#7C3AED]/25'
+                    : 'border-[#E6E3F0] bg-white hover:border-[#D4CEE6]'
                 }`}
               >
                 <span
                   style={{ background: bgStyle }}
                   className="h-7 w-full rounded-md border border-black/10"
                 />
-                <span className="w-full truncate text-center text-[10px] font-medium text-stone-700">
+                <span className="w-full truncate text-center text-[10px] font-medium text-[#181426]">
                   {amb.name}
                 </span>
               </button>
@@ -468,9 +468,9 @@ export function BackgroundPicker({
       )}
 
       {activeTheme.surface && (
-        <div className="space-y-2 border-t border-stone-200/70 pt-2.5">
+        <div className="space-y-2 border-t border-[#ECE9F5] pt-2.5">
           <div className="space-y-1">
-            <span className="text-[11px] font-medium text-stone-600">内卡材质</span>
+            <span className="text-[11px] font-medium text-[#57506E]">内卡材质</span>
             <div className="grid grid-cols-5 gap-1">
               {CARD_SURFACES.map((sf) => {
                 const active = cardSurface === sf.id;
@@ -481,8 +481,8 @@ export function BackgroundPicker({
                     onClick={() => onChangeCardSurface(sf.id)}
                     className={`rounded-lg border py-1 text-[11px] font-medium transition ${
                       active
-                        ? 'border-orange-600 bg-orange-50 text-orange-700'
-                        : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'
+                        ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
+                        : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC]'
                     }`}
                   >
                     {sf.label}
@@ -493,7 +493,7 @@ export function BackgroundPicker({
           </div>
 
           <div className="space-y-1">
-            <span className="text-[11px] font-medium text-stone-600">卡片圆角</span>
+            <span className="text-[11px] font-medium text-[#57506E]">卡片圆角</span>
             <div className="grid grid-cols-3 gap-1">
               {CARD_RADII.map((rd) => {
                 const active = cardRadius === rd.id;
@@ -504,8 +504,8 @@ export function BackgroundPicker({
                     onClick={() => onChangeCardRadius(rd.id)}
                     className={`rounded-lg border py-1 text-[11px] font-medium transition ${
                       active
-                        ? 'border-orange-600 bg-orange-50 text-orange-700'
-                        : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'
+                        ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
+                        : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC]'
                     }`}
                   >
                     {rd.label}

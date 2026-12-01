@@ -281,10 +281,10 @@ export const LookbookCard = memo(function LookbookCard({
         type="button"
         aria-label={`选用「${recipe.title}」`}
         onClick={() => onApply(recipe)}
-        className="group relative block w-full cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F4F0E8] rounded-xl"
+        className="group relative block w-full cursor-pointer rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F6F5FB]"
       >
         <div
-          className="relative w-full overflow-hidden rounded-xl bg-stone-200/60 ring-1 ring-black/8 shadow-[0_12px_28px_-10px_rgba(24,20,16,0.22)] transition-[transform,box-shadow] duration-200 group-hover:-translate-y-1 group-hover:shadow-[0_20px_36px_-12px_rgba(24,20,16,0.3)]"
+          className="relative w-full overflow-hidden rounded-xl bg-[#ECE9F6] shadow-[0_12px_28px_-10px_rgba(32,20,68,0.22)] ring-1 ring-[#181426]/8 transition-[transform,box-shadow] duration-200 group-hover:-translate-y-1 group-hover:shadow-[0_20px_38px_-12px_rgba(124,58,237,0.28)]"
           style={{ aspectRatio: aspect }}
         >
           <canvas
@@ -295,13 +295,13 @@ export const LookbookCard = memo(function LookbookCard({
             }`}
           />
           {!drawn && (
-            <span className="absolute inset-0 flex items-center justify-center text-stone-400">
-              <Loader2 size={16} className="animate-spin" />
+            <span className="absolute inset-0 flex items-center justify-center text-[#8C85A3]">
+              <Loader2 size={16} className="animate-spin text-[#7C3AED]" />
             </span>
           )}
         </div>
         <span className="pointer-events-none absolute inset-x-0 bottom-3 flex translate-y-1 justify-center opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100">
-          <span className="rounded-full bg-stone-900/85 px-3 py-1 text-[11px] font-medium text-white shadow-md ring-1 ring-white/15">
+          <span className="rounded-full bg-[#1B1530]/88 px-3 py-1 text-[11px] font-medium text-white shadow-md ring-1 ring-white/15 backdrop-blur-md">
             选用此方案
           </span>
         </span>
@@ -309,18 +309,18 @@ export const LookbookCard = memo(function LookbookCard({
 
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div className="min-w-0">
-          <p className="truncate text-[12px] font-semibold text-stone-800">{recipe.title}</p>
-          <p className="truncate text-[10px] text-stone-500">{recipe.tag}</p>
+          <p className="truncate text-[12px] font-semibold text-[#181426]">{recipe.title}</p>
+          <p className="truncate text-[10px] text-[#8C85A3]">{recipe.tag}</p>
         </div>
         <button
           type="button"
           aria-label={`复制「${recipe.title}」高清图`}
           disabled={copyState === 'copying'}
           onClick={() => void handleCopy()}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-stone-300/80 px-2 py-1 text-[11px] font-medium text-stone-700 transition hover:border-stone-400 hover:bg-white/70 disabled:opacity-60"
+          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#57506E] transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC] hover:text-[#181426] disabled:opacity-60"
         >
           {copyState === 'copying' ? (
-            <Loader2 size={11} className="animate-spin text-orange-600" />
+            <Loader2 size={11} className="animate-spin text-[#7C3AED]" />
           ) : copyState === 'copied' ? (
             <Check size={11} className="text-emerald-600" />
           ) : (

@@ -10,12 +10,12 @@ import { hexToHsv, hsvToHex, normalizeHex } from '../../core/color';
 
 const QUICK_SWATCHES = [
   '#F7F4EC',
-  '#EFE7D8',
-  '#F5E4E0',
-  '#E1EAE2',
+  '#F5F4FA',
+  '#8B4CF7',
+  '#02CBDA',
+  '#EC5FA8',
   '#002FA7',
   '#8C2318',
-  '#141D35',
   '#121316',
 ];
 
@@ -82,14 +82,14 @@ export function ColorPickerPopover({
   const activeHex = hsvToHex(hsv.h, hsv.s, hsv.v);
 
   return (
-    <div className="w-full space-y-2.5 rounded-xl border border-stone-200 bg-white p-3 shadow-xs">
+    <div className="w-full space-y-2.5 rounded-xl border border-[#E6E3F0] bg-white p-3 shadow-xs">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span
             className="h-4 w-4 rounded-full border border-black/15"
             style={{ backgroundColor: activeHex }}
           />
-          <span className="text-[11px] font-semibold text-stone-700">
+          <span className="text-[11px] font-semibold text-[#181426]">
             {label ?? '自定义取色'}
           </span>
         </div>
@@ -98,7 +98,7 @@ export function ColorPickerPopover({
             type="button"
             onClick={onClose}
             aria-label="收起取色器"
-            className="rounded-md p-1 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
+            className="rounded-md p-1 text-[#8C85A3] transition hover:bg-[#F5F4FA] hover:text-[#181426]"
           >
             <X size={13} />
           </button>
@@ -197,7 +197,7 @@ export function ColorPickerPopover({
               setHexInput(activeHex);
             }
           }}
-          className="w-24 rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 font-mono text-[11px] font-medium text-stone-800 uppercase outline-none focus:border-orange-500 focus:bg-white"
+          className="w-24 rounded-lg border border-[#E6E3F0] bg-[#F7F6FC] px-2 py-1 font-mono text-[11px] font-medium text-[#181426] uppercase outline-none focus:border-[#7C3AED] focus:bg-white focus:ring-2 focus:ring-[#7C3AED]/15"
         />
 
         <div className="flex flex-1 items-center justify-end gap-1">
@@ -216,7 +216,7 @@ export function ColorPickerPopover({
                 style={{ backgroundColor: sw }}
                 className={`h-5 w-5 rounded-full border transition ${
                   isActive
-                    ? 'scale-110 border-orange-600 ring-2 ring-orange-500/35'
+                    ? 'scale-110 border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
                     : 'border-black/15 hover:scale-105'
                 }`}
               />

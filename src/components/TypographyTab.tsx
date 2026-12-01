@@ -1,5 +1,5 @@
 /**
- * [INPUT]: depends on types from ../core/types and DisclosureCard from ./ui/DisclosureCard
+ * [INPUT]: depends on types from ../core/types and DisclosureCard, ToggleSwitch from ./ui/
  * [OUTPUT]: exports TypographyTab component with core rhythm controls and collapsed-by-default editorial & export DisclosureCards
  * [POS]: typography & export settings tab extracted from ControlPanel.tsx inside components/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
@@ -12,6 +12,7 @@ import type {
   PosterTypography,
 } from '../core/types';
 import { DisclosureCard } from './ui/DisclosureCard';
+import { ToggleSwitch } from './ui/ToggleSwitch';
 
 const EXPORT_FORMATS: { id: ExportFormat; label: string }[] = [
   { id: 'png', label: 'PNG 无损' },
@@ -46,14 +47,19 @@ export function TypographyTab({
     typography.transparentCard && activeTheme.surface ? ' · 透明' : ''
   }`;
 
+  const pillClass = (active: boolean) =>
+    active
+      ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
+      : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC]';
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <span className="text-[12px] font-semibold text-stone-500">精细排版参数</span>
+        <span className="text-[12px] font-semibold text-[#57506E]">精细排版参数</span>
         <button
           type="button"
           onClick={onResetTypography}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[#8C85A3] transition hover:bg-[#F5F4FA] hover:text-[#181426]"
         >
           <RotateCcw size={11} />
           <span>恢复默认</span>
@@ -61,7 +67,7 @@ export function TypographyTab({
       </div>
 
       <div className="space-y-2">
-        <span className="text-[12px] font-medium text-stone-700">留白呼吸感</span>
+        <span className="text-[12px] font-medium text-[#181426]">留白呼吸感</span>
         <div className="grid grid-cols-3 gap-1.5">
           {[
             { id: 'compact' as PaddingPreset, label: '紧凑' },
@@ -72,11 +78,9 @@ export function TypographyTab({
               key={opt.id}
               type="button"
               onClick={() => onUpdateTypography('paddingPreset', opt.id)}
-              className={`rounded-lg border py-1.5 text-[12px] font-medium transition ${
-                typography.paddingPreset === opt.id
-                  ? 'border-orange-600 bg-orange-50 text-orange-700'
-                  : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-              }`}
+              className={`rounded-xl border py-1.5 text-[12px] font-medium transition ${pillClass(
+                typography.paddingPreset === opt.id,
+              )}`}
             >
               {opt.label}
             </button>
@@ -84,11 +88,11 @@ export function TypographyTab({
         </div>
       </div>
 
-      <div className="space-y-3 rounded-xl border border-stone-200/80 bg-stone-50/50 p-3">
-        <label className="block space-y-1">
+      <div className="space-y-3.5 rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-3">
+        <label className="block space-y-1.5">
           <div className="flex justify-between text-[12px]">
-            <span className="font-medium text-stone-700">字号缩放</span>
-            <span className="text-stone-500">
+            <span className="font-medium text-[#181426]">字号缩放</span>
+            <span className="font-mono text-[11px] text-[#57506E]">
               {Math.round(typography.fontScale * 100)}%
             </span>
           </div>
@@ -99,14 +103,14 @@ export function TypographyTab({
             step={0.05}
             value={typography.fontScale}
             onChange={(e) => onUpdateTypography('fontScale', Number(e.target.value))}
-            className="w-full accent-orange-600"
+            className="joka-range w-full"
           />
         </label>
 
-        <label className="block space-y-1">
+        <label className="block space-y-1.5">
           <div className="flex justify-between text-[12px]">
-            <span className="font-medium text-stone-700">行高倍率</span>
-            <span className="text-stone-500">
+            <span className="font-medium text-[#181426]">行高倍率</span>
+            <span className="font-mono text-[11px] text-[#57506E]">
               {typography.lineHeight.toFixed(2)}
             </span>
           </div>
@@ -117,14 +121,14 @@ export function TypographyTab({
             step={0.05}
             value={typography.lineHeight}
             onChange={(e) => onUpdateTypography('lineHeight', Number(e.target.value))}
-            className="w-full accent-orange-600"
+            className="joka-range w-full"
           />
         </label>
 
-        <label className="block space-y-1">
+        <label className="block space-y-1.5">
           <div className="flex justify-between text-[12px]">
-            <span className="font-medium text-stone-700">字距微调</span>
-            <span className="text-stone-500">
+            <span className="font-medium text-[#181426]">字距微调</span>
+            <span className="font-mono text-[11px] text-[#57506E]">
               {typography.letterSpacing.toFixed(1)} px
             </span>
           </div>
@@ -135,13 +139,13 @@ export function TypographyTab({
             step={0.5}
             value={typography.letterSpacing}
             onChange={(e) => onUpdateTypography('letterSpacing', Number(e.target.value))}
-            className="w-full accent-orange-600"
+            className="joka-range w-full"
           />
         </label>
       </div>
 
       <div className="space-y-2">
-        <span className="text-[12px] font-medium text-stone-700">对齐方式</span>
+        <span className="text-[12px] font-medium text-[#181426]">对齐方式</span>
         <div className="grid grid-cols-3 gap-1.5">
           {[
             { id: 'theme', label: '跟随主题', icon: null },
@@ -157,11 +161,7 @@ export function TypographyTab({
                 onClick={() =>
                   onUpdateTypography('align', opt.id as PosterTypography['align'])
                 }
-                className={`flex items-center justify-center gap-1 rounded-lg border py-1.5 text-[12px] font-medium transition ${
-                  active
-                    ? 'border-orange-600 bg-orange-50 text-orange-700'
-                    : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                }`}
+                className={`flex items-center justify-center gap-1 rounded-xl border py-1.5 text-[12px] font-medium transition ${pillClass(active)}`}
               >
                 {Icon && <Icon size={13} />}
                 <span>{opt.label}</span>
@@ -180,14 +180,13 @@ export function TypographyTab({
         ].map((toggle) => (
           <label
             key={toggle.key}
-            className="flex cursor-pointer items-center justify-between text-[12px] text-stone-700"
+            className="flex cursor-pointer items-center justify-between gap-2 text-[12px] text-[#181426]"
           >
             <span>{toggle.label}</span>
-            <input
-              type="checkbox"
+            <ToggleSwitch
               checked={typography[toggle.key]}
-              onChange={(e) => onUpdateTypography(toggle.key, e.target.checked)}
-              className="h-4 w-4 rounded accent-orange-600"
+              onChange={(checked) => onUpdateTypography(toggle.key, checked)}
+              ariaLabel={toggle.label}
             />
           </label>
         ))}
@@ -195,7 +194,7 @@ export function TypographyTab({
 
       <DisclosureCard title="导出设置" status={exportStatus}>
         <div className="space-y-1.5">
-          <span className="text-[11px] font-medium text-stone-600">导出清晰度</span>
+          <span className="text-[11px] font-medium text-[#57506E]">导出清晰度</span>
           <div className="grid grid-cols-2 gap-2">
             {[
               { scale: 1 as const, label: '1× 标准 (1080px)' },
@@ -205,11 +204,9 @@ export function TypographyTab({
                 key={opt.scale}
                 type="button"
                 onClick={() => onUpdateTypography('exportScale', opt.scale)}
-                className={`rounded-lg border py-1.5 text-[11px] font-medium transition ${
-                  typography.exportScale === opt.scale
-                    ? 'border-orange-600 bg-orange-50 text-orange-700'
-                    : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                }`}
+                className={`rounded-lg border py-1.5 text-[11px] font-medium transition ${pillClass(
+                  typography.exportScale === opt.scale,
+                )}`}
               >
                 {opt.label}
               </button>
@@ -218,18 +215,16 @@ export function TypographyTab({
         </div>
 
         <div className="space-y-1.5">
-          <span className="text-[11px] font-medium text-stone-600">导出格式</span>
+          <span className="text-[11px] font-medium text-[#57506E]">导出格式</span>
           <div className="grid grid-cols-3 gap-1.5">
             {EXPORT_FORMATS.map((fmt) => (
               <button
                 key={fmt.id}
                 type="button"
                 onClick={() => onUpdateTypography('exportFormat', fmt.id)}
-                className={`rounded-lg border py-1.5 text-[11px] font-medium transition ${
-                  typography.exportFormat === fmt.id
-                    ? 'border-orange-600 bg-orange-50 text-orange-700'
-                    : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                }`}
+                className={`rounded-lg border py-1.5 text-[11px] font-medium transition ${pillClass(
+                  typography.exportFormat === fmt.id,
+                )}`}
               >
                 {fmt.label}
               </button>
@@ -238,13 +233,12 @@ export function TypographyTab({
         </div>
 
         {activeTheme.surface && (
-          <label className="flex cursor-pointer items-center justify-between pt-1 text-[12px] text-stone-700">
+          <label className="flex cursor-pointer items-center justify-between gap-2 pt-1 text-[12px] text-[#181426]">
             <span>透明背景导出悬浮卡片（适配 PPT）</span>
-            <input
-              type="checkbox"
+            <ToggleSwitch
               checked={typography.transparentCard}
-              onChange={(e) => onUpdateTypography('transparentCard', e.target.checked)}
-              className="h-4 w-4 rounded accent-orange-600"
+              onChange={(checked) => onUpdateTypography('transparentCard', checked)}
+              ariaLabel="透明背景导出悬浮卡片"
             />
           </label>
         )}

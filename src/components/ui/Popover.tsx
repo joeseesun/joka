@@ -49,10 +49,10 @@ export function Popover({ label, trigger, width = 'w-64', children }: PopoverPro
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className={`inline-flex items-center justify-center rounded-lg border p-1.5 transition ${
+          className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border transition ${
             open
-              ? 'border-stone-900 bg-stone-900 text-white'
-              : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50 hover:text-stone-900'
+              ? 'border-[#181426] bg-[#181426] text-white shadow-xs'
+              : 'border-[#E6E3F0] bg-white text-[#57506E] hover:border-[#D4CEE6] hover:bg-[#F7F6FC] hover:text-[#181426]'
           }`}
         >
           {trigger}
@@ -63,7 +63,7 @@ export function Popover({ label, trigger, width = 'w-64', children }: PopoverPro
         <div
           role="dialog"
           aria-label={label}
-          className={`absolute right-0 top-full z-50 mt-2 ${width} max-w-[calc(100vw-24px)] rounded-xl border border-stone-200/90 bg-white p-1.5 text-stone-800 shadow-xl ring-1 ring-black/5`}
+          className={`absolute right-0 top-full z-50 mt-2 ${width} max-w-[calc(100vw-24px)] rounded-2xl border border-[#E6E3F0] bg-white p-1.5 text-[#181426] shadow-[0_18px_42px_-12px_rgba(45,29,88,0.22)] ring-1 ring-black/5`}
         >
           {children(() => setOpen(false))}
         </div>

@@ -1,54 +1,143 @@
 # Joka
 
-**选中任意文字，按一下快捷键，它就成了一张海报。**
+**中文** | [English](#english)
 
-Joka 是一个常驻 macOS 菜单栏的小工具。在浏览器、备忘录、微信读书、PDF、编辑器里选中一段话，按 **⌥⇧P**，工作室窗口立即打开，选中的文字已经排成一张文字海报。挑版式、换字体，然后复制图片或保存 PNG。
+![Joka 桌面工作室真实界面](docs/assets/studio-hero.png)
 
-| 功能 | 说明 |
+> **选中任意文字，按一下快捷键 ⌥⇧P，它就成了一张高清文字海报。**
+> **Select any text on macOS, press `⌥⇧P`, and turn it into a publication-grade poster locally.**
+
+[官网首页](https://joka.qiaomu.ai/) · [下载安装包](https://github.com/joeseesun/joka/releases/latest) · [Agent 安装说明](https://joka.qiaomu.ai/llms.txt) · [MIT License](LICENSE)
+
+**已验证：** `bun run typecheck` · `bun run test`（40 项 Vitest + `go test ./...`）· `go vet ./...` · Apple Developer ID 签名与公证
+
+---
+
+## 这是什么
+
+Joka 是一个轻量、零云端依赖的桌面文字海报工作室（基于 [MyGo](https://github.com/egoist/mygo) 与系统 WebView 构建，安装包仅约 4–5 MB）。
+
+在 macOS 上，它常驻菜单栏：在浏览器、微信读书、备忘录、PDF 或编辑器里选中一段话，按下 **⌥⇧P**，工作室立即带着文本和出处弹出；挑一款版式与开源字体，微调留白或高光笔触，双击画布即可复制高清图，或导出 2× PNG / WebP / 多图 ZIP。
+
+---
+
+## 核心能力
+
+| 能力 | 你能得到什么 |
 | --- | --- |
-| 全局划词 | 任意 App 选中文字，按 ⌥⇧P。浏览器里会保留粗体、列表等格式，并带上页面标题与网址作为出处 |
-| 不弄脏剪贴板 | 先用辅助功能直接读选区；需要模拟 ⌘C 时，读完立即恢复原剪贴板，并标记为临时写入 |
-| 26 款版式 | 纸感、极简、流光、黑胶、终端等；12 款开源中文字体，可导入本地字体 |
-| 排版 | 留白、行高、字距、对齐、高亮笔触、纸纹、光影、印章、二维码 |
-| 分享 | 复制高清海报到剪贴板，或保存 PNG / JPEG / WebP；长文自动分页并打包成 ZIP |
-| 隐私 | 全部在本机完成；1Password 等密码管理器里的内容不读取 |
+| **全局划词 `⌥⇧P`** | macOS 任意 App 选中文字直接生成海报；浏览器选区自动保留加粗、列表、引用与出处网址 |
+| **无痕剪贴板** | 优先通过系统辅助功能直读选区；需要回退 `⌘C` 时，读完立即还原原剪贴板快照 |
+| **26 款精选版式** | 覆盖极简画廊、书摘纸感、弥散流光、社交爆款与暗调电影 5 大分类，支持背景纯色/渐变/流光自定义 |
+| **12 款开源字体** | 内置霞鹜文楷、朱雀仿宋、汇文明朝等开源中文字体按需加载，支持导入本机 TTF / OTF / WOFF2 离线使用 |
+| **8 宫格灵感画廊** | 按 `G` 键用你当前的文字同屏渲染 24 款大师配方，点选套用或直接复制 2× 高清图 |
+| **Markdown 与金句** | 支持标题、加粗、荧光高亮（5 种笔触）、双语 `::`、提示卡片、一键润色与点句划重点 |
+| **出版级中文排版** | 盘古之白（中英文自动留白）、连续全角标点挤压、首字下沉、多图自动分页与 ZIP 打包导出 |
+| **配图与个人印章** | 支持拖入/粘贴配图（杂志顶图/拍立得/电影字幕）、图片氛围取色、专栏署名、朱文/白文方印与本地二维码 |
 
-## 使用
+---
 
-1. 打开 Joka。菜单栏出现图标，工作室窗口自动弹出。
-2. 顶部出现黄色提示条时，点「去开启」，在「系统设置 → 隐私与安全性 → 辅助功能」里打开 Joka。读取其他 App 的选中文字需要这个权限。
-3. 在任意 App 选中文字，按 **⌥⇧P**。
+## 多平台下载与兼容矩阵
 
-| 操作 | 快捷键 |
-| --- | --- |
-| 从选中文字生成海报（全局） | ⌥⇧P |
-| 复制图片 / 保存 | ⇧⌘C / ⌘S |
-| 撤销 / 重做样式 | ⌘Z / ⇧⌘Z |
-| 灵感画廊 / 随机灵感 | G / R |
+| 平台 | 状态 | 签名 / 公证 | 下载地址 | 能力边界 |
+| --- | --- | --- | --- | --- |
+| **macOS (Apple Silicon)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.1.0-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.1.0-arm64.dmg) | 完整能力，支持全局 `⌥⇧P` 划词 |
+| **macOS (Intel x86_64)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.1.0-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.1.0-amd64.dmg) | 完整能力，支持全局 `⌥⇧P` 划词 |
+| **Windows x64** | 预览版 | 未签名（SmartScreen 需点「仍要运行」） | [Joka-0.1.0-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.1.0-windows-amd64.zip) | 完整工作室排版与导出；暂不支持全局划词 |
 
-关闭窗口只是隐藏，Joka 继续在菜单栏待命。退出请用菜单栏图标里的「退出 Joka」。
+> 校验文件：[SHA256SUMS.txt](https://joka.qiaomu.ai/downloads/SHA256SUMS.txt) · 镜像发布：[GitHub Releases](https://github.com/joeseesun/joka/releases)
 
-## 从源码构建
+---
 
-需要 macOS、[Go](https://go.dev/dl/) 1.27+ 与 [Bun](https://bun.sh)。
+## 快速开始
+
+### 最快方式（macOS）
+
+1. 下载对应芯片的 `.dmg`（Apple Silicon 选 `arm64`，Intel 选 `amd64`），打开并将 **Joka.app** 拖入 `/Applications`。
+2. 首次打开后，若顶部提示授权「辅助功能」，点击 **去开启** 在「系统设置 → 隐私与安全性 → 辅助功能」中打开 Joka。
+3. 在任意应用选中文字，按 **⌥⇧P** 即可生成海报。
+
+<details>
+<summary>从源码构建（需要 macOS / Go 1.27+ / Bun）</summary>
 
 ```sh
+git clone https://github.com/joeseesun/joka.git
+cd joka
 bun install
-bun run dev        # 开发版 Joka Dev，带热重载
-bun run test       # Vitest + go test
-bun run build      # 打包 .app 与 .dmg 到 build/
+bun run dev        # 启动带热重载的开发版 Joka Dev
+bun run test       # 运行 Vitest (40 项) + go test ./...
+bun run build      # 打包当前平台应用（支持 -platform darwin/amd64 或 windows/amd64）
 ```
 
-抓取逻辑的真机集成测试会短暂替换剪贴板，需要手动开启：
+抓取逻辑的真机集成测试会短暂操作剪贴板，需显式开启：
 
 ```sh
 JOKA_E2E=1 go test ./internal/grab
 ```
 
-## 技术
+</details>
 
-- 外壳：[MyGo](https://github.com/egoist/mygo)。Go 单一二进制，页面跑在系统 WKWebView，Go ↔ TypeScript 类型化 IPC，全程无 cgo。
-- 划词：`internal/grab` 用 purego 调用 Accessibility、CoreGraphics 与 NSPasteboard，思路来自[乔木闪记 Jot](https://github.com/joeseesun/qiaomu-jot)。
-- 海报引擎：移植自[墨卡 InkCard](https://github.com/joeseesun/qiaomu-pic-share) 的 Canvas 2D 排版与主题系统。
+---
 
-维护者：向阳乔木 · [网站](https://qiaomu.ai/) · [X](https://x.com/vista8)
+## 产品巡游与快捷键
+
+![Joka 8 宫格灵感画廊](docs/assets/studio-lookbook.png)
+
+| 操作 | 快捷键 |
+| --- | --- |
+| 从选中文字生成海报（全局） | `⌥⇧P` |
+| 复制高清海报 / 保存文件 | `⇧⌘C` / `⌘S`（也可双击画布复制） |
+| 撤销 / 重做样式 | `⌘Z` / `⇧⌘Z` |
+| 灵感画廊 / 随机灵感 | `G` / `R` |
+| 切换上下款版式 / 组图翻页 | `[` `]` / `←` `→` |
+| 粘贴剪贴板图片为海报配图 | `⌘V` |
+
+关闭工作室窗口仅隐藏界面，Joka 会继续留在菜单栏待命；退出请点击菜单栏图标中的「退出 Joka」。
+
+---
+
+## 架构与隐私边界
+
+- **无 cgo 轻量原生壳**：Go 单一二进制通过 [MyGo](https://github.com/egoist/mygo) 调用系统 WebView（macOS 为 WKWebView，Windows 为 WebView2）与类型化 IPC。
+- **macOS 划词引擎**（`internal/grab/`）：通过 `purego` 调用 Accessibility / CoreGraphics / NSPasteboard（思路源自[乔木闪记 Jot](https://github.com/joeseesun/qiaomu-jot)）。遇到 1Password、Bitwarden 等密码管理器或安全输入框时自动跳过读取。
+- **本地海报引擎**（`src/core/`）：移植自[墨卡 InkCard](https://github.com/joeseesun/qiaomu-pic-share) 的 Canvas 2D 排版、中文标点光学挤压与主题系统。
+- **隐私承诺**：所有排版、Markdown 解析、二维码生成与图像导出全部在本机运行，不注册云账号、不上传任何文案或剪贴板数据。
+
+---
+
+## 关于向阳乔木
+
+- 个人主页：[qiaomu.ai](https://qiaomu.ai/)
+- 博客：[blog.qiaomu.ai](https://blog.qiaomu.ai/)
+- 乔木推荐：[tuijian.qiaomu.ai](https://tuijian.qiaomu.ai/)
+- X（Twitter）：[@vista8](https://x.com/vista8)
+- GitHub：[@joeseesun](https://github.com/joeseesun/)
+- 微信公众号：向阳乔木推荐看
+
+---
+
+<a name="english"></a>
+## English
+
+**Joka** is a lightweight, local-first desktop text poster studio built with Go + MyGo + React + Canvas 2D.
+
+### What it does
+- **Global Text Capture on macOS (`⌥⇧P`)**: Select text in any app (Safari, Chrome, PDF, Notes, editors), press `⌥⇧P`, and Joka opens with your selection formatted as a poster—preserving headings, bold text, lists, and page attribution while keeping your original clipboard intact.
+- **26 Curated Themes & 12 Open-Source CJK Fonts**: Includes a real-time 8-card Lookbook gallery (`G`), custom local font import (`.ttf`/`.otf`/`.woff2`), 5 highlight brush styles, bilingual `::` blocks, CJK punctuation optical kerning, pangu spacing, seals, local UTF-8 QR codes, and multi-slide ZIP export.
+- **Privacy First**: Zero cloud accounts, zero telemetry on your text, and automatic exclusion of password managers and secure fields.
+
+### Downloads (`v0.1.0`)
+- **macOS (Apple Silicon, Developer ID signed & Apple notarized)**: [Joka-0.1.0-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.1.0-arm64.dmg)
+- **macOS (Intel x86_64, Developer ID signed & Apple notarized)**: [Joka-0.1.0-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.1.0-amd64.dmg)
+- **Windows x64 (Preview, unsigned executable)**: [Joka-0.1.0-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.1.0-windows-amd64.zip) *(Supports the full local poster studio via paste/typing; global cross-app shortcut capture is macOS-only.)*
+- **Checksums**: [SHA256SUMS.txt](https://joka.qiaomu.ai/downloads/SHA256SUMS.txt)
+
+### Build from Source
+
+```sh
+bun install
+bun run typecheck
+bun run test
+bun run build
+```
+
+Licensed under the [MIT License](LICENSE). Maintained by **向阳乔木 (Joe)** · [@vista8](https://x.com/vista8).

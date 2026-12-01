@@ -88,8 +88,8 @@ export function FontPicker({
           onClick={() => setActiveCategory('all')}
           className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
             activeCategory === 'all'
-              ? 'bg-stone-900 text-white'
-              : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+              ? 'bg-[#181426] text-white shadow-2xs'
+              : 'bg-[#F3F1FA] text-[#57506E] hover:bg-[#EAE6F6] hover:text-[#181426]'
           }`}
         >
           全部 ({fonts.length})
@@ -104,8 +104,8 @@ export function FontPicker({
               onClick={() => setActiveCategory(cat.id)}
               className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
                 activeCategory === cat.id
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                  ? 'bg-[#181426] text-white shadow-2xs'
+                  : 'bg-[#F3F1FA] text-[#57506E] hover:bg-[#EAE6F6] hover:text-[#181426]'
               }`}
             >
               {cat.label}
@@ -125,8 +125,8 @@ export function FontPicker({
               key={f.id}
               className={`group relative flex flex-col justify-between rounded-xl border p-2.5 text-left transition ${
                 active
-                  ? 'border-orange-600 bg-orange-50/60 shadow-xs ring-1 ring-orange-600/20'
-                  : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/70'
+                  ? 'border-[#7C3AED] bg-[#F6F2FF] shadow-[0_6px_16px_-8px_rgba(124,58,237,0.3)] ring-1 ring-[#7C3AED]/20'
+                  : 'border-[#E6E3F0] bg-white hover:border-[#D4CEE6] hover:bg-[#F9F8FD]'
               }`}
             >
               <button
@@ -136,7 +136,7 @@ export function FontPicker({
               >
                 <div className="flex items-center justify-between gap-1">
                   <span
-                    className="truncate text-[13px] font-semibold text-stone-900"
+                    className="truncate text-[13px] font-semibold text-[#181426]"
                     style={
                       previewFamily
                         ? { fontFamily: `"${previewFamily}", ${fallbackStack}` }
@@ -146,14 +146,14 @@ export function FontPicker({
                     {f.name}
                   </span>
                   {busy ? (
-                    <Loader2 size={13} className="shrink-0 animate-spin text-orange-600" />
+                    <Loader2 size={13} className="shrink-0 animate-spin text-[#7C3AED]" />
                   ) : active ? (
-                    <Check size={13} className="shrink-0 text-orange-600" />
+                    <Check size={13} className="shrink-0 text-[#7C3AED]" />
                   ) : null}
                 </div>
                 <div className="mt-1 flex items-center justify-between gap-1">
-                  <span className="truncate text-[11px] text-stone-500">{f.tag}</span>
-                  <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-500">
+                  <span className="truncate text-[11px] text-[#8C85A3]">{f.tag}</span>
+                  <span className="rounded bg-[#F5F4FA] px-1.5 py-0.5 text-[10px] font-medium text-[#57506E]">
                     {f.isCustom ? '本地' : '开源'}
                   </span>
                 </div>
@@ -163,7 +163,7 @@ export function FontPicker({
                   type="button"
                   onClick={() => void onDeleteCustomFont(f.id)}
                   aria-label="移除此本地字体"
-                  className="absolute right-1.5 top-1.5 hidden rounded-md bg-white/90 p-1 text-stone-400 shadow-xs transition hover:text-red-600 group-hover:inline-flex"
+                  className="absolute right-1.5 top-1.5 hidden rounded-md bg-white/95 p-1 text-[#8C85A3] shadow-xs transition hover:text-rose-600 group-hover:inline-flex"
                 >
                   <Trash2 size={11} />
                 </button>
@@ -173,7 +173,7 @@ export function FontPicker({
         })}
       </div>
 
-      <div className="rounded-xl border border-dashed border-stone-300 bg-stone-50/70 p-2.5">
+      <div className="rounded-xl border border-dashed border-[#D6CFE8] bg-[#F7F6FC] p-2.5">
         <input
           ref={fileInputRef}
           type="file"
@@ -183,10 +183,10 @@ export function FontPicker({
         />
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-[12px] font-medium text-stone-800">
+            <p className="text-[12px] font-medium text-[#181426]">
               导入本地字体（如仓耳今楷等）
             </p>
-            <p className="text-[11px] text-stone-500">
+            <p className="text-[11px] text-[#8C85A3]">
               支持 .ttf / .otf / .woff2，离线持久保存在本地
             </p>
           </div>
@@ -194,10 +194,10 @@ export function FontPicker({
             type="button"
             disabled={importing}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[12px] font-medium text-stone-800 shadow-2xs transition hover:bg-stone-100 disabled:opacity-60"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1.5 text-[12px] font-medium text-[#181426] shadow-2xs transition hover:border-[#7C3AED] hover:text-[#6D28D9] disabled:opacity-60"
           >
             {importing ? (
-              <Loader2 size={13} className="animate-spin" />
+              <Loader2 size={13} className="animate-spin text-[#7C3AED]" />
             ) : (
               <Upload size={13} />
             )}

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: depends on react, lucide-react icons, QrCodeConfig/QrCodeMode/QrCodePlacement from ../core/types, getQrReadabilityStatus from ../core/qrcode, and DisclosureCard from ./ui/DisclosureCard
+ * [INPUT]: depends on react, lucide-react icons, QrCodeConfig/QrCodeMode/QrCodePlacement from ../core/types, getQrReadabilityStatus from ../core/qrcode, and DisclosureCard, ToggleSwitch from ./ui/
  * [OUTPUT]: exports QrCodeCard collapsed-by-default progressive disclosure panel for text/URL QR generation and custom QR image upload
  * [POS]: zero-distraction footer QR configurator inside components/, consumed by AuthorPanel
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
@@ -9,6 +9,7 @@ import { ImagePlus, Link2, QrCode, Trash2 } from 'lucide-react';
 import type { QrCodeConfig, QrCodeMode, QrCodePlacement } from '../core/types';
 import { getQrReadabilityStatus } from '../core/qrcode';
 import { DisclosureCard } from './ui/DisclosureCard';
+import { ToggleSwitch } from './ui/ToggleSwitch';
 
 interface QrCodeCardProps {
   qrCode: QrCodeConfig;
@@ -55,24 +56,21 @@ export function QrCodeCard({
 
   return (
     <DisclosureCard title="底部二维码" status={statusText}>
-      <label className="flex cursor-pointer items-center justify-between text-[12px] text-stone-700">
+      <label className="flex cursor-pointer items-center justify-between text-[12px] text-[#181426]">
         <span className="inline-flex items-center gap-1.5 font-medium">
-          <QrCode size={12} />
+          <QrCode size={12} className="text-[#0891B2]" />
           在海报底部显示二维码
         </span>
-        <input
-          type="checkbox"
+        <ToggleSwitch
           checked={qrCode.enabled}
-          onChange={(e) =>
-            onChangeQrCode({ ...qrCode, enabled: e.target.checked })
-          }
-          className="h-4 w-4 rounded accent-orange-600"
+          onChange={(checked) => onChangeQrCode({ ...qrCode, enabled: checked })}
+          ariaLabel="在海报底部显示二维码"
         />
       </label>
 
       {qrCode.enabled && (
         <div className="space-y-2.5 pt-1">
-          <div className="grid grid-cols-2 gap-1 rounded-lg bg-stone-200/60 p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#F2F0F9] p-1">
             {MODE_OPTIONS.map((opt) => {
               const active = qrCode.mode === opt.id;
               return (
@@ -82,8 +80,8 @@ export function QrCodeCard({
                   onClick={() => onChangeQrCode({ ...qrCode, mode: opt.id })}
                   className={`rounded-md py-1 text-[11px] font-medium transition ${
                     active
-                      ? 'bg-white text-stone-900 shadow-2xs'
-                      : 'text-stone-600 hover:text-stone-900'
+                      ? 'bg-white text-[#181426] shadow-2xs'
+                      : 'text-[#57506E] hover:text-[#181426]'
                   }`}
                 >
                   {opt.label}
@@ -102,7 +100,7 @@ export function QrCodeCard({
                   onChangeQrCode({ ...qrCode, content: e.target.value })
                 }
                 placeholder="输入网址、个人主页或任意自定义内容…"
-                className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[12px] text-stone-900 outline-none focus:border-orange-500"
+                className="w-full rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1.5 text-[12px] text-[#181426] outline-none transition focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/12"
               />
               {(sourceUrl || readability) && (
                 <div className="flex items-center justify-between gap-2">
@@ -116,7 +114,7 @@ export function QrCodeCard({
                           caption: qrCode.caption || '扫码读原文',
                         })
                       }
-                      className="inline-flex items-center gap-1 rounded-md border border-orange-200 bg-orange-50 px-2 py-0.5 text-[10px] font-medium text-orange-800 transition hover:bg-orange-100"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#DDD6FE] bg-[#F5F0FF] px-2 py-0.5 text-[10px] font-medium text-[#6D28D9] transition hover:bg-[#EDE9FE]"
                     >
                       <Link2 size={10} />
                       <span>填入当前网页链接</span>
@@ -132,7 +130,7 @@ export function QrCodeCard({
                           ? 'text-amber-600'
                           : readability.level === 'ideal'
                             ? 'text-emerald-600'
-                            : 'text-stone-500'
+                            : 'text-[#8C85A3]'
                       }`}
                     >
                       {readability.label}（{readability.bytes}B）
@@ -158,23 +156,23 @@ export function QrCodeCard({
                 <button
                   type="button"
                   onClick={() => qrInputRef.current?.click()}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-stone-300 bg-white py-2.5 text-[11px] font-medium text-stone-600 transition hover:border-orange-500 hover:text-orange-700"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[#D6CFE8] bg-[#F7F6FC] py-2.5 text-[11px] font-medium text-[#57506E] transition hover:border-[#7C3AED] hover:text-[#6D28D9]"
                 >
                   <ImagePlus size={13} />
                   <span>上传微信 / 公众号二维码图</span>
                 </button>
               ) : (
-                <div className="flex items-center gap-2.5 rounded-lg border border-stone-200 bg-white p-2">
+                <div className="flex items-center gap-2.5 rounded-lg border border-[#E6E3F0] bg-white p-2">
                   <img
                     src={qrDataUrl}
                     alt="自定义二维码预览"
-                    className="h-11 w-11 rounded border border-stone-200 object-cover"
+                    className="h-11 w-11 rounded border border-[#E6E3F0] object-cover"
                   />
                   <div className="flex flex-1 flex-wrap gap-1.5">
                     <button
                       type="button"
                       onClick={() => qrInputRef.current?.click()}
-                      className="rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
+                      className="rounded-md border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#181426] hover:bg-[#F7F6FC]"
                     >
                       更换码图
                     </button>
@@ -182,7 +180,7 @@ export function QrCodeCard({
                       type="button"
                       aria-label="移除二维码图片"
                       onClick={() => void onClearQrImage()}
-                      className="inline-flex items-center rounded-md border border-stone-200 bg-white px-2 py-1 text-stone-500 hover:text-rose-600"
+                      className="inline-flex items-center rounded-md border border-[#E6E3F0] bg-white px-2 py-1 text-[#8C85A3] hover:text-rose-600"
                     >
                       <Trash2 size={11} />
                     </button>
@@ -200,10 +198,10 @@ export function QrCodeCard({
               onChangeQrCode({ ...qrCode, caption: e.target.value })
             }
             placeholder="可选提示语（如：扫码读原文 / 长按关注）"
-            className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[12px] text-stone-900 outline-none focus:border-orange-500"
+            className="w-full rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1.5 text-[12px] text-[#181426] outline-none transition focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/12"
           />
 
-          <div className="flex items-center justify-between text-[11px] text-stone-600">
+          <div className="flex items-center justify-between text-[11px] text-[#57506E]">
             <span>多图组图显示</span>
             <div className="flex gap-1">
               {PLACEMENT_OPTIONS.map((opt) => {
@@ -217,8 +215,8 @@ export function QrCodeCard({
                     }
                     className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
                       active
-                        ? 'border-orange-600 bg-orange-50 text-orange-700'
-                        : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'
+                        ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
+                        : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC]'
                     }`}
                   >
                     {opt.label}

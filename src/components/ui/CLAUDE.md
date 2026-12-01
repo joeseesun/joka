@@ -7,6 +7,7 @@ DisclosureCard.tsx: 渐进式折叠容器组件，支持受控/非受控展开�
 Popover.tsx: 通用锚定浮层原语，触发按钮 + 面板，支持点外关闭与捕获阶段 Esc（只关浮层不关工作室）；宿主须处于抬高的层叠上下文
 ShortcutList.tsx: 纯展示快捷键速查表，键位与 App 键盘处理一一对应，放在顶栏「更多」浮层内
 Toast.tsx: 底部居中轻量反馈提示条，支持带快捷动作按钮，替代原生弹窗
+ToggleSwitch.tsx: 自定义无原生勾选框的纯色紫胶囊开关原语，支持键盘焦点环与禁用态
 Tooltip.tsx: 自定义轻量悬浮提示胶囊，支持可选快捷键徽标与方向对齐，disabled 时让位给已展开的 Popover，替代浏览器原生 title
 
 [PROTOCOL]: Update this header on change, then check CLAUDE.md

@@ -38,11 +38,11 @@ export function Tooltip({
       {children}
       <span
         role="tooltip"
-        className={`pointer-events-none absolute z-40 flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-stone-900/95 px-2 py-1 text-[11px] font-medium text-stone-50 opacity-0 shadow-lg ring-1 ring-white/10 backdrop-blur-xs transition duration-150 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100 ${sideClass} ${alignClass}`}
+        className={`pointer-events-none absolute z-40 flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1B1530]/95 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-[0_8px_24px_-6px_rgba(24,20,38,0.45)] ring-1 ring-white/12 backdrop-blur-md transition duration-150 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100 ${sideClass} ${alignClass}`}
       >
         <span>{content}</span>
         {shortcut && (
-          <kbd className="rounded bg-white/15 px-1 py-0.5 font-mono text-[10px] leading-none text-stone-200">
+          <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] leading-none text-[#E9D5FF]">
             {shortcut}
           </kbd>
         )}

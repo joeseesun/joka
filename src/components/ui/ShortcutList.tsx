@@ -18,8 +18,8 @@ const SHORTCUTS: { keys: string[]; label: string }[] = [
 
 export function ShortcutList() {
   return (
-    <div className="space-y-1 px-2 py-1.5">
-      <p className="pb-0.5 text-[10px] font-semibold tracking-wider text-stone-400">
+    <div className="space-y-1.5 px-2 py-1.5">
+      <p className="pb-0.5 text-[10px] font-semibold tracking-wider text-[#8C85A3]">
         快捷键
       </p>
       {SHORTCUTS.map((item) => (
@@ -27,12 +27,12 @@ export function ShortcutList() {
           key={item.label}
           className="flex items-center justify-between gap-2 text-[11px]"
         >
-          <span className="text-stone-600">{item.label}</span>
+          <span className="text-[#57506E]">{item.label}</span>
           <span className="flex shrink-0 items-center gap-1">
             {item.keys.map((k) => (
               <kbd
                 key={k}
-                className="rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-stone-700"
+                className="rounded-md border border-[#E6E3F0] bg-[#F5F4FA] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#181426]"
               >
                 {k}
               </kbd>
@@ -40,7 +40,7 @@ export function ShortcutList() {
           </span>
         </div>
       ))}
-      <p className="pt-1 text-[10px] text-stone-400">双击画布也可复制</p>
+      <p className="pt-1 text-[10px] text-[#8C85A3]">双击画布也可复制</p>
     </div>
   );
 }

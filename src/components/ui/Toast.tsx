@@ -29,14 +29,14 @@ export function Toast({ toast, onDismiss }: ToastProps) {
     tone === 'success'
       ? 'text-emerald-400'
       : tone === 'error'
-        ? 'text-amber-400'
-        : 'text-sky-400';
+        ? 'text-rose-400'
+        : 'text-[#22D3EE]';
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-full bg-stone-900/95 px-4 py-2 text-[13px] font-medium text-stone-50 shadow-xl ring-1 ring-white/15 backdrop-blur-md"
+      className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-full bg-[#1B1530]/95 px-4 py-2 text-[13px] font-medium text-white shadow-[0_14px_34px_-8px_rgba(24,20,38,0.5)] ring-1 ring-white/15 backdrop-blur-md"
     >
       <Icon size={15} className={iconColor} />
       <span>{toast.text}</span>
@@ -47,7 +47,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
             toast.onAction?.();
             onDismiss();
           }}
-          className="ml-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[12px] font-semibold text-amber-200 transition hover:bg-white/25"
+          className="ml-1 rounded-full bg-[#7C3AED]/30 px-2.5 py-0.5 text-[12px] font-semibold text-[#E9D5FF] ring-1 ring-[#A855F7]/35 transition hover:bg-[#7C3AED]/45"
         >
           {toast.actionLabel}
         </button>

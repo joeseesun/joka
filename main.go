@@ -44,11 +44,11 @@ func main() {
 func ready() {
 	studioWin = mygo.NewWindow(mygo.WindowOptions{
 		Title:           "Joka",
-		Width:           1180,
-		Height:          780,
+		Width:           1220,
+		Height:          790,
 		MinWidth:        760,
 		MinHeight:       560,
-		BackgroundColor: "#F1EDE5", // the studio's paper tone, so the window never flashes white
+		BackgroundColor: "#F5F4FA", // the studio's cool porcelain backdrop, so the window never flashes white
 		StateKey:        "studio",
 		Hidden:          true,
 		URL:             "/",

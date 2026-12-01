@@ -1,5 +1,5 @@
 /**
- * [INPUT]: depends on AuthorProfile, PhotoMode, PosterInput, PosterTypography, QrCodeConfig, SealStyle from ../core/types, DisclosureCard from ./ui/DisclosureCard, and QrCodeCard from ./QrCodeCard
+ * [INPUT]: depends on AuthorProfile, PhotoMode, PosterInput, PosterTypography, QrCodeConfig, SealStyle from ../core/types, DisclosureCard and ToggleSwitch from ./ui/, and QrCodeCard from ./QrCodeCard
  * [OUTPUT]: exports AuthorPanel progressive-disclosure controls for photo mood cards, palette extraction, attribution/kicker, editorial author footer, seal stamps, and optional footer QR code
  * [POS]: collapsed-by-default photo, personal brand, and optional QR controls inside ControlPanel content tab
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
@@ -15,6 +15,7 @@ import type {
   SealStyle,
 } from '../core/types';
 import { DisclosureCard } from './ui/DisclosureCard';
+import { ToggleSwitch } from './ui/ToggleSwitch';
 import { QrCodeCard } from './QrCodeCard';
 
 const PHOTO_MODES: { id: PhotoMode; label: string }[] = [
@@ -51,6 +52,9 @@ interface AuthorPanelProps {
   onUploadQrImage: (file: File) => Promise<void>;
   onClearQrImage: () => Promise<void>;
 }
+
+const INPUT_CLASS =
+  'w-full rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1.5 text-[12px] text-[#181426] outline-none transition focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/12';
 
 export function AuthorPanel({
   input,
@@ -123,7 +127,7 @@ export function AuthorPanel({
           <button
             type="button"
             onClick={() => photoInputRef.current?.click()}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-stone-300 bg-white py-3 text-[12px] font-medium text-stone-600 transition hover:border-orange-500 hover:text-orange-700"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#D6CFE8] bg-[#F7F6FC] py-3 text-[12px] font-medium text-[#57506E] transition hover:border-[#7C3AED] hover:text-[#6D28D9]"
           >
             <ImagePlus size={14} />
             <span>上传配图（或直接拖入 / Cmd+V 粘贴）</span>
@@ -134,20 +138,20 @@ export function AuthorPanel({
               <img
                 src={photoDataUrl}
                 alt="海报配图缩略图"
-                className="h-12 w-16 rounded-lg border border-stone-200 object-cover"
+                className="h-12 w-16 rounded-lg border border-[#E6E3F0] object-cover"
               />
               <div className="flex flex-1 flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
-                  className="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
+                  className="rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#181426] hover:bg-[#F7F6FC]"
                 >
                   更换配图
                 </button>
                 <button
                   type="button"
                   onClick={onExtractPaletteFromPhoto}
-                  className="inline-flex items-center gap-1 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1 text-[11px] font-medium text-orange-800 hover:bg-orange-100"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DDD6FE] bg-[#F5F0FF] px-2.5 py-1 text-[11px] font-medium text-[#6D28D9] hover:bg-[#EDE9FE]"
                 >
                   <Palette size={11} />
                   <span>提取渐变配色</span>
@@ -156,7 +160,7 @@ export function AuthorPanel({
                   type="button"
                   aria-label="移除配图"
                   onClick={() => void onClearPhoto()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-500 hover:text-rose-600"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] text-[#8C85A3] hover:text-rose-600"
                 >
                   <Trash2 size={11} />
                 </button>
@@ -173,8 +177,8 @@ export function AuthorPanel({
                     onClick={() => onChangePhotoMode(m.id)}
                     className={`rounded-lg border py-1 text-[10px] font-medium transition ${
                       active
-                        ? 'border-orange-600 bg-orange-50 text-orange-700'
-                        : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'
+                        ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
+                        : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC]'
                     }`}
                   >
                     {m.label}
@@ -188,13 +192,12 @@ export function AuthorPanel({
 
       {/* 2. Attribution, Editorial Author Bar & Traditional Seal Stamp */}
       <DisclosureCard title="出处、署名与个人印章" status={brandStatus}>
-        <label className="flex cursor-pointer items-center justify-between text-[12px] text-stone-700">
+        <label className="flex cursor-pointer items-center justify-between text-[12px] text-[#181426]">
           <span>显示底部自定义出处</span>
-          <input
-            type="checkbox"
+          <ToggleSwitch
             checked={typography.showAttribution}
-            onChange={(e) => onChangeTypography('showAttribution', e.target.checked)}
-            className="h-4 w-4 rounded accent-orange-600"
+            onChange={(checked) => onChangeTypography('showAttribution', checked)}
+            ariaLabel="显示底部自定义出处"
           />
         </label>
 
@@ -206,17 +209,16 @@ export function AuthorPanel({
               onChangeInput((prev) => ({ ...prev, attribution: e.target.value }))
             }
             placeholder="例如：尼采 / 《思考，快与慢》"
-            className="w-full rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-[12px] text-stone-900 outline-none focus:border-orange-500"
+            className={INPUT_CLASS}
           />
         )}
 
-        <label className="flex cursor-pointer items-center justify-between text-[12px] text-stone-700">
+        <label className="flex cursor-pointer items-center justify-between text-[12px] text-[#181426]">
           <span>显示顶部自定义眉标</span>
-          <input
-            type="checkbox"
+          <ToggleSwitch
             checked={typography.showKicker}
-            onChange={(e) => onChangeTypography('showKicker', e.target.checked)}
-            className="h-4 w-4 rounded accent-orange-600"
+            onChange={(checked) => onChangeTypography('showKicker', checked)}
+            ariaLabel="显示顶部自定义眉标"
           />
         </label>
 
@@ -228,29 +230,26 @@ export function AuthorPanel({
               onChangeInput((prev) => ({ ...prev, kicker: e.target.value }))
             }
             placeholder="例如：读书笔记 / 随笔"
-            className="w-full rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-[12px] text-stone-900 outline-none focus:border-orange-500"
+            className={INPUT_CLASS}
           />
         )}
 
-        <div className="h-px bg-stone-200/80" />
+        <div className="h-px bg-[#ECE9F5]" />
 
-        <label className="flex cursor-pointer items-center justify-between text-[12px] text-stone-700">
+        <label className="flex cursor-pointer items-center justify-between text-[12px] text-[#181426]">
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <User size={12} />
+            <User size={12} className="text-[#7C3AED]" />
             个人专栏署名底栏
           </span>
-          <input
-            type="checkbox"
+          <ToggleSwitch
             checked={author.enabled}
-            onChange={(e) =>
-              onChangeAuthor({ ...author, enabled: e.target.checked })
-            }
-            className="h-4 w-4 rounded accent-orange-600"
+            onChange={(checked) => onChangeAuthor({ ...author, enabled: checked })}
+            ariaLabel="个人专栏署名底栏"
           />
         </label>
 
         {author.enabled && (
-          <div className="space-y-2 rounded-lg border border-stone-200/80 bg-white p-2.5">
+          <div className="space-y-2 rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-2.5">
             <input
               ref={avatarInputRef}
               type="file"
@@ -266,7 +265,7 @@ export function AuthorPanel({
               <button
                 type="button"
                 onClick={() => avatarInputRef.current?.click()}
-                className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-stone-200 bg-stone-100 text-stone-500 hover:border-orange-500"
+                className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#E6E3F0] bg-white text-[#57506E] transition hover:border-[#7C3AED]"
                 aria-label="上传头像"
               >
                 {avatarDataUrl ? (
@@ -287,14 +286,14 @@ export function AuthorPanel({
                 onChange={(e) =>
                   onChangeAuthor({ ...author, name: e.target.value })
                 }
-                className="min-w-0 flex-1 rounded-lg border border-stone-200 px-2.5 py-1 text-[12px] text-stone-900 outline-none focus:border-orange-500"
+                className="min-w-0 flex-1 rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 text-[12px] text-[#181426] outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/12"
               />
               {avatarDataUrl && (
                 <button
                   type="button"
                   aria-label="移除头像"
                   onClick={() => void onClearAvatar()}
-                  className="rounded-md p-1 text-stone-400 hover:text-rose-600"
+                  className="rounded-md p-1 text-[#8C85A3] hover:text-rose-600"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -309,32 +308,25 @@ export function AuthorPanel({
               onChange={(e) =>
                 onChangeAuthor({ ...author, handle: e.target.value })
               }
-              className="w-full rounded-lg border border-stone-200 px-2.5 py-1 text-[12px] text-stone-900 outline-none focus:border-orange-500"
+              className={INPUT_CLASS}
             />
 
-            <div className="flex items-center gap-4 text-[11px] text-stone-600">
-              <label className="flex cursor-pointer items-center gap-1.5">
-                <input
-                  type="checkbox"
+            <div className="flex items-center gap-4 pt-0.5 text-[11px] text-[#57506E]">
+              <label className="flex cursor-pointer items-center gap-2">
+                <ToggleSwitch
                   checked={author.showDate}
-                  onChange={(e) =>
-                    onChangeAuthor({ ...author, showDate: e.target.checked })
-                  }
-                  className="h-3.5 w-3.5 rounded accent-orange-600"
+                  onChange={(checked) => onChangeAuthor({ ...author, showDate: checked })}
+                  ariaLabel="显示日期"
                 />
                 <span>日期</span>
               </label>
-              <label className="flex cursor-pointer items-center gap-1.5">
-                <input
-                  type="checkbox"
+              <label className="flex cursor-pointer items-center gap-2">
+                <ToggleSwitch
                   checked={author.showReadingMeta}
-                  onChange={(e) =>
-                    onChangeAuthor({
-                      ...author,
-                      showReadingMeta: e.target.checked,
-                    })
+                  onChange={(checked) =>
+                    onChangeAuthor({ ...author, showReadingMeta: checked })
                   }
-                  className="h-3.5 w-3.5 rounded accent-orange-600"
+                  ariaLabel="显示字数统计"
                 />
                 <span>字数统计</span>
               </label>
@@ -343,9 +335,9 @@ export function AuthorPanel({
         )}
 
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[12px] text-stone-700">
+          <div className="flex items-center justify-between text-[12px] text-[#181426]">
             <span className="inline-flex items-center gap-1.5">
-              <Stamp size={12} />
+              <Stamp size={12} className="text-[#EC5FA8]" />
               个人方印（和纸 / 竖排 / 书页）
             </span>
             <div className="flex gap-1">
@@ -361,8 +353,8 @@ export function AuthorPanel({
                   }
                   className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
                     author.sealStyle === s.id
-                      ? 'border-orange-600 bg-orange-50 text-orange-700'
-                      : 'border-stone-200 bg-white text-stone-600'
+                      ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
+                      : 'border-[#E6E3F0] bg-white text-[#57506E]'
                   }`}
                 >
                   {s.label}
@@ -378,7 +370,7 @@ export function AuthorPanel({
             onChange={(e) =>
               onChangeAuthor({ ...author, sealText: e.target.value })
             }
-            className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[12px] text-stone-900 outline-none focus:border-orange-500"
+            className={INPUT_CLASS}
           />
         </div>
       </DisclosureCard>
