@@ -166,14 +166,14 @@ export function AboutSupportPanel({
           </div>
         )}
 
-        <div className="flex items-center justify-between border-t border-[#F2EFF8] pt-2.5">
+        <label className="flex cursor-pointer items-center justify-between border-t border-[#F2EFF8] pt-2.5">
           <span className="text-[11.5px] text-[#57506E]">启动时自动检查新版本</span>
           <ToggleSwitch
             checked={autoCheckUpdate}
             onChange={onToggleAutoCheck}
             ariaLabel="启动时自动检查新版本"
           />
-        </div>
+        </label>
       </section>
 
       {/* 常用跳转 */}

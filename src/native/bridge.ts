@@ -130,7 +130,7 @@ export const grantAccess = (): Promise<boolean> => Studio.grantAccess();
 
 export const getAppInfoNative = (): Promise<AppInfo> =>
   Studio.appInfo().catch(() => ({
-    version: '0.2.0',
+    version: '0.2.1',
     openAtLogin: false,
     updaterEnabled: false,
     platform: typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) ? 'windows' : 'darwin',
@@ -195,7 +195,7 @@ export const checkUpdateNative = (): Promise<UpdateCheckResult> =>
   Studio.checkUpdate().catch(() => ({
     enabled: false,
     available: false,
-    currentVersion: '0.2.0',
+    currentVersion: '0.2.1',
   }));
 
 export const installUpdateNative = (): Promise<void> => Studio.installUpdate();

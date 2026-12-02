@@ -43,9 +43,9 @@ Joka 是一个轻量、零云端依赖的桌面文字海报工作室（基于 [M
 
 | 平台 | 状态 | 签名 / 公证 | 下载地址 | 能力边界 |
 | --- | --- | --- | --- | --- |
-| **macOS (Apple Silicon)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.2.0-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.2.0-arm64.dmg) | 完整能力，支持全局 `⌥⇧P` 划词与在线更新 |
-| **macOS (Intel x86_64)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.2.0-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.2.0-amd64.dmg) | 完整能力，支持全局 `⌥⇧P` 划词与在线更新 |
-| **Windows x64** | 预览版 | 未签名（SmartScreen 需点「仍要运行」） | [Joka-0.2.0-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.2.0-windows-amd64.zip) | 完整工作室、AI 创作与导出；暂不支持全局划词 |
+| **macOS (Apple Silicon)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.2.1-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.2.1-arm64.dmg) | 完整能力，支持全局 `⌥⇧P` 划词与在线更新 |
+| **macOS (Intel x86_64)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.2.1-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.2.1-amd64.dmg) | 完整能力，支持全局 `⌥⇧P` 划词与在线更新 |
+| **Windows x64** | 预览版 | 未签名（SmartScreen 需点「仍要运行」） | [Joka-0.2.1-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.2.1-windows-amd64.zip) | 完整工作室、AI 创作与导出；暂不支持全局划词 |
 
 > 校验文件：[SHA256SUMS.txt](https://joka.qiaomu.ai/downloads/SHA256SUMS.txt) · 镜像发布：[GitHub Releases](https://github.com/joeseesun/joka/releases)
 
@@ -128,10 +128,10 @@ JOKA_E2E=1 go test ./internal/grab
 - **26 Curated Themes & 12 Open-Source CJK Fonts**: Includes a real-time 8-card Lookbook gallery (`G`), custom local font import (`.ttf`/`.otf`/`.woff2`), 5 highlight brush styles, bilingual `::` blocks, CJK punctuation optical kerning, pangu spacing, seals, local UTF-8 QR codes, and multi-slide ZIP export.
 - **Privacy First**: Zero cloud accounts, zero telemetry on your text, and automatic exclusion of password managers and secure fields.
 
-### Downloads (`v0.2.0`)
-- **macOS (Apple Silicon, Developer ID signed & Apple notarized)**: [Joka-0.2.0-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.2.0-arm64.dmg)
-- **macOS (Intel x86_64, Developer ID signed & Apple notarized)**: [Joka-0.2.0-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.2.0-amd64.dmg)
-- **Windows x64 (Preview, unsigned executable)**: [Joka-0.2.0-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.2.0-windows-amd64.zip) *(Supports the full local poster studio & AI Xiaohongshu carousel tools via paste/typing; global cross-app shortcut capture is macOS-only.)*
+### Downloads (`v0.2.1`)
+- **macOS (Apple Silicon, Developer ID signed & Apple notarized)**: [Joka-0.2.1-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.2.1-arm64.dmg)
+- **macOS (Intel x86_64, Developer ID signed & Apple notarized)**: [Joka-0.2.1-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.2.1-amd64.dmg)
+- **Windows x64 (Preview, unsigned executable)**: [Joka-0.2.1-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.2.1-windows-amd64.zip) *(Supports the full local poster studio & AI Xiaohongshu carousel tools via paste/typing; global cross-app shortcut capture is macOS-only.)*
 - **Checksums**: [SHA256SUMS.txt](https://joka.qiaomu.ai/downloads/SHA256SUMS.txt)
 
 ### Build from Source

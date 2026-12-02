@@ -65,7 +65,7 @@ export function useStudioIntegrations({
   const [customShortcuts, setCustomShortcuts] = useState<ShortcutMap>({});
   const [draftHistory, setDraftHistory] = useState<DraftSnapshot[]>([]);
   const [appInfo, setAppInfo] = useState<AppInfo>({
-    version: '0.2.0',
+    version: '0.2.1',
     openAtLogin: false,
     updaterEnabled: false,
     platform: 'darwin',

@@ -199,7 +199,7 @@ func (s *Studio) HideWindow() {
 func (s *Studio) AppInfo() AppInfo {
 	ver := strings.TrimSpace(mygo.App.Version())
 	if ver == "" {
-		ver = "0.2.0"
+		ver = "0.2.1"
 	}
 	return AppInfo{
 		Version:        ver,
@@ -212,6 +212,13 @@ func (s *Studio) AppInfo() AppInfo {
 // SetOpenAtLogin updates whether Joka opens automatically when signing in.
 func (s *Studio) SetOpenAtLogin(enabled bool) (bool, error) {
 	if err := mygo.App.SetOpenAtLogin(enabled); err != nil {
+		msg := err.Error()
+		if strings.Contains(msg, "Login Items") {
+			return mygo.App.OpenAtLogin(), errors.New("请在「系统设置 → 通用 → 登录项」中允许 Joka 开机启动")
+		}
+		if strings.Contains(msg, "app bundle") {
+			return mygo.App.OpenAtLogin(), errors.New("仅正式安装的 Joka.app 支持设置开机自动启动")
+		}
 		return mygo.App.OpenAtLogin(), err
 	}
 	return mygo.App.OpenAtLogin(), nil
