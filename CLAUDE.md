@@ -16,7 +16,7 @@ src/lib/ - kv 持久化、偏好/草稿/历史快照/配方存储、本地字体
 src/components/ - 悬浮预览舞台、Prism Deck 控制面板（ContentTab / ContentAiBar）、灵感画廊、设置中心（settings/）与 AI 创作台（ai/）
 src/studio/ - 工作室页面层：App 协调者、无边框可拖拽 StudioHeader、useStudioIntegrations / useStudioKeyboard / usePosterExport / useThemeActions hooks、权限提示与划词 hook
 src/native/ - 页面与 Go 的唯一接缝 bridge.ts
-tests/ - Vitest 单元测试（background / typography / features / shortcuts / aiPrompts）
+tests/ - Vitest 单元测试（background / typography / features / shortcuts / aiPrompts / decorCraft）
 resources/ - 应用图标 icon.png（macOS squircle 叠卡图标）与菜单栏模板图标 tray.png（叠卡卷角剪影）
 site/ - Joka 纯静态官网（https://joka.qiaomu.ai/），包含多端下载入口、SEO/PWA、Umami 统计与 Agent Handoff
 docs/assets/ - README 与社交预览展示图片
@@ -31,7 +31,7 @@ ai_agents.go - 本机 AI CLI（Claude Code / Codex / Antigravity CLI / Gemini / 
 updater.go - Ed25519 签名在线更新封装（CheckUpdate / InstallUpdate / RelaunchApp 与 UpdateProgress / OpenSettingsEvent 事件）
 ai_test.go - Go 单元测试（Settings 规范化、URL 拼接、OpenAI/Anthropic HTTP mock、各 CLI 输出解析）
 tray.go - 菜单栏图标与菜单（划词、打开工作室、偏好设置、检查更新、辅助功能、退出）
-mygo.config.ts - 应用名、标识符 ai.qiaomu.joka、0.2.0 版本、Ed25519 更新公钥与 GitHub feed、Developer ID 签名与公证配置、LSUIElement
+mygo.config.ts - 应用名、标识符 ai.qiaomu.joka、0.3.0 版本、Ed25519 更新公钥与 GitHub feed、Developer ID 签名与公证配置、LSUIElement
 CHANGELOG.md - 版本更新日志（供 `mygo build` 写入在线更新 Manifest）
 src/mygo.ts - `mygo generate` 从 studio.go 生成的 TypeScript 客户端，勿手改
 index.html - 页面入口，挂载 src/studio/main.tsx

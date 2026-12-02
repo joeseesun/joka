@@ -233,6 +233,7 @@ export function resolveCardSurfaceTheme(
   theme: PosterTheme,
   cardSurface: CardSurfaceStyle = 'theme',
   accentOverride?: string,
+  inkOverride?: string,
 ): PosterTheme {
   let next = theme;
 
@@ -298,6 +299,17 @@ export function resolveCardSurfaceTheme(
       accent: normAccent,
       highlightBg: `rgba(${r}, ${g}, ${b}, 0.24)`,
       highlightTextColor: undefined,
+    };
+  }
+
+  const normInk = inkOverride ? normalizeHex(inkOverride) : null;
+  if (normInk) {
+    const { r, g, b } = hexToRgb(normInk);
+    next = {
+      ...next,
+      ink: normInk,
+      soft: `rgba(${r}, ${g}, ${b}, 0.74)`,
+      muted: `rgba(${r}, ${g}, ${b}, 0.50)`,
     };
   }
 

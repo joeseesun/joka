@@ -1,11 +1,13 @@
 /**
- * [INPUT]: depends on CardRadiusPreset, FramePresentation, PaddingPreset, PaperTextureKind, PhotoMode, PosterRatio, PosterTheme, ResolvedBackground, SealStyle from ./types, color helpers from ./color, textures from ./textures, stageExtras from ./stageExtras, stageShowcase from ./stageShowcase
+ * [INPUT]: depends on CardElevation, CardRadiusPreset, DecorMarkStyle, FramePresentation, PaddingPreset, PaperTextureKind, PhotoMode, PosterRatio, PosterTheme, ResolvedBackground, SealStyle from ./types, color helpers from ./color, drawCardElevationFill from ./decorMarks, textures from ./textures, stageExtras from ./stageExtras, stageShowcase from ./stageShowcase
  * [OUTPUT]: exports ContentFrame, StagePaintOptions, and drawPosterBackground stage painter for all 26 styles + solid/gradient/mesh/photo/transparent/showcase overrides
- * [POS]: visual stage painter inside core/, rendering tactile zero-brand backgrounds with dual-layer shadows and padding presets
+ * [POS]: visual stage painter inside core/, rendering tactile zero-brand backgrounds with elevation options and padding presets
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import type {
+  CardElevation,
   CardRadiusPreset,
+  DecorMarkStyle,
   FramePresentation,
   PaddingPreset,
   PaperTextureKind,
@@ -16,6 +18,7 @@ import type {
   SealStyle,
 } from './types';
 import { isBackgroundDark } from './color';
+import { drawCardElevationFill } from './decorMarks';
 import {
   createDotGridPattern,
   drawBookSpineShadow,
@@ -58,6 +61,8 @@ export interface StagePaintOptions {
   paperTexture?: PaperTextureKind;
   cardRadius?: CardRadiusPreset;
   framePresentation?: FramePresentation;
+  decorMarkStyle?: DecorMarkStyle;
+  cardElevation?: CardElevation;
 }
 
 export interface ContentFrame {
@@ -96,26 +101,15 @@ function drawElevatedCard(
   radius: number,
   fill: string,
   dark: boolean,
+  elevation: CardElevation = 'soft',
 ): void {
-  // Ambient soft shadow
-  ctx.save();
-  ctx.shadowColor = dark ? 'rgba(0, 0, 0, 0.52)' : 'rgba(22, 20, 26, 0.12)';
-  ctx.shadowBlur = 54;
-  ctx.shadowOffsetY = 22;
-  ctx.fillStyle = fill;
-  roundedRect(ctx, x, y, w, h, radius);
-  ctx.fill();
-  ctx.restore();
-
-  // Tighter contact shadow
-  ctx.save();
-  ctx.shadowColor = dark ? 'rgba(0, 0, 0, 0.35)' : 'rgba(22, 20, 26, 0.06)';
-  ctx.shadowBlur = 12;
-  ctx.shadowOffsetY = 4;
-  ctx.fillStyle = fill;
-  roundedRect(ctx, x, y, w, h, radius);
-  ctx.fill();
-  ctx.restore();
+  drawCardElevationFill(
+    ctx,
+    () => roundedRect(ctx, x, y, w, h, radius),
+    fill,
+    dark,
+    elevation,
+  );
 }
 
 const PADDING_MULTIPLIER: Record<PaddingPreset, number> = {
@@ -182,6 +176,9 @@ export function drawPosterBackground(
   const paperTexture = stageOptions?.paperTexture ?? 'auto';
   const radiusPreset = stageOptions?.cardRadius ?? 'theme';
   const framePresentation = stageOptions?.framePresentation ?? 'flat';
+  const cardElevation = stageOptions?.cardElevation ?? 'soft';
+  const stageShowDecor =
+    (stageOptions?.decorMarkStyle ?? 'theme') === 'theme' ? showDecorMark : false;
   const isTiltShowcase = Boolean(
     framePresentation === 'tilt' &&
       theme.surface &&
@@ -226,6 +223,7 @@ export function drawPosterBackground(
       radius,
       theme.surface ?? '#FFFFFF',
       backdropIsDark,
+      cardElevation,
     );
     ctx.strokeStyle = backgroundOverride
       ? backdropIsDark
@@ -244,7 +242,7 @@ export function drawPosterBackground(
       bottom: H - inset - (isWide ? 68 : 88),
       width: W - padX * 2,
       defaultCenter: false,
-      quoteStyle: showDecorMark ? 'serif' : 'none',
+      quoteStyle: stageShowDecor ? 'serif' : 'none',
       kickerY: inset + 56,
       footerRuleYOffset: 30,
       cardRect: { x: inset, y: inset, w: W - inset * 2, h: H - inset * 2, radius },
@@ -261,7 +259,7 @@ export function drawPosterBackground(
     ctx.lineTo(W - m - 24, H - m - 56);
     ctx.stroke();
 
-    if (showDecorMark) {
+    if (stageShowDecor) {
       ctx.fillStyle = theme.accent;
       ctx.fillRect(m + 24, m + 28, 34, 8);
     }
@@ -274,7 +272,7 @@ export function drawPosterBackground(
       bottom: H - m - 84,
       width: W - padX * 2,
       defaultCenter: false,
-      quoteStyle: showDecorMark ? 'bar' : 'none',
+      quoteStyle: stageShowDecor ? 'bar' : 'none',
       kickerY: m + 42,
       footerRuleYOffset: 26,
     };
@@ -295,13 +293,13 @@ export function drawPosterBackground(
       bottom: H - (isWide ? 96 : 120),
       width: W - padX * 2,
       defaultCenter: false,
-      quoteStyle: showDecorMark ? 'bar' : 'none',
+      quoteStyle: stageShowDecor ? 'bar' : 'none',
       kickerY: m + 48,
       footerRuleYOffset: 28,
     };
   } else if (layout === 'monolith') {
     const padX = isWide ? 120 : 96;
-    if (showDecorMark) {
+    if (stageShowDecor) {
       ctx.fillStyle = theme.accent;
       ctx.fillRect(padX, isWide ? 68 : 92, 56, 8);
     }
@@ -326,7 +324,7 @@ export function drawPosterBackground(
       bottom: H - (isWide ? 86 : 108),
       width: W - padX * 2,
       defaultCenter: false,
-      quoteStyle: showDecorMark ? 'serif' : 'none',
+      quoteStyle: stageShowDecor ? 'serif' : 'none',
       kickerY: isWide ? 74 : 96,
       footerRuleYOffset: 28,
     };
@@ -342,7 +340,7 @@ export function drawPosterBackground(
     ctx.strokeRect(m, m, W - m * 2, H - m * 2);
     ctx.strokeRect(m + 8, m + 8, W - (m + 8) * 2, H - (m + 8) * 2);
 
-    if (showDecorMark && layout === 'washi') {
+    if (stageShowDecor && layout === 'washi') {
       drawSealStamp(
         ctx,
         W - m - 56,
@@ -363,7 +361,7 @@ export function drawPosterBackground(
       bottom: H - m - (isWide ? 64 : 84),
       width: W - padX * 2,
       defaultCenter: false,
-      quoteStyle: showDecorMark && layout === 'washi' ? 'serif' : 'none',
+      quoteStyle: stageShowDecor && layout === 'washi' ? 'serif' : 'none',
       kickerY: m + 46,
       footerRuleYOffset: 28,
     };
@@ -384,7 +382,7 @@ export function drawPosterBackground(
       bottom: H - m - (isWide ? 64 : 84),
       width: W - padX * 2,
       defaultCenter: false,
-      quoteStyle: showDecorMark ? 'serif' : 'none',
+      quoteStyle: stageShowDecor ? 'serif' : 'none',
       kickerY: m + 48,
       footerRuleYOffset: 28,
     };
@@ -417,7 +415,7 @@ export function drawPosterBackground(
       bottom: H - (isWide ? 80 : 102),
       width: W - padX * 2,
       defaultCenter: false,
-      quoteStyle: showDecorMark ? 'bar' : 'none',
+      quoteStyle: stageShowDecor ? 'bar' : 'none',
       kickerY: isWide ? 68 : 88,
       footerRuleYOffset: 28,
     };
@@ -437,7 +435,7 @@ export function drawPosterBackground(
       bottom: H - m - (isWide ? 60 : 78),
       width: W - padX * 2,
       defaultCenter: false,
-      quoteStyle: showDecorMark ? 'serif' : 'none',
+      quoteStyle: stageShowDecor ? 'serif' : 'none',
       kickerY: m + 42,
       footerRuleYOffset: 24,
     };
@@ -458,12 +456,13 @@ export function drawPosterBackground(
       radius,
       theme.surface ?? '#FFFFFF',
       backdropIsDark,
+      cardElevation,
     );
 
     drawGlassSpecularBorder(ctx, inset, inset, cardW, cardH, radius, Boolean(theme.dark));
 
     const padX = inset + (isWide ? 88 : 68);
-    if (showDecorMark) {
+    if (stageShowDecor) {
       const dotY = inset + 46;
       const dotColors = theme.dark
         ? ['rgba(255,255,255,0.28)', 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0.12)']
@@ -483,7 +482,7 @@ export function drawPosterBackground(
       bottom: H - inset - (isWide ? 62 : 76),
       width: W - padX * 2,
       defaultCenter: false,
-      quoteStyle: showDecorMark ? 'bar' : 'none',
+      quoteStyle: stageShowDecor ? 'bar' : 'none',
       kickerY: inset + 52,
       footerRuleYOffset: 26,
       cardRect: { x: inset, y: inset, w: cardW, h: cardH, radius },
@@ -497,7 +496,7 @@ export function drawPosterBackground(
       bottom: H - (isWide ? 84 : 106),
       width: W - padX * 2,
       defaultCenter: false,
-      quoteStyle: showDecorMark ? 'serif' : 'none',
+      quoteStyle: stageShowDecor ? 'serif' : 'none',
       kickerY: isWide ? 70 : 92,
       footerRuleYOffset: 28,
     };
@@ -518,6 +517,7 @@ export function drawPosterBackground(
       radius,
       theme.surface ?? '#FFFFFF',
       backdropIsDark,
+      cardElevation,
     );
 
     ctx.save();
@@ -535,7 +535,7 @@ export function drawPosterBackground(
       bottom: H - inset - (isWide ? 60 : 76),
       width: W - padX * 2,
       defaultCenter: false,
-      quoteStyle: showDecorMark ? 'bar' : 'none',
+      quoteStyle: stageShowDecor ? 'bar' : 'none',
       kickerY: inset + 54,
       footerRuleYOffset: 26,
       cardRect: { x: inset, y: inset, w: cardW, h: cardH, radius },
@@ -547,7 +547,17 @@ export function drawPosterBackground(
     if (stageOptions?.paperStack) {
       drawStackedPaperUnderlay(ctx, m, m, W - m * 2, H - m * 2, radius, backdropIsDark);
     }
-    drawElevatedCard(ctx, m, m, W - m * 2, H - m * 2, radius, '#FFFFFF', backdropIsDark);
+    drawElevatedCard(
+      ctx,
+      m,
+      m,
+      W - m * 2,
+      H - m * 2,
+      radius,
+      '#FFFFFF',
+      backdropIsDark,
+      cardElevation,
+    );
 
     const innerPad = 32;
     ctx.fillStyle = '#FAF8F4';
@@ -574,7 +584,7 @@ export function drawPosterBackground(
       bottom: H - m - bottomFrame + 28,
       width: W - padX * 2,
       defaultCenter: false,
-      quoteStyle: showDecorMark ? 'serif' : 'none',
+      quoteStyle: stageShowDecor ? 'serif' : 'none',
       kickerY: m + innerPad + 42,
       footerRuleYOffset: 22,
       cardRect: { x: m, y: m, w: W - m * 2, h: H - m * 2, radius },
@@ -595,7 +605,7 @@ export function drawPosterBackground(
       bottom: H - m - (isWide ? 64 : 84),
       width: W - padX * 2,
       defaultCenter: layout === 'vermilion',
-      quoteStyle: showDecorMark ? (layout === 'klein' ? 'bar' : 'serif') : 'none',
+      quoteStyle: stageShowDecor ? (layout === 'klein' ? 'bar' : 'serif') : 'none',
       kickerY: m + 46,
       footerRuleYOffset: 26,
     };
@@ -616,7 +626,7 @@ export function drawPosterBackground(
       bottom: H - barH - (isWide ? 54 : 74),
       width: W - padX * 2,
       defaultCenter: true,
-      quoteStyle: showDecorMark ? 'dot' : 'none',
+      quoteStyle: stageShowDecor ? 'dot' : 'none',
       kickerY: barH + 44,
       footerRuleYOffset: 26,
     };
@@ -627,10 +637,11 @@ export function drawPosterBackground(
       H,
       theme,
       isWide,
-      showDecorMark,
+      stageShowDecor,
       backdropIsDark,
       Boolean(stageOptions?.paperStack),
       radiusPreset,
+      cardElevation,
     );
   } else if (layout === 'ticket') {
     frame = drawTicketStage(
@@ -639,10 +650,11 @@ export function drawPosterBackground(
       H,
       theme,
       isWide,
-      showDecorMark,
+      stageShowDecor,
       backdropIsDark,
       Boolean(stageOptions?.paperStack),
       radiusPreset,
+      cardElevation,
     );
   } else if (layout === 'placard') {
     frame = drawPlacardStage(
@@ -651,10 +663,11 @@ export function drawPosterBackground(
       H,
       theme,
       isWide,
-      showDecorMark,
+      stageShowDecor,
       backdropIsDark,
       Boolean(stageOptions?.paperStack),
       radiusPreset,
+      cardElevation,
     );
   } else if (layout === 'vinyl') {
     frame = drawVinylStage(
@@ -663,10 +676,11 @@ export function drawPosterBackground(
       H,
       theme,
       isWide,
-      showDecorMark,
+      stageShowDecor,
       backdropIsDark,
       Boolean(stageOptions?.paperStack),
       radiusPreset,
+      cardElevation,
     );
   } else if (layout === 'chat') {
     frame = drawChatStage(
@@ -675,10 +689,11 @@ export function drawPosterBackground(
       H,
       theme,
       isWide,
-      showDecorMark,
+      stageShowDecor,
       backdropIsDark,
       Boolean(stageOptions?.paperStack),
       radiusPreset,
+      cardElevation,
     );
   } else if (layout === 'terminal') {
     frame = drawTerminalStage(
@@ -687,10 +702,11 @@ export function drawPosterBackground(
       H,
       theme,
       isWide,
-      showDecorMark,
+      stageShowDecor,
       backdropIsDark,
       Boolean(stageOptions?.paperStack),
       radiusPreset,
+      cardElevation,
     );
   } else {
     // forest
@@ -711,7 +727,7 @@ export function drawPosterBackground(
       bottom: H - m - (isWide ? 64 : 84),
       width: W - padX * 2,
       defaultCenter: true,
-      quoteStyle: showDecorMark ? 'serif' : 'none',
+      quoteStyle: stageShowDecor ? 'serif' : 'none',
       kickerY: m + 46,
       footerRuleYOffset: 26,
     };

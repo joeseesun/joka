@@ -441,16 +441,21 @@ export default function App() {
       ...prev,
       typography: {
         ...prev.typography,
+        accentOverride: DEFAULT_TYPOGRAPHY.accentOverride,
+        inkOverride: DEFAULT_TYPOGRAPHY.inkOverride,
+        decorMarkStyle: DEFAULT_TYPOGRAPHY.decorMarkStyle,
+        showDecorMark: DEFAULT_TYPOGRAPHY.showDecorMark,
         lightOverlay: DEFAULT_TYPOGRAPHY.lightOverlay,
         paperTexture: DEFAULT_TYPOGRAPHY.paperTexture,
         cardRadius: DEFAULT_TYPOGRAPHY.cardRadius,
+        cardElevation: DEFAULT_TYPOGRAPHY.cardElevation,
         framePresentation: DEFAULT_TYPOGRAPHY.framePresentation,
         paperStack: DEFAULT_TYPOGRAPHY.paperStack,
         bookmarkRibbon: DEFAULT_TYPOGRAPHY.bookmarkRibbon,
         watermarkGlyph: DEFAULT_TYPOGRAPHY.watermarkGlyph,
       },
     }));
-    showToast('已重置纸纹、光影与装饰质感', 'info');
+    showToast('已重置色彩、装饰与质感细节', 'info');
   };
 
   const handleExtractPaletteFromPhoto = () => {

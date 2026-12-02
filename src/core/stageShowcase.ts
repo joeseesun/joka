@@ -1,10 +1,11 @@
 /**
- * [INPUT]: depends on CardRadiusPreset, PaperTextureKind, PosterTheme, ResolvedBackground from ./types, computeLinearGradientCoords from ./color, ContentFrame from ./backgrounds, texture helpers from ./textures, drawStackedPaperUnderlay from ./stageExtras, FALLBACK_SANS_STACK from ./fonts
+ * [INPUT]: depends on CardElevation, CardRadiusPreset, PaperTextureKind, PosterTheme, ResolvedBackground from ./types, computeLinearGradientCoords from ./color, drawCardElevationFill from ./decorMarks, ContentFrame from ./backgrounds, texture helpers from ./textures, drawStackedPaperUnderlay from ./stageExtras, FALLBACK_SANS_STACK from ./fonts
  * [OUTPUT]: exports resolveCardRadius, applyShowcaseTiltTransform, paintStageBackdrop, drawPassePartoutMat, drawVinylStage, drawChatStage, drawTerminalStage, drawCinemaSubtitleStage
  * [POS]: showcase framing (tilt/mat), shared stage backdrop painter, cinema subtitle stage, and 3 signature stage painters (vinyl, chat, terminal) inside core/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import type {
+  CardElevation,
   CardRadiusPreset,
   PaperTextureKind,
   PosterTheme,
@@ -12,6 +13,7 @@ import type {
 } from './types';
 import type { ContentFrame } from './backgrounds';
 import { computeLinearGradientCoords } from './color';
+import { drawCardElevationFill } from './decorMarks';
 import { FALLBACK_SANS_STACK } from './fonts';
 import {
   createPaperNoisePattern,
@@ -89,27 +91,18 @@ function drawCardBase(
   fill: string,
   backdropIsDark: boolean,
   paperStack: boolean,
+  elevation: CardElevation = 'soft',
 ): void {
   if (paperStack) {
     drawStackedPaperUnderlay(ctx, x, y, w, h, radius, backdropIsDark);
   }
-  ctx.save();
-  ctx.shadowColor = backdropIsDark ? 'rgba(0,0,0,0.54)' : 'rgba(22,20,26,0.12)';
-  ctx.shadowBlur = 54;
-  ctx.shadowOffsetY = 22;
-  ctx.fillStyle = fill;
-  roundedRect(ctx, x, y, w, h, radius);
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  ctx.shadowColor = backdropIsDark ? 'rgba(0,0,0,0.34)' : 'rgba(22,20,26,0.06)';
-  ctx.shadowBlur = 12;
-  ctx.shadowOffsetY = 4;
-  ctx.fillStyle = fill;
-  roundedRect(ctx, x, y, w, h, radius);
-  ctx.fill();
-  ctx.restore();
+  drawCardElevationFill(
+    ctx,
+    () => roundedRect(ctx, x, y, w, h, radius),
+    fill,
+    backdropIsDark,
+    elevation,
+  );
 }
 
 export function drawVinylStage(
@@ -122,6 +115,7 @@ export function drawVinylStage(
   backdropIsDark: boolean,
   paperStack: boolean,
   radiusPreset: CardRadiusPreset,
+  cardElevation: CardElevation = 'soft',
 ): ContentFrame {
   const inset = isWide ? 48 : 58;
   const cardW = W - inset * 2;
@@ -167,6 +161,7 @@ export function drawVinylStage(
     theme.surface ?? '#1C1B20',
     backdropIsDark,
     paperStack,
+    cardElevation,
   );
   ctx.strokeStyle = theme.rule;
   ctx.lineWidth = 1.5;
@@ -210,6 +205,7 @@ export function drawChatStage(
   backdropIsDark: boolean,
   paperStack: boolean,
   radiusPreset: CardRadiusPreset,
+  cardElevation: CardElevation = 'soft',
 ): ContentFrame {
   const inset = isWide ? 48 : 56;
   const cardW = W - inset * 2;
@@ -233,6 +229,7 @@ export function drawChatStage(
     theme.surface ?? '#FFFFFF',
     backdropIsDark,
     false,
+    cardElevation,
   );
   void traceBubble;
 
@@ -286,6 +283,7 @@ export function drawTerminalStage(
   backdropIsDark: boolean,
   paperStack: boolean,
   radiusPreset: CardRadiusPreset,
+  cardElevation: CardElevation = 'soft',
 ): ContentFrame {
   const inset = isWide ? 46 : 54;
   const cardW = W - inset * 2;
@@ -302,6 +300,7 @@ export function drawTerminalStage(
     theme.surface ?? '#131722',
     backdropIsDark,
     paperStack,
+    cardElevation,
   );
   ctx.strokeStyle = theme.rule;
   ctx.lineWidth = 1.5;

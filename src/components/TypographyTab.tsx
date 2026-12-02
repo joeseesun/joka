@@ -1,15 +1,24 @@
 /**
  * [INPUT]: depends on types from ../core/types and DisclosureCard, ToggleSwitch from ./ui/
- * [OUTPUT]: exports TypographyTab component with core rhythm controls and collapsed-by-default editorial & export DisclosureCards
+ * [OUTPUT]: exports TypographyTab component with core rhythm, vertical alignment, slide number indicator style, and collapsed-by-default editorial & export DisclosureCards
  * [POS]: typography & export settings tab extracted from ControlPanel.tsx inside components/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
-import { AlignCenter, AlignLeft, RotateCcw } from 'lucide-react';
+import {
+  AlignCenter,
+  AlignCenterHorizontal,
+  AlignEndHorizontal,
+  AlignLeft,
+  AlignStartHorizontal,
+  RotateCcw,
+} from 'lucide-react';
 import type {
   ExportFormat,
   PaddingPreset,
   PosterTheme,
   PosterTypography,
+  SlideNumberStyle,
+  VerticalAlign,
 } from '../core/types';
 import { DisclosureCard } from './ui/DisclosureCard';
 import { ToggleSwitch } from './ui/ToggleSwitch';
@@ -18,6 +27,23 @@ const EXPORT_FORMATS: { id: ExportFormat; label: string }[] = [
   { id: 'png', label: 'PNG 无损' },
   { id: 'webp', label: 'WebP 轻量' },
   { id: 'jpeg', label: 'JPEG 兼容' },
+];
+
+const VERTICAL_ALIGNS: {
+  id: VerticalAlign;
+  label: string;
+  icon: typeof AlignStartHorizontal;
+}[] = [
+  { id: 'top', label: '顶对齐', icon: AlignStartHorizontal },
+  { id: 'center', label: '居中', icon: AlignCenterHorizontal },
+  { id: 'bottom', label: '底对齐', icon: AlignEndHorizontal },
+];
+
+const SLIDE_NUMBER_STYLES: { id: SlideNumberStyle; label: string }[] = [
+  { id: 'padded', label: '01 / 06' },
+  { id: 'compact', label: '1/6' },
+  { id: 'dots', label: '进度圆点' },
+  { id: 'none', label: '隐藏' },
 ];
 
 interface TypographyTabProps {
@@ -39,6 +65,10 @@ export function TypographyTab({
   const editorialFlags = [
     typography.dropCap ? '首字下沉' : null,
     typography.carouselMode ? '多图分页' : null,
+    typography.slideNumberStyle !== 'padded'
+      ? SLIDE_NUMBER_STYLES.find((s) => s.id === typography.slideNumberStyle)?.label
+      : null,
+    !typography.showDecorMark ? '隐藏装饰' : null,
   ].filter(Boolean);
   const editorialStatus =
     editorialFlags.length > 0 ? editorialFlags.join(' · ') : '标准';
@@ -171,6 +201,29 @@ export function TypographyTab({
         </div>
       </div>
 
+      {!activeTheme.isVertical && (
+        <div className="space-y-2">
+          <span className="text-[12px] font-medium text-[#181426]">垂直重心</span>
+          <div className="grid grid-cols-3 gap-1.5">
+            {VERTICAL_ALIGNS.map((opt) => {
+              const Icon = opt.icon;
+              const active = typography.verticalAlign === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onUpdateTypography('verticalAlign', opt.id)}
+                  className={`flex items-center justify-center gap-1 rounded-xl border py-1.5 text-[12px] font-medium transition ${pillClass(active)}`}
+                >
+                  <Icon size={13} />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <DisclosureCard title="出版级细节" status={editorialStatus}>
         {[
           { key: 'dropCap' as const, label: '首字下沉（杂志首段大字）' },
@@ -190,6 +243,24 @@ export function TypographyTab({
             />
           </label>
         ))}
+
+        <div className="space-y-1.5 pt-1">
+          <span className="text-[11px] font-medium text-[#57506E]">多图页码样式</span>
+          <div className="grid grid-cols-4 gap-1">
+            {SLIDE_NUMBER_STYLES.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onUpdateTypography('slideNumberStyle', opt.id)}
+                className={`rounded-lg border py-1 text-[11px] font-medium transition ${pillClass(
+                  typography.slideNumberStyle === opt.id,
+                )}`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </DisclosureCard>
 
       <DisclosureCard title="导出设置" status={exportStatus}>
