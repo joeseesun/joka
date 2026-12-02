@@ -613,6 +613,14 @@ export const ACCENT_PRESETS: { id: string; name: string; color: string }[] = [
   { id: 'ivory', name: '象牙', color: '#F5F2EB' },
 ];
 
+export const INK_PRESETS: { id: string; name: string; color: string }[] = [
+  { id: 'ink-black', name: '墨黑', color: '#181426' },
+  { id: 'warm-sepia', name: '暖褐', color: '#3B2E26' },
+  { id: 'deep-indigo', name: '深靛', color: '#1E2942' },
+  { id: 'deep-moss', name: '深苔', color: '#1F352B' },
+  { id: 'ivory-white', name: '象牙白', color: '#F6F4EE' },
+];
+
 export const DEFAULT_BACKGROUND: PosterBackground = {
   mode: 'theme',
   solidColor: '#EFE7D8',
@@ -642,7 +650,12 @@ export const DEFAULT_TYPOGRAPHY: PosterTypography = {
   lightOverlay: 'none',
   highlightStyle: 'pill',
   accentOverride: '',
+  inkOverride: '',
+  decorMarkStyle: 'theme',
   cardSurface: 'theme',
+  cardElevation: 'soft',
+  verticalAlign: 'center',
+  slideNumberStyle: 'padded',
   paperTexture: 'auto',
   cardRadius: 'theme',
   framePresentation: 'flat',

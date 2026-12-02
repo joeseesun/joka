@@ -1,7 +1,7 @@
 /**
- * [INPUT]: depends on types from ./types, color helpers from ./color, theme resolver from ./themes, font stacks from ./fonts, Markdown parser from ./markdown, layout from ./typography, backgrounds from ./backgrounds, decor helpers from ./rendererDecor, qrcode from ./qrcode, textures from ./textures, verticalLayout from ./verticalLayout
+ * [INPUT]: depends on types from ./types, color helpers from ./color, theme resolver from ./themes, font stacks from ./fonts, Markdown parser from ./markdown, layout from ./typography, backgrounds from ./backgrounds, decorMarks from ./decorMarks, rendererBlocks from ./rendererBlocks, decor helpers from ./rendererDecor, qrcode from ./qrcode, textures from ./textures, verticalLayout from ./verticalLayout
  * [OUTPUT]: exports renderPosterCanvas
- * [POS]: primary Canvas 2D poster rendering engine inside core/, rendering editorial Markdown (with inline code & callout blocks) + photos + drop caps + seals + adaptive QR footer + light overlays + 1x/2x zero-brand posters
+ * [POS]: primary Canvas 2D poster rendering engine inside core/, rendering editorial Markdown (with inline code & callout blocks) + photos + drop caps + seals + adaptive QR footer + customizable decor marks + light overlays + 1x/2x zero-brand posters
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import type {
@@ -22,20 +22,19 @@ import {
   FALLBACK_SANS_STACK,
   getFontStack,
 } from './fonts';
-import {
-  type MarkdownBlock,
-  parseMarkdownBlocks,
-  stripMarkdownBlockMarkers,
-} from './markdown';
-import {
-  computeAutoFontSize,
-  layoutStyledRuns,
-  type LayoutLine,
-} from './typography';
+import { parseMarkdownBlocks, stripMarkdownBlockMarkers } from './markdown';
+import { computeAutoFontSize } from './typography';
 import {
   drawPosterBackground,
   type StagePaintOptions,
 } from './backgrounds';
+import {
+  drawOpeningDecorMark,
+  drawSlideIndicator,
+  drawStageTopDecor,
+  resolveEffectiveDecorMark,
+} from './decorMarks';
+import { layoutMarkdownBlocks } from './rendererBlocks';
 import {
   drawCalloutBox,
   drawEditorialDivider,
@@ -43,8 +42,6 @@ import {
   drawOrderedBadge,
   drawRoundedRect,
   drawTokensLine,
-  type DropCapMeta,
-  extractDropCap,
   fitSingleLine,
   getInlineCodeMetrics,
 } from './rendererDecor';
@@ -53,201 +50,6 @@ import { applyShowcaseTiltTransform } from './stageShowcase';
 import { resolveQrRenderState } from './qrcode';
 import { drawLightOverlay, drawSealStamp } from './textures';
 import { renderVerticalPoster } from './verticalLayout';
-
-interface PositionedBlock {
-  block: MarkdownBlock;
-  lines: LayoutLine[];
-  fontSize: number;
-  lineH: number;
-  height: number;
-  indentX: number;
-  gapAfter: number;
-  isBilingual?: boolean;
-  dropCap?: DropCapMeta;
-  calloutHeaderH?: number;
-  calloutPadX?: number;
-  calloutPadY?: number;
-}
-
-function layoutMarkdownBlocks(
-  ctx: CanvasRenderingContext2D,
-  blocks: MarkdownBlock[],
-  baseFontSize: number,
-  lineHeightRatio: number,
-  letterSpacing: number,
-  maxWidth: number,
-  fontStack: string,
-  regularWeight: number,
-  boldWeight: number,
-  options: {
-    availHeight?: number;
-    enableDropCap?: boolean;
-    isCover?: boolean;
-  },
-): { positioned: PositionedBlock[]; totalHeight: number; truncated: boolean } {
-  const positioned: PositionedBlock[] = [];
-  let totalHeight = 0;
-  let truncated = false;
-  let dropCapUsed = false;
-
-  for (let bIdx = 0; bIdx < blocks.length; bIdx++) {
-    const block = blocks[bIdx]!;
-    const isLast = bIdx === blocks.length - 1;
-
-    if (block.type === 'divider') {
-      const h = 36;
-      const gapAfter = isLast ? 0 : Math.round(baseFontSize * 0.45);
-      if (options.availHeight && totalHeight + h > options.availHeight && positioned.length > 0) {
-        truncated = true;
-        break;
-      }
-      positioned.push({
-        block,
-        lines: [],
-        fontSize: baseFontSize,
-        lineH: h,
-        height: h,
-        indentX: 0,
-        gapAfter,
-      });
-      totalHeight += h + gapAfter;
-      continue;
-    }
-
-    let fontSize = baseFontSize;
-    let isHeading = false;
-    let isBilingual = false;
-    let indentX = 0;
-    let lineRatio = lineHeightRatio;
-    let blockStack = fontStack;
-    let activeRuns = block.runs;
-    let dropCap: DropCapMeta | undefined;
-    let calloutHeaderH = 0;
-    let calloutPadX = 0;
-    let calloutPadY = 0;
-
-    if (block.type === 'heading') {
-      isHeading = true;
-      const scale =
-        block.level === 1 ? (options.isCover ? 1.48 : 1.32) : 1.15;
-      fontSize = Math.round(baseFontSize * scale);
-      lineRatio = Math.min(lineHeightRatio, 1.42);
-    } else if (block.type === 'quote') {
-      fontSize = Math.max(22, Math.round(baseFontSize * 0.94));
-      indentX = 28;
-    } else if (block.type === 'callout') {
-      fontSize = Math.max(22, Math.round(baseFontSize * 0.9));
-      calloutPadX = 24;
-      calloutPadY = 16;
-      calloutHeaderH = Math.round(fontSize * 0.95) + 12;
-      lineRatio = Math.min(lineHeightRatio, 1.75);
-    } else if (block.type === 'bilingual') {
-      isBilingual = true;
-      fontSize = Math.max(20, Math.round(baseFontSize * 0.78));
-      lineRatio = Math.min(lineHeightRatio, 1.55);
-      blockStack = FALLBACK_LATIN_STACK;
-    } else if (block.type === 'list') {
-      indentX = 36;
-    } else if (
-      block.type === 'paragraph' &&
-      options.enableDropCap &&
-      !dropCapUsed
-    ) {
-      const extracted = extractDropCap(block.runs);
-      if (extracted) {
-        dropCapUsed = true;
-        const dropSize = Math.round(baseFontSize * 2.18);
-        ctx.font = `${boldWeight} ${dropSize}px ${fontStack}`;
-        const charW = ctx.measureText(extracted.char).width;
-        dropCap = {
-          char: extracted.char,
-          size: dropSize,
-          width: Math.ceil(charW + Math.max(12, baseFontSize * 0.34)),
-        };
-        activeRuns = extracted.restRuns;
-      }
-    }
-
-    const lineH = Math.round(fontSize * lineRatio);
-    const italicPrefix = isBilingual ? 'italic ' : '';
-    const regularSpec = `${italicPrefix}${isHeading ? boldWeight : regularWeight} ${fontSize}px ${blockStack}`;
-    const boldSpec = `${italicPrefix}${boldWeight} ${fontSize}px ${blockStack}`;
-    const { codeFontSize, padX: codePadX } = getInlineCodeMetrics(fontSize);
-    const codeSpec = `500 ${codeFontSize}px ${FALLBACK_MONO_STACK}`;
-
-    const measureFn = (txt: string, bold: boolean, code?: boolean) => {
-      if (code) {
-        ctx.font = codeSpec;
-        const w = ctx.measureText(txt).width;
-        return /^[ \t]+$/.test(txt) ? w : w + codePadX * 2;
-      }
-      ctx.font = bold || isHeading ? boldSpec : regularSpec;
-      return ctx.measureText(txt).width;
-    };
-
-    const extraBlockChrome = calloutPadY * 2 + calloutHeaderH;
-    const remainingH = options.availHeight ? options.availHeight - totalHeight : undefined;
-    const availLinesH =
-      remainingH !== undefined ? remainingH - extraBlockChrome : undefined;
-    const maxLines =
-      availLinesH !== undefined ? Math.max(1, Math.floor(availLinesH / lineH)) : undefined;
-
-    if (availLinesH !== undefined && availLinesH < lineH && positioned.length > 0) {
-      truncated = true;
-      break;
-    }
-
-    const availBlockW =
-      block.type === 'callout'
-        ? Math.max(140, maxWidth - calloutPadX * 2)
-        : Math.max(120, maxWidth - indentX);
-
-    const laid = layoutStyledRuns(
-      measureFn,
-      activeRuns,
-      availBlockW,
-      letterSpacing,
-      maxLines,
-      dropCap ? { count: 2, width: dropCap.width } : undefined,
-    );
-
-    const minLines = dropCap ? Math.max(2, laid.lines.length) : laid.lines.length;
-    const blockHeight = extraBlockChrome + minLines * lineH;
-    const nextBlock = blocks[bIdx + 1];
-    const gapAfter = isLast
-      ? 0
-      : isBilingual
-        ? Math.round(baseFontSize * 0.32)
-        : block.type === 'list' && nextBlock?.type === 'list'
-          ? Math.round(baseFontSize * 0.25)
-          : block.type === 'heading'
-            ? Math.round(baseFontSize * 0.42)
-            : Math.round(baseFontSize * 0.56);
-
-    positioned.push({
-      block,
-      lines: laid.lines,
-      fontSize,
-      lineH,
-      height: blockHeight,
-      indentX,
-      gapAfter,
-      isBilingual,
-      dropCap,
-      calloutHeaderH: calloutHeaderH || undefined,
-      calloutPadX: calloutPadX || undefined,
-      calloutPadY: calloutPadY || undefined,
-    });
-
-    totalHeight += blockHeight + gapAfter;
-    if (laid.truncated) {
-      truncated = true;
-      break;
-    }
-  }
-
-  return { positioned, totalHeight, truncated };
-}
 
 function normalizeRenderOptions(
   backgroundOrOptions?: ResolvedBackground | PosterRenderOptions | null,
@@ -300,6 +102,7 @@ export function renderPosterCanvas(
     polarityTheme,
     typography.cardSurface,
     typography.accentOverride,
+    typography.inkOverride,
   );
   const effectiveTheme = isCinemaSub
     ? {
@@ -327,6 +130,8 @@ export function renderPosterCanvas(
     paperTexture: typography.paperTexture,
     cardRadius: typography.cardRadius,
     framePresentation: typography.framePresentation,
+    decorMarkStyle: typography.decorMarkStyle,
+    cardElevation: typography.cardElevation,
   };
 
   const leadChar =
@@ -420,19 +225,25 @@ export function renderPosterCanvas(
     typography.dropCap && !centerAlign && !isCinemaSub && !options.slideMeta?.isCover,
   );
 
-  const kickerReserve = kickerText || (options.slideMeta && options.slideMeta.total > 1) ? 54 : 0;
+  const hasHeadingFirst = blocks[0]?.type === 'heading';
+  const decorPlan = resolveEffectiveDecorMark(
+    typography.decorMarkStyle,
+    typography.showDecorMark,
+    probeFrame.quoteStyle,
+    hasHeadingFirst,
+  );
+  const showSlideBadge = Boolean(
+    options.slideMeta &&
+      options.slideMeta.total > 1 &&
+      typography.slideNumberStyle !== 'none',
+  );
+  const kickerReserve =
+    kickerText || showSlideBadge || decorPlan.needsTopChrome ? 54 : 0;
   const baseFooterReserve = attrText && authorActive ? 132 : attrText || authorActive ? 92 : 0;
   const footerReserve = qrState.active
     ? Math.max(baseFooterReserve, attrText && authorActive ? 142 : 122)
     : baseFooterReserve;
-  const hasHeadingFirst = blocks[0]?.type === 'heading';
-  const quoteReserve = hasHeadingFirst
-    ? 0
-    : probeFrame.quoteStyle === 'serif'
-      ? 64
-      : probeFrame.quoteStyle === 'bar' || probeFrame.quoteStyle === 'dot'
-        ? 36
-        : 0;
+  const quoteReserve = decorPlan.reserveHeight;
 
   const baseSize = computeAutoFontSize(rawBody, ratio.id, effectiveTheme.layout);
   let fontSize = Math.round(baseSize * typography.fontScale);
@@ -532,14 +343,31 @@ export function renderPosterCanvas(
 
   const effectiveCenterAlign = isCinemaSub ? true : centerAlign;
 
+  if (decorPlan.stageTopMark === 'mac-dots') {
+    drawStageTopDecor(
+      ctx,
+      effectiveTheme,
+      frame.left,
+      frame.kickerY - 6,
+      Boolean(effectiveTheme.dark),
+    );
+  }
+
   if (kickerText) {
     ctx.save();
     ctx.font = `500 22px ${FALLBACK_SANS_STACK}`;
     ctx.fillStyle = effectiveTheme.muted;
     const fitted = fitSingleLine(ctx, kickerText, frame.width - 140);
     const kw = ctx.measureText(fitted).width;
-    const kx = effectiveTheme.layout.startsWith('aurora')
-      ? frame.right - kw
+    const auroraHasDots =
+      effectiveTheme.layout.startsWith('aurora') &&
+      typography.decorMarkStyle === 'theme' &&
+      typography.showDecorMark;
+    const leftOccupied = auroraHasDots || decorPlan.stageTopMark === 'mac-dots';
+    const kx = leftOccupied
+      ? showSlideBadge
+        ? (W - kw) / 2
+        : frame.right - kw
       : effectiveCenterAlign
         ? (W - kw) / 2
         : frame.left;
@@ -547,46 +375,49 @@ export function renderPosterCanvas(
     ctx.restore();
   }
 
-  if (options.slideMeta && options.slideMeta.total > 1) {
-    ctx.save();
-    ctx.font = `600 18px ${FALLBACK_SANS_STACK}`;
-    ctx.fillStyle = effectiveTheme.muted;
-    ctx.textAlign = 'right';
-    const pageLabel = `${String(options.slideMeta.index + 1).padStart(2, '0')} / ${String(options.slideMeta.total).padStart(2, '0')}`;
+  if (showSlideBadge) {
     const pageY = frame.photoRect ? frame.top - 6 : frame.kickerY;
-    ctx.fillText(pageLabel, frame.right, pageY);
-    ctx.restore();
+    drawSlideIndicator(
+      ctx,
+      typography.slideNumberStyle,
+      options.slideMeta,
+      effectiveTheme,
+      frame.right,
+      pageY,
+    );
   }
 
   const contentTop = frame.top + kickerReserve;
   const contentBottom = frame.bottom - footerReserve;
   const usableHeight = Math.max(0, contentBottom - contentTop);
   const blockH = quoteReserve + laidOut.totalHeight;
-  const blockStart = isCinemaSub
-    ? contentTop + Math.max(0, usableHeight - blockH)
-    : contentTop + Math.max(0, (usableHeight - blockH) * 0.45);
+  const verticalFactor =
+    isCinemaSub || typography.verticalAlign === 'bottom'
+      ? 1
+      : typography.verticalAlign === 'top'
+        ? 0
+        : 0.45;
+  const verticalOffset =
+    typography.verticalAlign === 'top' && !isCinemaSub
+      ? 8
+      : Math.max(
+          0,
+          (usableHeight - blockH) * verticalFactor -
+            (typography.verticalAlign === 'bottom' && !isCinemaSub ? 8 : 0),
+        );
+  const blockStart = contentTop + verticalOffset;
   const quoteStartY = blockStart + quoteReserve;
 
-  if (!hasHeadingFirst) {
-    if (frame.quoteStyle === 'serif') {
-      ctx.save();
-      ctx.fillStyle = effectiveTheme.accent;
-      ctx.globalAlpha = 0.85;
-      ctx.font = `700 ${ratio.id === '16:9' ? 92 : 112}px Georgia, serif`;
-      const qMark = '“';
-      const qw = ctx.measureText(qMark).width;
-      ctx.fillText(qMark, effectiveCenterAlign ? (W - qw) / 2 : frame.left - 6, quoteStartY + 4);
-      ctx.restore();
-    } else if (frame.quoteStyle === 'bar') {
-      ctx.fillStyle = effectiveTheme.accent;
-      ctx.fillRect(effectiveCenterAlign ? W / 2 - 28 : frame.left, quoteStartY - 26, 56, 5);
-    } else if (frame.quoteStyle === 'dot') {
-      ctx.fillStyle = effectiveTheme.accent;
-      ctx.beginPath();
-      ctx.arc(effectiveCenterAlign ? W / 2 : frame.left + 5, quoteStartY - 22, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
+  drawOpeningDecorMark(
+    ctx,
+    decorPlan.openingMark,
+    effectiveTheme,
+    frame.left,
+    W / 2,
+    effectiveCenterAlign,
+    quoteStartY,
+    ratio.id === '16:9',
+  );
 
   let y = quoteStartY;
   for (const item of laidOut.positioned) {

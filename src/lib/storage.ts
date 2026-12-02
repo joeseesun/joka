@@ -1,5 +1,5 @@
 /**
- * [INPUT]: depends on AuthorProfile, BackgroundMode, DraftPayload, ExportFormat, HighlightStyle, LightOverlayKind, PosterBackground, PosterInput, PosterThemeId, QrCodeConfig, QrCodeMode, QrCodePlacement, SavedLook, SealStyle, UserPrefs from ../core/types, normalizeHex from ../core/color, and AMBIENT_GRADIENTS/DEFAULT_AUTHOR/DEFAULT_BACKGROUND/DEFAULT_PREFS/DEFAULT_QR_CODE/DEFAULT_TYPOGRAPHY/POSTER_THEMES from ../core/themes
+ * [INPUT]: depends on AuthorProfile, BackgroundMode, CardElevation, CardRadiusPreset, CardSurfaceStyle, DecorMarkStyle, DraftPayload, ExportFormat, FramePresentation, HighlightStyle, LightOverlayKind, PaperTextureKind, PosterBackground, PosterInput, PosterThemeId, QrCodeConfig, QrCodeMode, QrCodePlacement, SavedLook, SealStyle, SlideNumberStyle, UserPrefs, VerticalAlign from ../core/types, normalizeHex from ../core/color, and AMBIENT_GRADIENTS/DEFAULT_AUTHOR/DEFAULT_BACKGROUND/DEFAULT_PREFS/DEFAULT_QR_CODE/DEFAULT_TYPOGRAPHY/POSTER_THEMES from ../core/themes
  * [OUTPUT]: exports getPrefs, savePrefs, saveDraft, loadDraft, createDraftId, subscribePrefsChange, mergePrefs, getSavedLooks, saveLook, deleteSavedLook
  * [POS]: prefs, drafts and saved looks persisted through kv.ts inside lib/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
@@ -7,8 +7,10 @@
 import type {
   AuthorProfile,
   BackgroundMode,
+  CardElevation,
   CardRadiusPreset,
   CardSurfaceStyle,
+  DecorMarkStyle,
   DraftPayload,
   ExportFormat,
   FramePresentation,
@@ -23,7 +25,9 @@ import type {
   QrCodePlacement,
   SavedLook,
   SealStyle,
+  SlideNumberStyle,
   UserPrefs,
+  VerticalAlign,
 } from '../core/types';
 import { normalizeHex } from '../core/color';
 import { kvGet, kvKeys, kvRemove, kvSet } from './kv';
@@ -91,6 +95,24 @@ const VALID_PAPER_TEXTURES = new Set<PaperTextureKind>([
   'halftone',
 ]);
 const VALID_CARD_RADII = new Set<CardRadiusPreset>(['theme', 'sharp', 'rounded']);
+const VALID_CARD_ELEVATIONS = new Set<CardElevation>(['soft', 'flat', 'deep']);
+const VALID_DECOR_MARK_STYLES = new Set<DecorMarkStyle>([
+  'theme',
+  'none',
+  'quote',
+  'bar',
+  'dot',
+  'mac-dots',
+  'sparkle',
+  'bracket',
+]);
+const VALID_VERTICAL_ALIGNS = new Set<VerticalAlign>(['top', 'center', 'bottom']);
+const VALID_SLIDE_NUMBER_STYLES = new Set<SlideNumberStyle>([
+  'padded',
+  'compact',
+  'dots',
+  'none',
+]);
 const VALID_FRAME_PRESENTATIONS = new Set<FramePresentation>(['flat', 'tilt', 'mat']);
 const VALID_EXPORT_FORMATS = new Set<ExportFormat>(['png', 'jpeg', 'webp']);
 const VALID_SEAL_STYLES = new Set<SealStyle>(['zhuwen', 'baiwen']);
@@ -197,6 +219,14 @@ export function mergePrefs(raw?: Partial<UserPrefs> | null): UserPrefs {
       ? background.presetId
       : 'theme';
 
+  const rawDecorStyle = raw.typography?.decorMarkStyle;
+  const decorMarkStyle: DecorMarkStyle =
+    rawDecorStyle && VALID_DECOR_MARK_STYLES.has(rawDecorStyle)
+      ? rawDecorStyle
+      : raw.typography?.showDecorMark === false
+        ? 'none'
+        : DEFAULT_TYPOGRAPHY.decorMarkStyle;
+
   return {
     enabled,
     themeId: normalizeThemeId(raw.themeId),
@@ -225,11 +255,32 @@ export function mergePrefs(raw?: Partial<UserPrefs> | null): UserPrefs {
         raw.typography.accentOverride
           ? normalizeHex(raw.typography.accentOverride) ?? ''
           : '',
+      inkOverride:
+        typeof raw.typography?.inkOverride === 'string' &&
+        raw.typography.inkOverride
+          ? normalizeHex(raw.typography.inkOverride) ?? ''
+          : '',
+      decorMarkStyle,
       cardSurface:
         raw.typography?.cardSurface &&
         VALID_CARD_SURFACES.has(raw.typography.cardSurface)
           ? raw.typography.cardSurface
           : DEFAULT_TYPOGRAPHY.cardSurface,
+      cardElevation:
+        raw.typography?.cardElevation &&
+        VALID_CARD_ELEVATIONS.has(raw.typography.cardElevation)
+          ? raw.typography.cardElevation
+          : DEFAULT_TYPOGRAPHY.cardElevation,
+      verticalAlign:
+        raw.typography?.verticalAlign &&
+        VALID_VERTICAL_ALIGNS.has(raw.typography.verticalAlign)
+          ? raw.typography.verticalAlign
+          : DEFAULT_TYPOGRAPHY.verticalAlign,
+      slideNumberStyle:
+        raw.typography?.slideNumberStyle &&
+        VALID_SLIDE_NUMBER_STYLES.has(raw.typography.slideNumberStyle)
+          ? raw.typography.slideNumberStyle
+          : DEFAULT_TYPOGRAPHY.slideNumberStyle,
       paperTexture:
         raw.typography?.paperTexture &&
         VALID_PAPER_TEXTURES.has(raw.typography.paperTexture)
@@ -258,6 +309,7 @@ export function mergePrefs(raw?: Partial<UserPrefs> | null): UserPrefs {
       transparentCard: Boolean(raw.typography?.transparentCard),
       showAttribution: raw.typography?.showAttribution ?? false,
       showKicker: raw.typography?.showKicker ?? false,
+      showDecorMark: decorMarkStyle !== 'none',
     },
   };
 }

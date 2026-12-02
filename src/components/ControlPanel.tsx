@@ -9,6 +9,7 @@ import {
   BookmarkPlus, Check, Download, FileText, Palette, Sliders, Type as TypeIcon,
 } from 'lucide-react';
 import type {
+  CardElevation,
   CardRadiusPreset,
   CardSurfaceStyle,
   PhotoMode,
@@ -163,10 +164,22 @@ export function ControlPanel({
     key: K,
     val: PosterTypography[K],
   ) => {
-    onChangePrefs((prev) => ({
-      ...prev,
-      typography: { ...prev.typography, [key]: val },
-    }));
+    onChangePrefs((prev) => {
+      const nextTypo: PosterTypography = { ...prev.typography, [key]: val };
+      if (key === 'decorMarkStyle') {
+        nextTypo.showDecorMark = val !== 'none';
+      } else if (key === 'showDecorMark') {
+        if (val === false) {
+          nextTypo.decorMarkStyle = 'none';
+        } else if (prev.typography.decorMarkStyle === 'none') {
+          nextTypo.decorMarkStyle = 'theme';
+        }
+      }
+      return {
+        ...prev,
+        typography: nextTypo,
+      };
+    });
   };
 
   const handleBackgroundChange = (nextBg: PosterBackground) => {
@@ -370,12 +383,16 @@ export function ControlPanel({
                 background={prefs.typography.background}
                 cardSurface={prefs.typography.cardSurface}
                 cardRadius={prefs.typography.cardRadius}
+                cardElevation={prefs.typography.cardElevation}
                 onChangeBackground={handleBackgroundChange}
                 onChangeCardSurface={(surface: CardSurfaceStyle) =>
                   updateTypo('cardSurface', surface)
                 }
                 onChangeCardRadius={(radius: CardRadiusPreset) =>
                   updateTypo('cardRadius', radius)
+                }
+                onChangeCardElevation={(elevation: CardElevation) =>
+                  updateTypo('cardElevation', elevation)
                 }
               />
 

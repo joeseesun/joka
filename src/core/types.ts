@@ -1,6 +1,6 @@
 /**
  * [INPUT]: none (standalone domain type definitions)
- * [OUTPUT]: exports PosterRatioId, ThemeCategory, PosterLayoutKind, PosterThemeId, PaddingPreset, BackgroundMode, LightOverlayKind, HighlightStyle, CardSurfaceStyle, PaperTextureKind, CardRadiusPreset, FramePresentation, ExportFormat, PhotoMode, SealStyle, QrCodeMode, QrCodePlacement, QrCodeConfig, AuthorProfile, SavedLook, PosterSlide, PosterRenderOptions, SolidBackgroundPreset, GradientBackgroundPreset, PosterBackground, ResolvedBackground, AmbientGradientPreset, FontCategory, PosterFontSource, PosterFont, PosterTheme, PosterRatio, PosterInput, PosterTypography, DraftPayload, UserPrefs, RenderResult
+ * [OUTPUT]: exports PosterRatioId, ThemeCategory, PosterLayoutKind, PosterThemeId, PaddingPreset, BackgroundMode, LightOverlayKind, HighlightStyle, CardSurfaceStyle, PaperTextureKind, CardRadiusPreset, FramePresentation, DecorMarkStyle, CardElevation, VerticalAlign, SlideNumberStyle, ExportFormat, PhotoMode, SealStyle, QrCodeMode, QrCodePlacement, QrCodeConfig, AuthorProfile, SavedLook, PosterSlide, PosterRenderOptions, SolidBackgroundPreset, GradientBackgroundPreset, PosterBackground, ResolvedBackground, AmbientGradientPreset, FontCategory, PosterFontSource, PosterFont, PosterTheme, PosterRatio, PosterInput, PosterTypography, DraftPayload, UserPrefs, RenderResult
  * [POS]: foundational domain schema shared by core renderer, storage layer, and UI components
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -48,6 +48,22 @@ export type CardRadiusPreset = 'theme' | 'sharp' | 'rounded';
 
 export type FramePresentation = 'flat' | 'tilt' | 'mat';
 
+export type DecorMarkStyle =
+  | 'theme'
+  | 'none'
+  | 'quote'
+  | 'bar'
+  | 'dot'
+  | 'mac-dots'
+  | 'sparkle'
+  | 'bracket';
+
+export type CardElevation = 'soft' | 'flat' | 'deep';
+
+export type VerticalAlign = 'top' | 'center' | 'bottom';
+
+export type SlideNumberStyle = 'padded' | 'compact' | 'dots' | 'none';
+
 export type ExportFormat = 'png' | 'jpeg' | 'webp';
 
 export type PhotoMode = 'none' | 'top' | 'polaroid' | 'backdrop' | 'cinema-sub';
@@ -90,7 +106,12 @@ export interface SavedLook {
   align: PosterTypography['align'];
   dropCap: boolean;
   accentOverride?: string;
+  inkOverride?: string;
+  decorMarkStyle?: DecorMarkStyle;
   cardSurface?: CardSurfaceStyle;
+  cardElevation?: CardElevation;
+  verticalAlign?: VerticalAlign;
+  slideNumberStyle?: SlideNumberStyle;
   paperStack?: boolean;
   bookmarkRibbon?: boolean;
   watermarkGlyph?: boolean;
@@ -257,7 +278,12 @@ export interface PosterTypography {
   lightOverlay: LightOverlayKind;
   highlightStyle: HighlightStyle;
   accentOverride: string;
+  inkOverride: string;
+  decorMarkStyle: DecorMarkStyle;
   cardSurface: CardSurfaceStyle;
+  cardElevation: CardElevation;
+  verticalAlign: VerticalAlign;
+  slideNumberStyle: SlideNumberStyle;
   paperTexture: PaperTextureKind;
   cardRadius: CardRadiusPreset;
   framePresentation: FramePresentation;

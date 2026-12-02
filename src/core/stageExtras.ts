@@ -1,11 +1,12 @@
 /**
- * [INPUT]: depends on CardRadiusPreset, PhotoMode, PosterTheme from ./types, ContentFrame from ./backgrounds, drawCoverImage from ./textures, FALLBACK_SANS_STACK from ./fonts
+ * [INPUT]: depends on CardElevation, CardRadiusPreset, PhotoMode, PosterTheme from ./types, ContentFrame from ./backgrounds, drawCardElevationFill from ./decorMarks, drawCoverImage from ./textures, FALLBACK_SANS_STACK from ./fonts
  * [OUTPUT]: exports drawStackedPaperUnderlay, drawSilkBookmarkRibbon, drawGhostWatermark, drawPhotoBanner, drawCalendarStage, drawTicketStage, drawPlacardStage
  * [POS]: tactile physical card props, photo banners, and 3 signature stage painters (calendar, ticket, placard) inside core/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
-import type { CardRadiusPreset, PhotoMode, PosterTheme } from './types';
+import type { CardElevation, CardRadiusPreset, PhotoMode, PosterTheme } from './types';
 import type { ContentFrame } from './backgrounds';
+import { drawCardElevationFill } from './decorMarks';
 import { FALLBACK_SANS_STACK } from './fonts';
 import { drawCoverImage } from './textures';
 
@@ -124,32 +125,13 @@ function drawCardShadowBase(
   fill: string,
   backdropIsDark: boolean,
   drawPathFn?: () => void,
+  elevation: CardElevation = 'soft',
 ): void {
   const path = () => {
     if (drawPathFn) drawPathFn();
     else roundedRect(ctx, x, y, w, h, radius);
   };
-  ctx.save();
-  ctx.shadowColor = backdropIsDark
-    ? 'rgba(0, 0, 0, 0.52)'
-    : 'rgba(22, 20, 26, 0.12)';
-  ctx.shadowBlur = 54;
-  ctx.shadowOffsetY = 22;
-  ctx.fillStyle = fill;
-  path();
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  ctx.shadowColor = backdropIsDark
-    ? 'rgba(0, 0, 0, 0.35)'
-    : 'rgba(22, 20, 26, 0.06)';
-  ctx.shadowBlur = 12;
-  ctx.shadowOffsetY = 4;
-  ctx.fillStyle = fill;
-  path();
-  ctx.fill();
-  ctx.restore();
+  drawCardElevationFill(ctx, path, fill, backdropIsDark, elevation);
 }
 
 export function drawCalendarStage(
@@ -162,6 +144,7 @@ export function drawCalendarStage(
   backdropIsDark: boolean,
   paperStack: boolean,
   radiusPreset: CardRadiusPreset = 'theme',
+  cardElevation: CardElevation = 'soft',
 ): ContentFrame {
   const inset = isWide ? 46 : 56;
   const cardW = W - inset * 2;
@@ -179,6 +162,8 @@ export function drawCalendarStage(
     radius,
     theme.surface ?? '#FDFBF7',
     backdropIsDark,
+    undefined,
+    cardElevation,
   );
 
   ctx.strokeStyle = theme.rule;
@@ -236,6 +221,7 @@ export function drawTicketStage(
   backdropIsDark: boolean,
   paperStack: boolean,
   radiusPreset: CardRadiusPreset = 'theme',
+  cardElevation: CardElevation = 'soft',
 ): ContentFrame {
   const inset = isWide ? 46 : 56;
   const x = inset;
@@ -277,6 +263,7 @@ export function drawTicketStage(
     theme.surface ?? '#FBF8F1',
     backdropIsDark,
     traceTicketPath,
+    cardElevation,
   );
 
   ctx.save();
@@ -339,6 +326,7 @@ export function drawPlacardStage(
   backdropIsDark: boolean,
   paperStack: boolean,
   radiusPreset: CardRadiusPreset = 'theme',
+  cardElevation: CardElevation = 'soft',
 ): ContentFrame {
   const inset = isWide ? 48 : 58;
   const cardW = W - inset * 2;
@@ -356,6 +344,8 @@ export function drawPlacardStage(
     radius,
     theme.surface ?? '#FFFFFF',
     backdropIsDark,
+    undefined,
+    cardElevation,
   );
 
   const innerM = inset + 26;

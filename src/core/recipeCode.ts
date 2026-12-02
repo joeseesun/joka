@@ -1,13 +1,15 @@
 /**
  * [INPUT]: depends on SavedLook and style types from ./types, normalizeHex from ./color, POSTER_THEMES/POSTER_RATIOS/DEFAULT_BACKGROUND from ./themes
- * [OUTPUT]: exports encodeRecipeCode and decodeRecipeCode for shareable INKCARD:v1:... recipe strings
+ * [OUTPUT]: exports encodeRecipeCode and decodeRecipeCode for shareable INKCARD:v1:... recipe strings (including color overrides, decor mark style, elevation, vertical align, slide number style)
  * [POS]: zero-dependency UTF-8 recipe code encoder/decoder inside core/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import type {
   BackgroundMode,
+  CardElevation,
   CardRadiusPreset,
   CardSurfaceStyle,
+  DecorMarkStyle,
   FramePresentation,
   HighlightStyle,
   LightOverlayKind,
@@ -18,6 +20,8 @@ import type {
   PosterThemeId,
   PosterTypography,
   SavedLook,
+  SlideNumberStyle,
+  VerticalAlign,
 } from './types';
 import { normalizeHex } from './color';
 import { DEFAULT_BACKGROUND, POSTER_RATIOS, POSTER_THEMES } from './themes';
@@ -62,6 +66,24 @@ const VALID_TEXTURES = new Set<PaperTextureKind>([
 ]);
 const VALID_RADII = new Set<CardRadiusPreset>(['theme', 'sharp', 'rounded']);
 const VALID_FRAMES = new Set<FramePresentation>(['flat', 'tilt', 'mat']);
+const VALID_DECOR_STYLES = new Set<DecorMarkStyle>([
+  'theme',
+  'none',
+  'quote',
+  'bar',
+  'dot',
+  'mac-dots',
+  'sparkle',
+  'bracket',
+]);
+const VALID_ELEVATIONS = new Set<CardElevation>(['soft', 'flat', 'deep']);
+const VALID_VALIGNS = new Set<VerticalAlign>(['top', 'center', 'bottom']);
+const VALID_SLIDE_NUMBERS = new Set<SlideNumberStyle>([
+  'padded',
+  'compact',
+  'dots',
+  'none',
+]);
 
 function utf8ToBase64(str: string): string {
   const bytes = new TextEncoder().encode(str);
@@ -135,6 +157,10 @@ export function decodeRecipeCode(raw: string): RecipePayload | null {
       typeof parsed.accentOverride === 'string' && parsed.accentOverride
         ? normalizeHex(parsed.accentOverride) ?? ''
         : '';
+    const rawInk =
+      typeof parsed.inkOverride === 'string' && parsed.inkOverride
+        ? normalizeHex(parsed.inkOverride) ?? ''
+        : '';
 
     return {
       name:
@@ -161,10 +187,27 @@ export function decodeRecipeCode(raw: string): RecipePayload | null {
         parsed.align && VALID_ALIGNS.has(parsed.align) ? parsed.align : 'theme',
       dropCap: Boolean(parsed.dropCap),
       accentOverride: rawAccent,
+      inkOverride: rawInk,
+      decorMarkStyle:
+        parsed.decorMarkStyle && VALID_DECOR_STYLES.has(parsed.decorMarkStyle)
+          ? parsed.decorMarkStyle
+          : 'theme',
       cardSurface:
         parsed.cardSurface && VALID_SURFACES.has(parsed.cardSurface)
           ? parsed.cardSurface
           : 'theme',
+      cardElevation:
+        parsed.cardElevation && VALID_ELEVATIONS.has(parsed.cardElevation)
+          ? parsed.cardElevation
+          : 'soft',
+      verticalAlign:
+        parsed.verticalAlign && VALID_VALIGNS.has(parsed.verticalAlign)
+          ? parsed.verticalAlign
+          : 'center',
+      slideNumberStyle:
+        parsed.slideNumberStyle && VALID_SLIDE_NUMBERS.has(parsed.slideNumberStyle)
+          ? parsed.slideNumberStyle
+          : 'padded',
       paperStack: Boolean(parsed.paperStack),
       bookmarkRibbon: Boolean(parsed.bookmarkRibbon),
       watermarkGlyph: Boolean(parsed.watermarkGlyph),

@@ -1,6 +1,6 @@
 /**
- * [INPUT]: depends on BackgroundMode, PosterBackground, PosterTheme from ../core/types, AMBIENT_GRADIENTS/GRADIENT_BACKGROUNDS/SOLID_BACKGROUNDS from ../core/themes, ColorPickerPopover and DisclosureCard from ./ui/
- * [OUTPUT]: exports BackgroundPicker component with solid, gradient, aurora mesh, and custom color/angle controls
+ * [INPUT]: depends on BackgroundMode, CardElevation, CardRadiusPreset, CardSurfaceStyle, PosterBackground, PosterTheme from ../core/types, AMBIENT_GRADIENTS/GRADIENT_BACKGROUNDS/SOLID_BACKGROUNDS from ../core/themes, ColorPickerPopover and DisclosureCard from ./ui/
+ * [OUTPUT]: exports BackgroundPicker component with solid, gradient, aurora mesh, custom color/angle controls, card surface, radius, and elevation controls
  * [POS]: universal stage background customizer inside components/, supporting all 26 poster themes; collapsed by default inside ControlPanel's 高级设置 group, the status pill shows the active background
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeftRight, Check, Pipette, RotateCcw } from 'lucide-react';
 import type {
   BackgroundMode,
+  CardElevation,
   CardRadiusPreset,
   CardSurfaceStyle,
   PosterBackground,
@@ -43,9 +44,11 @@ interface BackgroundPickerProps {
   background: PosterBackground;
   cardSurface: CardSurfaceStyle;
   cardRadius: CardRadiusPreset;
+  cardElevation: CardElevation;
   onChangeBackground: (next: PosterBackground) => void;
   onChangeCardSurface: (next: CardSurfaceStyle) => void;
   onChangeCardRadius: (next: CardRadiusPreset) => void;
+  onChangeCardElevation: (next: CardElevation) => void;
 }
 
 const CARD_SURFACES: { id: CardSurfaceStyle; label: string }[] = [
@@ -60,6 +63,12 @@ const CARD_RADII: { id: CardRadiusPreset; label: string }[] = [
   { id: 'theme', label: '默认' },
   { id: 'sharp', label: '锐利直角' },
   { id: 'rounded', label: '柔润大圆' },
+];
+
+const CARD_ELEVATIONS: { id: CardElevation; label: string }[] = [
+  { id: 'flat', label: '纯平面' },
+  { id: 'soft', label: '柔和浮影' },
+  { id: 'deep', label: '立体深影' },
 ];
 
 function getActiveStatusLabel(bg: PosterBackground): string {
@@ -87,9 +96,11 @@ export function BackgroundPicker({
   background,
   cardSurface,
   cardRadius,
+  cardElevation,
   onChangeBackground,
   onChangeCardSurface,
   onChangeCardRadius,
+  onChangeCardElevation,
 }: BackgroundPickerProps) {
   const [browseMode, setBrowseMode] = useState<BrowseMode>(() =>
     background.mode === 'theme'
@@ -509,6 +520,29 @@ export function BackgroundPicker({
                     }`}
                   >
                     {rd.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-[#57506E]">卡片阴影</span>
+            <div className="grid grid-cols-3 gap-1">
+              {CARD_ELEVATIONS.map((el) => {
+                const active = cardElevation === el.id;
+                return (
+                  <button
+                    key={el.id}
+                    type="button"
+                    onClick={() => onChangeCardElevation(el.id)}
+                    className={`rounded-lg border py-1 text-[11px] font-medium transition ${
+                      active
+                        ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
+                        : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC]'
+                    }`}
+                  >
+                    {el.label}
                   </button>
                 );
               })}
