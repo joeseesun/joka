@@ -56,7 +56,7 @@ export function GeneralSettingsPanel({
           系统与启动
         </div>
         <div className="divide-y divide-[#F2EFF8]">
-          <div className="flex items-center justify-between gap-4 px-4 py-3">
+          <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
             <div>
               <p className="text-[13px] font-semibold text-[#181426]">开机自动启动 Joka</p>
               <p className="text-[11.5px] text-[#57506E]">
@@ -68,9 +68,9 @@ export function GeneralSettingsPanel({
               onChange={(v) => void onToggleOpenAtLogin(v)}
               ariaLabel="开机自动启动 Joka"
             />
-          </div>
+          </label>
 
-          <div className="flex items-center justify-between gap-4 px-4 py-3">
+          <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
             <div>
               <p className="text-[13px] font-semibold text-[#181426]">启动时自动检查更新</p>
               <p className="text-[11.5px] text-[#57506E]">
@@ -84,7 +84,7 @@ export function GeneralSettingsPanel({
               }
               ariaLabel="启动时自动检查更新"
             />
-          </div>
+          </label>
 
           {nativeStatus && (
             <div className="flex items-center justify-between gap-4 px-4 py-3">
@@ -134,7 +134,7 @@ export function GeneralSettingsPanel({
               </p>
             </div>
             <div className="inline-flex rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-0.5">
-              {(['png', 'jpg', 'webp'] as ExportFormat[]).map((fmt) => (
+              {(['png', 'jpeg', 'webp'] as ExportFormat[]).map((fmt) => (
                 <button
                   key={fmt}
                   type="button"
@@ -145,7 +145,7 @@ export function GeneralSettingsPanel({
                       : 'text-[#57506E] hover:text-[#181426]'
                   }`}
                 >
-                  {fmt}
+                  {fmt === 'jpeg' ? 'JPG' : fmt.toUpperCase()}
                 </button>
               ))}
             </div>

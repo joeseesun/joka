@@ -8,16 +8,16 @@
 问题反馈：https://github.com/joeseesun/joka/issues
 许可：https://raw.githubusercontent.com/joeseesun/joka/main/LICENSE
 
-## 下载地址（v0.2.0）
+## 下载地址（v0.2.1）
 
-- Apple Silicon Mac（M1–M4，Developer ID 签名与 Apple 公证）：https://joka.qiaomu.ai/downloads/Joka-0.2.0-arm64.dmg
-- Intel Mac（x86_64，Developer ID 签名与 Apple 公证）：https://joka.qiaomu.ai/downloads/Joka-0.2.0-amd64.dmg
-- Windows x64（预览版，未做代码签名）：https://joka.qiaomu.ai/downloads/Joka-0.2.0-windows-amd64.zip
+- Apple Silicon Mac（M1–M4，Developer ID 签名与 Apple 公证）：https://joka.qiaomu.ai/downloads/Joka-0.2.1-arm64.dmg
+- Intel Mac（x86_64，Developer ID 签名与 Apple 公证）：https://joka.qiaomu.ai/downloads/Joka-0.2.1-amd64.dmg
+- Windows x64（预览版，未做代码签名）：https://joka.qiaomu.ai/downloads/Joka-0.2.1-windows-amd64.zip
 - SHA256 校验和：https://joka.qiaomu.ai/downloads/SHA256SUMS.txt
 
 ## macOS 安装前
 
-先用 `sw_vers` 与 `uname -m` 确认架构（`arm64` 对应 `Joka-0.2.0-arm64.dmg`，`x86_64` 对应 `Joka-0.2.0-amd64.dmg`）。要求 macOS 12.0 或更高版本。不要索取 API Key、密码或系统权限确认弹窗。
+先用 `sw_vers` 与 `uname -m` 确认架构（`arm64` 对应 `Joka-0.2.1-arm64.dmg`，`x86_64` 对应 `Joka-0.2.1-amd64.dmg`）。要求 macOS 12.0 或更高版本。不要索取 API Key、密码或系统权限确认弹窗。
 
 ## macOS 安装步骤
 
@@ -28,7 +28,7 @@
 
 ## Windows 安装说明
 
-Windows x64 版为 `Joka-0.2.0-windows-amd64.zip`（未做 Windows 代码签名），解压后运行目录中的 `Joka.exe`。Windows 版支持完整的本地海报工作室、AI 小红书拆分、签名在线更新与导出，暂不支持跨应用全局快捷键划词。
+Windows x64 版为 `Joka-0.2.1-windows-amd64.zip`（未做 Windows 代码签名），解压后运行目录中的 `Joka.exe`。Windows 版支持完整的本地海报工作室、AI 小红书拆分、签名在线更新与导出，暂不支持跨应用全局快捷键划词。
 
 ## 隐私与安全边界
 
