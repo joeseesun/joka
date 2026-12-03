@@ -1,0 +1,149 @@
+/**
+ * [INPUT]: depends on react, lucide-react (Minus/Plus), Tooltip from ../ui/Tooltip, slide-count constants/clampSlideCount from ../../lib/aiPrompts
+ * [OUTPUT]: exports AiSlideCountControl preset + custom stepper/numeric input selector (2-18 slides) with optional suggested count pill
+ * [POS]: slide count selector inside src/components/ai/, embedded in AiStudioModal parameter bar
+ * [PROTOCOL]: Update this header on change, then check CLAUDE.md
+ */
+import { useEffect, useState } from 'react';
+import { Minus, Plus } from 'lucide-react';
+import {
+  MAX_SLIDE_COUNT,
+  MIN_SLIDE_COUNT,
+  PRESET_SLIDE_COUNTS,
+  clampSlideCount,
+} from '../../lib/aiPrompts';
+import { Tooltip } from '../ui/Tooltip';
+
+interface AiSlideCountControlProps {
+  value: number;
+  onChange: (next: number) => void;
+  suggestedCount?: number | null;
+  disabled?: boolean;
+}
+
+export function AiSlideCountControl({
+  value,
+  onChange,
+  suggestedCount = null,
+  disabled = false,
+}: AiSlideCountControlProps) {
+  const [draft, setDraft] = useState(String(value));
+
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  const isPreset = PRESET_SLIDE_COUNTS.includes(
+    value as (typeof PRESET_SLIDE_COUNTS)[number],
+  );
+
+  const commitDraft = (raw: string) => {
+    const parsed = Number.parseInt(raw.trim(), 10);
+    const next = Number.isNaN(parsed) ? value : clampSlideCount(parsed);
+    setDraft(String(next));
+    if (next !== value) {
+      onChange(next);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-[11.5px] font-semibold text-[#57506E]">页数</span>
+
+      <div className="inline-flex rounded-lg border border-[#E6E3F0] bg-white p-0.5">
+        {PRESET_SLIDE_COUNTS.map((n) => (
+          <button
+            key={n}
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(n)}
+            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition disabled:opacity-45 ${
+              value === n
+                ? 'bg-[#181426] text-white'
+                : 'text-[#57506E] hover:text-[#181426]'
+            }`}
+          >
+            {n} 张
+          </button>
+        ))}
+      </div>
+
+      <div
+        className={`inline-flex items-center rounded-lg border p-0.5 transition ${
+          !isPreset
+            ? 'border-[#7C3AED] bg-[#F4F0FF]'
+            : 'border-[#E6E3F0] bg-white'
+        }`}
+      >
+        <Tooltip content={`减少卡片（最少 ${MIN_SLIDE_COUNT} 张）`} side="bottom">
+          <button
+            type="button"
+            aria-label="减少生成卡片数量"
+            disabled={disabled || value <= MIN_SLIDE_COUNT}
+            onClick={() => onChange(clampSlideCount(value - 1))}
+            className="inline-flex h-5 w-5 items-center justify-center rounded text-[#57506E] transition hover:bg-[#F5F4FA] hover:text-[#181426] disabled:opacity-35"
+          >
+            <Minus size={11} />
+          </button>
+        </Tooltip>
+
+        <div className="flex items-center px-1">
+          <input
+            type="text"
+            inputMode="numeric"
+            aria-label="自定义生成卡片数量"
+            disabled={disabled}
+            value={draft}
+            onChange={(e) => {
+              const cleaned = e.target.value.replace(/[^\d]/g, '').slice(0, 2);
+              setDraft(cleaned);
+            }}
+            onBlur={() => commitDraft(draft)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitDraft(draft);
+                (e.currentTarget as HTMLInputElement).blur();
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                onChange(clampSlideCount(value + 1));
+              } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                onChange(clampSlideCount(value - 1));
+              }
+            }}
+            className={`w-6 bg-transparent text-center font-mono text-[11.5px] font-semibold outline-none ${
+              !isPreset ? 'text-[#6D28D9]' : 'text-[#181426]'
+            }`}
+          />
+          <span className="text-[10.5px] text-[#8C85A3]">张</span>
+        </div>
+
+        <Tooltip content={`增加卡片（最多 ${MAX_SLIDE_COUNT} 张）`} side="bottom">
+          <button
+            type="button"
+            aria-label="增加生成卡片数量"
+            disabled={disabled || value >= MAX_SLIDE_COUNT}
+            onClick={() => onChange(clampSlideCount(value + 1))}
+            className="inline-flex h-5 w-5 items-center justify-center rounded text-[#57506E] transition hover:bg-[#F5F4FA] hover:text-[#181426] disabled:opacity-35"
+          >
+            <Plus size={11} />
+          </button>
+        </Tooltip>
+      </div>
+
+      {suggestedCount !== null && suggestedCount !== value && (
+        <Tooltip content="根据当前文本字数估算，点击应用" side="bottom">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(suggestedCount)}
+            className="inline-flex items-center rounded-full border border-[#DFD5FA] bg-[#F4F0FF] px-2 py-0.5 text-[10.5px] font-medium text-[#6D28D9] transition hover:border-[#7C3AED] hover:bg-[#EDE9FE] disabled:opacity-45"
+          >
+            建议 {suggestedCount} 张
+          </button>
+        </Tooltip>
+      )}
+    </div>
+  );
+}

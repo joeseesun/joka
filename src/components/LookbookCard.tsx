@@ -1,11 +1,11 @@
 /**
- * [INPUT]: depends on core types/themes/fonts/renderer and lib/export copyCanvasToClipboard
- * [OUTPUT]: exports LookbookCard memoized single-recipe thumbnail card, LookbookRecipe and LookbookRenderContext types
- * [POS]: one cell of LookbookModal. Each card loads its own font and renders through a shared idle-time queue, one canvas per frame. A loaded font re-renders only this card. Full resolution renders only on copy.
+ * [INPUT]: depends on core types/themes/fonts/renderer, lib/export (copyCanvasToClipboard, downloadCanvasAsFile), native/bridge revealNative, and ui/Tooltip
+ * [OUTPUT]: exports LookbookCard memoized single-recipe thumbnail card, LookbookCategory, LookbookRecipe and LookbookRenderContext types
+ * [POS]: one cell of LookbookModal. Each card loads its own font and renders through a shared idle-time queue, one canvas per frame. Full 2x resolution renders only on copy or download.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { memo, useEffect, useRef, useState } from 'react';
-import { Check, Copy, Loader2 } from 'lucide-react';
+import { Check, Copy, Download, Loader2 } from 'lucide-react';
 import type {
   AuthorProfile,
   CardRadiusPreset,
@@ -26,12 +26,17 @@ import type {
 import { POSTER_THEMES, resolvePosterBackground } from '../core/themes';
 import { loadPosterFont } from '../core/fonts';
 import { renderPosterCanvas } from '../core/renderer';
-import { copyCanvasToClipboard } from '../lib/export';
+import { copyCanvasToClipboard, downloadCanvasAsFile } from '../lib/export';
+import { revealNative } from '../native/bridge';
+import { Tooltip } from './ui/Tooltip';
+
+export type LookbookCategory = 'light' | 'dark' | 'editorial' | 'minimal';
 
 export interface LookbookRecipe {
   id: string;
   title: string;
   tag: string;
+  category: LookbookCategory;
   themeId: PosterThemeId;
   fontId: string;
   background: PosterBackground;
@@ -178,7 +183,11 @@ interface LookbookCardProps {
   font: PosterFont;
   ctx: LookbookRenderContext;
   onApply: (recipe: LookbookRecipe) => void;
-  onNotify: (msg: string, tone?: 'info' | 'success' | 'error') => void;
+  onNotify: (
+    msg: string,
+    tone?: 'info' | 'success' | 'error',
+    action?: { label: string; onAction: () => void },
+  ) => void;
 }
 
 type FontPhase = 'loading' | 'grace-over' | 'done';
@@ -199,6 +208,7 @@ export const LookbookCard = memo(function LookbookCard({
     `${ctx.previewRatio.width} / ${ctx.previewRatio.height ?? Math.round(ctx.previewRatio.width * (4 / 3))}`,
   );
   const [copyState, setCopyState] = useState<'idle' | 'copying' | 'copied'>('idle');
+  const [downloading, setDownloading] = useState(false);
 
   // 字体加载：不传 signal——中途 abort 会让 fonts.ts 丢弃已下载的字体
   useEffect(() => {
@@ -253,13 +263,17 @@ export const LookbookCard = memo(function LookbookCard({
     };
   }, [ctx, recipe, font, family, phase]);
 
+  const renderFullCanvas = async (): Promise<HTMLCanvasElement> => {
+    const loaded = isRemote ? (family ?? (await loadPosterFont(font, ctx.sampleText))) : font.family;
+    const renderFont = loaded ? { ...font, family: loaded } : systemFallback(font);
+    return renderRecipe(ctx, recipe, renderFont, ctx.exportRatio, 2);
+  };
+
   const handleCopy = async () => {
     if (copyState === 'copying') return;
     setCopyState('copying');
     try {
-      const loaded = isRemote ? (family ?? (await loadPosterFont(font, ctx.sampleText))) : font.family;
-      const renderFont = loaded ? { ...font, family: loaded } : systemFallback(font);
-      const canvas = renderRecipe(ctx, recipe, renderFont, ctx.exportRatio, 2);
+      const canvas = await renderFullCanvas();
       const res = await copyCanvasToClipboard(canvas);
       if (res.ok) {
         setCopyState('copied');
@@ -275,6 +289,32 @@ export const LookbookCard = memo(function LookbookCard({
     }
   };
 
+  const handleDownloadPng = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const canvas = await renderFullCanvas();
+      const path = await downloadCanvasAsFile(
+        canvas,
+        {
+          text: ctx.input.text,
+          kicker: recipe.title,
+          attribution: ctx.input.attribution,
+        },
+        'png',
+      );
+      if (!path) return;
+      onNotify(`已保存「${recipe.title}」高清 PNG`, 'success', {
+        label: '在访达中显示',
+        onAction: () => revealNative(path),
+      });
+    } catch {
+      onNotify('下载失败，请重试', 'error');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-2">
       <button
@@ -284,7 +324,7 @@ export const LookbookCard = memo(function LookbookCard({
         className="group relative block w-full cursor-pointer rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F6F5FB]"
       >
         <div
-          className="relative w-full overflow-hidden rounded-xl bg-[#ECE9F6] shadow-[0_12px_28px_-10px_rgba(32,20,68,0.22)] ring-1 ring-[#181426]/8 transition-[transform,box-shadow] duration-200 group-hover:-translate-y-1 group-hover:shadow-[0_20px_38px_-12px_rgba(124,58,237,0.28)]"
+          className="relative w-full overflow-hidden rounded-xl bg-[#ECE9F6] shadow-[0_12px_28px_-10px_rgba(32,20,68,0.22)] ring-1 ring-[#181426]/8 transition-shadow duration-200 group-hover:ring-[#7C3AED]/45 group-hover:shadow-[0_18px_36px_-12px_rgba(124,58,237,0.28)]"
           style={{ aspectRatio: aspect }}
         >
           <canvas
@@ -300,34 +340,51 @@ export const LookbookCard = memo(function LookbookCard({
             </span>
           )}
         </div>
-        <span className="pointer-events-none absolute inset-x-0 bottom-3 flex translate-y-1 justify-center opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100">
+        <span className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center opacity-0 transition-opacity duration-150 group-hover:opacity-100">
           <span className="rounded-full bg-[#1B1530]/88 px-3 py-1 text-[11px] font-medium text-white shadow-md ring-1 ring-white/15 backdrop-blur-md">
             选用此方案
           </span>
         </span>
       </button>
 
-      <div className="flex items-center justify-between gap-2 px-0.5">
-        <div className="min-w-0">
+      <div className="flex items-center justify-between gap-1.5 px-0.5">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-[12px] font-semibold text-[#181426]">{recipe.title}</p>
           <p className="truncate text-[10px] text-[#8C85A3]">{recipe.tag}</p>
         </div>
-        <button
-          type="button"
-          aria-label={`复制「${recipe.title}」高清图`}
-          disabled={copyState === 'copying'}
-          onClick={() => void handleCopy()}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#57506E] transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC] hover:text-[#181426] disabled:opacity-60"
-        >
-          {copyState === 'copying' ? (
-            <Loader2 size={11} className="animate-spin text-[#7C3AED]" />
-          ) : copyState === 'copied' ? (
-            <Check size={11} className="text-emerald-600" />
-          ) : (
-            <Copy size={11} />
-          )}
-          <span>{copyState === 'copied' ? '已复制' : '复制'}</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Tooltip content="下载高清 PNG" side="top">
+            <button
+              type="button"
+              aria-label={`下载「${recipe.title}」高清 PNG`}
+              disabled={downloading}
+              onClick={() => void handleDownloadPng()}
+              className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-[#E6E3F0] bg-white text-[#57506E] transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC] hover:text-[#181426] disabled:opacity-60"
+            >
+              {downloading ? (
+                <Loader2 size={11} className="animate-spin text-[#7C3AED]" />
+              ) : (
+                <Download size={11} />
+              )}
+            </button>
+          </Tooltip>
+          <button
+            type="button"
+            aria-label={`复制「${recipe.title}」高清图`}
+            disabled={copyState === 'copying'}
+            onClick={() => void handleCopy()}
+            className="inline-flex h-6 items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2 text-[11px] font-medium text-[#57506E] transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC] hover:text-[#181426] disabled:opacity-60"
+          >
+            {copyState === 'copying' ? (
+              <Loader2 size={11} className="animate-spin text-[#7C3AED]" />
+            ) : copyState === 'copied' ? (
+              <Check size={11} className="text-emerald-600" />
+            ) : (
+              <Copy size={11} />
+            )}
+            <span>{copyState === 'copied' ? '已复制' : '复制'}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

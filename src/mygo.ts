@@ -47,6 +47,7 @@ export interface AppInfo {
   openAtLogin: boolean;
   updaterEnabled: boolean;
   platform: string;
+  defaultExportDir: string;
 }
 
 /** Capture is the selection of the frontmost app, as the studio receives it. */
@@ -62,6 +63,12 @@ export interface Delivery {
   seq: number;
   capture: Capture;
   notice: string;
+}
+
+/** FolderFile is one rendered image written into a batch-exported folder. */
+export interface FolderFile {
+  name: string;
+  data: string;
 }
 
 /** FoundAgent describes one locally installed AI CLI tool discovered on the user's machine. */
@@ -89,6 +96,9 @@ export interface Settings {
   providers?: Record<string, AIProviderConfig>;
   proxy?: string;
   autoCheckUpdate?: boolean;
+  exportDir?: string;
+  autoSaveToDefault?: boolean;
+  autoRevealExport?: boolean;
 }
 
 /** Source is the frontmost app at the moment the shortcut fired. */
@@ -139,10 +149,12 @@ export const Studio = {
   aiComplete: bind<[AICompleteRequest], AICompleteResult>("Studio.AIComplete", (req: AICompleteRequest) => [req]),
   /** AITest performs a quick ping check against an HTTP provider or local CLI agent. */
   aiTest: bind<[AIProviderConfig], AITestResult>("Studio.AITest", (cfg: AIProviderConfig) => [cfg]),
-  /** AppInfo reports version, login item, updater capability, and OS platform. */
+  /** AppInfo reports version, login item, updater capability, OS platform, and default downloads dir. */
   appInfo: bind<[], AppInfo>("Studio.AppInfo", () => []),
   /** CheckUpdate checks the signed GitHub release feed for a newer version. */
   checkUpdate: bind<[], UpdateCheckResult>("Studio.CheckUpdate", () => []),
+  /** ChooseExportDir lets the user pick a default directory for saving posters. */
+  chooseExportDir: bind<[], string>("Studio.ChooseExportDir", () => []),
   /** CopyImage puts a PNG poster on the clipboard. */
   copyImage: bind<[string], void>("Studio.CopyImage", (png: string) => [png]),
   /** DetectAgents scans the machine for installed local AI CLI tools and their login states. */
@@ -166,13 +178,23 @@ export const Studio = {
   listProviderModels: bind<[AIProviderConfig], string[]>("Studio.ListProviderModels", (cfg: AIProviderConfig) => [cfg]),
   /** OpenExternal opens an HTTP(S) URL in the system default browser. */
   openExternal: bind<[string], void>("Studio.OpenExternal", (rawURL: string) => [rawURL]),
+  /** OpenFolder opens a folder in Finder/Explorer, defaulting to the configured export directory. */
+  openFolder: bind<[string], void>("Studio.OpenFolder", (path: string) => [path]),
   /** RelaunchApp restarts Joka so a staged update takes effect immediately. */
   relaunchApp: bind<[], void>("Studio.RelaunchApp", () => []),
   /** Reveal shows a saved poster in Finder. */
   reveal: bind<[string], void>("Studio.Reveal", (path: string) => [path]),
   /**
-   * SaveImage asks where to save a poster and writes it there. It returns the
-   * path, or "" when the user cancels.
+   * SaveFolder writes all exported poster images into a newly created subfolder
+   * without compression — either directly inside the default export folder (when
+   * AutoSaveToDefault is enabled) or after picking a parent folder. It returns
+   * the created folder path, or "" when canceled.
+   */
+  saveFolder: bind<[string, FolderFile[]], string>("Studio.SaveFolder", (folderName: string, files: FolderFile[]) => [folderName, files]),
+  /**
+   * SaveImage writes a poster image either directly into the configured default
+   * folder (when AutoSaveToDefault is enabled) or after asking via the OS save
+   * panel. It returns the saved file path, or "" when canceled.
    */
   saveImage: bind<[string, string], string>("Studio.SaveImage", (name: string, data: string) => [name, data]),
   /** SaveSettings persists settings, applies proxy changes, and updates the global shortcut if changed. */

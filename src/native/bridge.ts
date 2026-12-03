@@ -1,7 +1,7 @@
 /**
  * [INPUT]: depends on Studio/events and all IPC types from ../mygo (generated from studio.go),
  *          domFragmentToMarkdown/cleanPageAttribution from ../core/selectionExtract, PosterInput from ../core/types
- * [OUTPUT]: exports desktop capability wrappers (capture, export, window, settings, Keychain API keys, LLM/CLI AI, updater) with graceful browser fallbacks
+ * [OUTPUT]: exports desktop capability wrappers (capture, single/folder export, export dir chooser/opener, window, settings, Keychain API keys, LLM/CLI AI, updater) with graceful browser fallbacks
  * [POS]: the only file of the page that talks to Go. UI & hooks call it so core/ stays free of desktop APIs.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -66,8 +66,32 @@ export async function savePngNative(filename: string, blob: Blob): Promise<strin
   return path || null;
 }
 
+/** 弹出系统目录选择面板，并在所选目录下新建文件夹写入全部图片。返回文件夹路径；用户取消时返回 null。 */
+export async function saveFolderNative(
+  folderName: string,
+  files: Array<{ name: string; blob: Blob }>,
+): Promise<string | null> {
+  const payload = await Promise.all(
+    files.map(async (f) => ({
+      name: f.name,
+      data: await blobToBase64(f.blob),
+    })),
+  );
+  const path = await Studio.saveFolder(folderName, payload);
+  return path || null;
+}
+
 export function revealNative(path: string): void {
   void Studio.reveal(path);
+}
+
+export async function chooseExportDirNative(): Promise<string | null> {
+  const path = await Studio.chooseExportDir();
+  return path || null;
+}
+
+export async function openFolderNative(path?: string): Promise<void> {
+  await Studio.openFolder(path ?? '');
 }
 
 /* ============================================================
@@ -130,10 +154,11 @@ export const grantAccess = (): Promise<boolean> => Studio.grantAccess();
 
 export const getAppInfoNative = (): Promise<AppInfo> =>
   Studio.appInfo().catch(() => ({
-    version: '0.2.1',
+    version: '0.4.0',
     openAtLogin: false,
     updaterEnabled: false,
     platform: typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) ? 'windows' : 'darwin',
+    defaultExportDir: '',
   }));
 
 export const setOpenAtLoginNative = (enabled: boolean): Promise<boolean> =>
@@ -164,6 +189,9 @@ export const getNativeSettings = (): Promise<Settings> =>
     shortcut: 'Alt+Shift+P',
     autoCheckUpdate: true,
     providers: {},
+    exportDir: '',
+    autoSaveToDefault: false,
+    autoRevealExport: false,
   }));
 
 export const saveNativeSettings = (next: Settings): Promise<Settings> =>
@@ -195,7 +223,7 @@ export const checkUpdateNative = (): Promise<UpdateCheckResult> =>
   Studio.checkUpdate().catch(() => ({
     enabled: false,
     available: false,
-    currentVersion: '0.2.1',
+    currentVersion: '0.4.0',
   }));
 
 export const installUpdateNative = (): Promise<void> => Studio.installUpdate();

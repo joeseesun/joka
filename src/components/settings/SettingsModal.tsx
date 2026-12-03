@@ -31,7 +31,7 @@ const NAV_ITEMS: {
 }[] = [
   { id: 'ai', label: 'AI 模型', desc: '本机 Agent 与 API', icon: Sparkles },
   { id: 'shortcuts', label: '快捷键', desc: '全局划词与工作室', icon: Keyboard },
-  { id: 'general', label: '通用设置', desc: '开机启动与代理', icon: SlidersHorizontal },
+  { id: 'general', label: '通用设置', desc: '启动、导出与代理', icon: SlidersHorizontal },
   { id: 'about', label: '关于与支持', desc: '在线更新与赞赏', icon: HeartHandshake },
 ];
 

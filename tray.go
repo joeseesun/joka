@@ -24,6 +24,7 @@ func setupTray() {
 	trayMenu = mygo.NewMenu([]*mygo.MenuItem{
 		{ID: "capture", Label: "从选中文字生成海报", Click: func(*mygo.MenuItem, *mygo.Window) { captureSelection() }},
 		{Label: "打开工作室", Click: func(*mygo.MenuItem, *mygo.Window) { showStudio() }},
+		{Label: "打开导出文件夹", Click: func(*mygo.MenuItem, *mygo.Window) { _ = studio.OpenFolder("") }},
 		mygo.Separator(),
 		{Label: "偏好设置…", Click: func(*mygo.MenuItem, *mygo.Window) {
 			showStudio()

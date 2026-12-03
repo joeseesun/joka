@@ -49,6 +49,10 @@ const SLIDE_NUMBER_STYLES: { id: SlideNumberStyle; label: string }[] = [
 interface TypographyTabProps {
   activeTheme: PosterTheme;
   typography: PosterTypography;
+  exportDirLabel: string;
+  autoSaveToDefault: boolean;
+  onToggleAutoSaveToDefault: (enabled: boolean) => void;
+  onOpenExportSettings: () => void;
   onUpdateTypography: <K extends keyof PosterTypography>(
     key: K,
     val: PosterTypography[K],
@@ -59,6 +63,10 @@ interface TypographyTabProps {
 export function TypographyTab({
   activeTheme,
   typography,
+  exportDirLabel,
+  autoSaveToDefault,
+  onToggleAutoSaveToDefault,
+  onOpenExportSettings,
   onUpdateTypography,
   onResetTypography,
 }: TypographyTabProps) {
@@ -313,6 +321,30 @@ export function TypographyTab({
             />
           </label>
         )}
+
+        <div className="space-y-2 border-t border-[#ECE9F5] pt-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-[#57506E]">默认保存位置</span>
+            <button
+              type="button"
+              onClick={onOpenExportSettings}
+              className="text-[11px] font-semibold text-[#6D28D9] transition hover:text-[#5B21B6]"
+            >
+              修改位置
+            </button>
+          </div>
+          <div className="truncate rounded-lg border border-[#ECE9F5] bg-[#F7F6FC] px-2.5 py-1 font-mono text-[10.5px] text-[#57506E]">
+            {exportDirLabel}
+          </div>
+          <label className="flex cursor-pointer items-center justify-between gap-2 pt-0.5 text-[11.5px] text-[#181426]">
+            <span>直接保存到默认位置（免弹窗）</span>
+            <ToggleSwitch
+              checked={autoSaveToDefault}
+              onChange={onToggleAutoSaveToDefault}
+              ariaLabel="直接保存到默认位置"
+            />
+          </label>
+        </div>
       </DisclosureCard>
     </div>
   );

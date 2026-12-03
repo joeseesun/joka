@@ -216,8 +216,8 @@ export function ColorPickerPopover({
                 style={{ backgroundColor: sw }}
                 className={`h-5 w-5 rounded-full border transition ${
                   isActive
-                    ? 'scale-110 border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
-                    : 'border-black/15 hover:scale-105'
+                    ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/35'
+                    : 'border-black/15 hover:border-[#7C3AED]/60 hover:ring-2 hover:ring-[#7C3AED]/20'
                 }`}
               />
             );

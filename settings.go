@@ -36,14 +36,17 @@ type AIProviderConfig struct {
 
 // Settings are the Go-side studio preferences persisted in Application Support/Joka/settings.json.
 type Settings struct {
-	Shortcut        string                      `json:"shortcut"`
-	ActiveProvider  string                      `json:"activeProvider,omitempty"`
-	ActiveModel     string                      `json:"activeModel,omitempty"`
-	ModelChosen     bool                        `json:"modelChosen,omitempty"`
-	AutoPicked      string                      `json:"autoPicked,omitempty"`
-	Providers       map[string]AIProviderConfig `json:"providers,omitempty"`
-	Proxy           string                      `json:"proxy,omitempty"`
-	AutoCheckUpdate *bool                       `json:"autoCheckUpdate,omitempty"`
+	Shortcut          string                      `json:"shortcut"`
+	ActiveProvider    string                      `json:"activeProvider,omitempty"`
+	ActiveModel       string                      `json:"activeModel,omitempty"`
+	ModelChosen       bool                        `json:"modelChosen,omitempty"`
+	AutoPicked        string                      `json:"autoPicked,omitempty"`
+	Providers         map[string]AIProviderConfig `json:"providers,omitempty"`
+	Proxy             string                      `json:"proxy,omitempty"`
+	AutoCheckUpdate   *bool                       `json:"autoCheckUpdate,omitempty"`
+	ExportDir         string                      `json:"exportDir,omitempty"`
+	AutoSaveToDefault bool                        `json:"autoSaveToDefault,omitempty"`
+	AutoRevealExport  bool                        `json:"autoRevealExport,omitempty"`
 }
 
 var settingsMu sync.Mutex
@@ -82,6 +85,7 @@ func normalizeSettings(s Settings) Settings {
 	s.ActiveProvider = strings.TrimSpace(s.ActiveProvider)
 	s.ActiveModel = strings.TrimSpace(s.ActiveModel)
 	s.AutoPicked = strings.TrimSpace(s.AutoPicked)
+	s.ExportDir = strings.TrimSpace(s.ExportDir)
 	return s
 }
 

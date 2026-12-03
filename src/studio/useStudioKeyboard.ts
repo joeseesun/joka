@@ -21,13 +21,14 @@ interface UseStudioKeyboardOptions {
   onRedo: () => void;
   onPrevSlide: () => void;
   onNextSlide: () => void;
+  onSelectSlide: (index: number) => void;
   onOpenAiStudio: () => void;
   onOpenLookbook: () => void;
   onRandomInspiration: () => void;
   onCycleTheme: (delta: -1 | 1) => void;
   onCopy: () => void;
   onDownload: () => void;
-  onDownloadZip: () => void;
+  onDownloadAll: () => void;
   onOpenSettings: () => void;
 }
 
@@ -39,13 +40,14 @@ export function useStudioKeyboard({
   onRedo,
   onPrevSlide,
   onNextSlide,
+  onSelectSlide,
   onOpenAiStudio,
   onOpenLookbook,
   onRandomInspiration,
   onCycleTheme,
   onCopy,
   onDownload,
-  onDownloadZip,
+  onDownloadAll,
   onOpenSettings,
 }: UseStudioKeyboardOptions) {
   useEffect(() => {
@@ -89,6 +91,23 @@ export function useStudioKeyboard({
         return;
       }
 
+      if (
+        !isEditable &&
+        slidesCount > 1 &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        e.key >= '1' &&
+        e.key <= '9'
+      ) {
+        const targetIndex = Number(e.key) - 1;
+        if (targetIndex < slidesCount) {
+          e.preventDefault();
+          onSelectSlide(targetIndex);
+          return;
+        }
+      }
+
       const combo = comboOf(e);
       if (!combo) return;
       const matched = actionForCombo(combo, customShortcuts);
@@ -119,7 +138,7 @@ export function useStudioKeyboard({
           onDownload();
           break;
         case 'downloadZip':
-          onDownloadZip();
+          onDownloadAll();
           break;
         case 'settings':
           onOpenSettings();
@@ -137,13 +156,14 @@ export function useStudioKeyboard({
     onRedo,
     onPrevSlide,
     onNextSlide,
+    onSelectSlide,
     onOpenAiStudio,
     onOpenLookbook,
     onRandomInspiration,
     onCycleTheme,
     onCopy,
     onDownload,
-    onDownloadZip,
+    onDownloadAll,
     onOpenSettings,
   ]);
 }

@@ -63,7 +63,7 @@ func emitUpdateProgress(ev UpdateProgressEvent) {
 func (s *Studio) CheckUpdate(ctx context.Context) (UpdateCheckResult, error) {
 	cur := strings.TrimSpace(mygo.App.Version())
 	if cur == "" {
-		cur = "0.2.1"
+		cur = "0.4.0"
 	}
 	res := UpdateCheckResult{
 		Enabled:        mygo.Updater.Enabled(),

@@ -40,7 +40,7 @@ export const STUDIO_ACTIONS: StudioActionDef[] = [
   { id: 'nextTheme', label: '切换下一款版式', group: '创作与灵感', keys: [']'] },
   { id: 'copy', label: '复制当前海报', group: '导出与系统', keys: ['Mod+Shift+C'], global: true },
   { id: 'download', label: '保存当前海报', group: '导出与系统', keys: ['Mod+S'], global: true },
-  { id: 'downloadZip', label: '导出全部多图 ZIP', group: '导出与系统', keys: ['Mod+Shift+S'], global: true },
+  { id: 'downloadZip', label: '导出全部多图到文件夹', group: '导出与系统', keys: ['Mod+Shift+S'], global: true },
   { id: 'settings', label: '打开偏好设置', group: '导出与系统', keys: ['Mod+,'], global: true },
 ];
 

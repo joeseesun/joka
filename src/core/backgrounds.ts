@@ -1,24 +1,23 @@
 /**
- * [INPUT]: depends on CardElevation, CardRadiusPreset, DecorMarkStyle, FramePresentation, PaddingPreset, PaperTextureKind, PhotoMode, PosterRatio, PosterTheme, ResolvedBackground, SealStyle from ./types, color helpers from ./color, drawCardElevationFill from ./decorMarks, textures from ./textures, stageExtras from ./stageExtras, stageShowcase from ./stageShowcase
- * [OUTPUT]: exports ContentFrame, StagePaintOptions, and drawPosterBackground stage painter for all 26 styles + solid/gradient/mesh/photo/transparent/showcase overrides
+ * [INPUT]: depends on PaddingPreset, PosterRatio, PosterTheme, ResolvedBackground from ./types, color helpers from ./color, stagePrimitives, textures from ./textures, stageExtras from ./stageExtras, stageShowcase from ./stageShowcase
+ * [OUTPUT]: re-exports ContentFrame & StagePaintOptions from ./stagePrimitives and exports drawPosterBackground stage painter for all 26 styles + solid/gradient/mesh/photo/transparent/showcase overrides
  * [POS]: visual stage painter inside core/, rendering tactile zero-brand backgrounds with elevation options and padding presets
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import type {
-  CardElevation,
-  CardRadiusPreset,
-  DecorMarkStyle,
-  FramePresentation,
   PaddingPreset,
-  PaperTextureKind,
-  PhotoMode,
   PosterRatio,
   PosterTheme,
   ResolvedBackground,
-  SealStyle,
 } from './types';
 import { isBackgroundDark } from './color';
-import { drawCardElevationFill } from './decorMarks';
+import {
+  applyPaddingScale,
+  drawElevatedCard,
+  roundedRect,
+  type ContentFrame,
+  type StagePaintOptions,
+} from './stagePrimitives';
 import {
   createDotGridPattern,
   drawBookSpineShadow,
@@ -49,100 +48,7 @@ import {
   resolveCardRadius,
 } from './stageShowcase';
 
-export interface StagePaintOptions {
-  transparentCard?: boolean;
-  photoImage?: HTMLImageElement | null;
-  photoMode?: PhotoMode;
-  sealText?: string;
-  sealStyle?: SealStyle;
-  fontStack?: string;
-  paperStack?: boolean;
-  bookmarkRibbon?: boolean;
-  paperTexture?: PaperTextureKind;
-  cardRadius?: CardRadiusPreset;
-  framePresentation?: FramePresentation;
-  decorMarkStyle?: DecorMarkStyle;
-  cardElevation?: CardElevation;
-}
-
-export interface ContentFrame {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-  width: number;
-  defaultCenter: boolean;
-  quoteStyle: 'serif' | 'bar' | 'dot' | 'rule' | 'none';
-  kickerY: number;
-  footerRuleYOffset: number;
-  cardRect?: { x: number; y: number; w: number; h: number; radius: number };
-  photoRect?: { x: number; y: number; w: number; h: number; radius: number };
-}
-
-function roundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
-  else ctx.rect(x, y, w, h);
-}
-
-function drawElevatedCard(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  radius: number,
-  fill: string,
-  dark: boolean,
-  elevation: CardElevation = 'soft',
-): void {
-  drawCardElevationFill(
-    ctx,
-    () => roundedRect(ctx, x, y, w, h, radius),
-    fill,
-    dark,
-    elevation,
-  );
-}
-
-const PADDING_MULTIPLIER: Record<PaddingPreset, number> = {
-  compact: 0.84,
-  normal: 1,
-  airy: 1.18,
-};
-
-function applyPaddingScale(
-  frame: ContentFrame,
-  W: number,
-  H: number,
-  preset: PaddingPreset,
-): ContentFrame {
-  const mult = PADDING_MULTIPLIER[preset];
-  if (mult === 1) return frame;
-
-  const extraX = Math.round((frame.left * (mult - 1)) * 0.48);
-  const extraY = Math.round((frame.top * (mult - 1)) * 0.42);
-  const left = Math.max(48, Math.min(W * 0.25, frame.left + extraX));
-  const right = W - left;
-  const top = Math.max(48, Math.min(H * 0.26, frame.top + extraY));
-  const bottom = Math.min(H - 48, Math.max(top + 200, frame.bottom - extraY));
-
-  return {
-    ...frame,
-    left,
-    right,
-    top,
-    bottom,
-    width: right - left,
-  };
-}
+export type { ContentFrame, StagePaintOptions } from './stagePrimitives';
 
 /**
  * Paints the complete background, frame, texture, and subtle ornament for the chosen theme.

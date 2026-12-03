@@ -116,7 +116,7 @@ export function PosterPreview({
             aria-label="上一张"
             disabled={slideIndex <= 0}
             onClick={onPrevSlide}
-            className="absolute left-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/90 bg-white/90 text-[#181426] shadow-[0_8px_20px_-6px_rgba(45,29,88,0.18)] backdrop-blur-md transition hover:scale-105 hover:bg-white disabled:opacity-30"
+            className="absolute left-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/90 bg-white/90 text-[#181426] shadow-[0_8px_20px_-6px_rgba(45,29,88,0.18)] backdrop-blur-md transition hover:bg-white hover:ring-1 hover:ring-[#7C3AED]/30 disabled:opacity-30"
           >
             <ChevronLeft size={16} />
           </button>
@@ -196,7 +196,7 @@ export function PosterPreview({
             aria-label="下一张"
             disabled={slideIndex >= slideTotal - 1}
             onClick={onNextSlide}
-            className="absolute right-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/90 bg-white/90 text-[#181426] shadow-[0_8px_20px_-6px_rgba(45,29,88,0.18)] backdrop-blur-md transition hover:scale-105 hover:bg-white disabled:opacity-30"
+            className="absolute right-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/90 bg-white/90 text-[#181426] shadow-[0_8px_20px_-6px_rgba(45,29,88,0.18)] backdrop-blur-md transition hover:bg-white hover:ring-1 hover:ring-[#7C3AED]/30 disabled:opacity-30"
           >
             <ChevronRight size={16} />
           </button>

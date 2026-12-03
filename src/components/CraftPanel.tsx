@@ -313,8 +313,8 @@ export function CraftPanel({
                 style={{ backgroundColor: ac.color }}
                 className={`h-6 w-6 rounded-full border transition ${
                   active
-                    ? 'scale-110 border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
-                    : 'border-black/15 hover:scale-105'
+                    ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/35'
+                    : 'border-black/15 hover:border-[#7C3AED]/60 hover:ring-2 hover:ring-[#7C3AED]/20'
                 }`}
               />
             );
@@ -333,7 +333,7 @@ export function CraftPanel({
             }
             className={`flex h-6 w-6 items-center justify-center rounded-full border transition ${
               isCustomAccent || openColorPicker === 'accent'
-                ? 'scale-110 border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
+                ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/35'
                 : 'border-[#D4CEE6] bg-white text-[#57506E] hover:border-[#7C3AED] hover:text-[#7C3AED]'
             }`}
           >
@@ -393,8 +393,8 @@ export function CraftPanel({
                 style={{ backgroundColor: ik.color }}
                 className={`h-6 w-6 rounded-full border transition ${
                   active
-                    ? 'scale-110 border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
-                    : 'border-black/15 hover:scale-105'
+                    ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/35'
+                    : 'border-black/15 hover:border-[#7C3AED]/60 hover:ring-2 hover:ring-[#7C3AED]/20'
                 }`}
               />
             );
@@ -411,7 +411,7 @@ export function CraftPanel({
             }
             className={`flex h-6 w-6 items-center justify-center rounded-full border transition ${
               isCustomInk || openColorPicker === 'ink'
-                ? 'scale-110 border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
+                ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/35'
                 : 'border-[#D4CEE6] bg-white text-[#57506E] hover:border-[#7C3AED] hover:text-[#7C3AED]'
             }`}
           >

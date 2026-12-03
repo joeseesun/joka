@@ -1,10 +1,10 @@
 /**
  * [INPUT]: depends on react, core/types, core/renderer, lib/export, native/bridge revealNative
- * [OUTPUT]: exports usePosterExport hook providing handleCopy, handleDownload, and handleDownloadZip
- * [POS]: export coordinator hook inside src/studio/, extracted to keep App.tsx well under 800 lines
+ * [OUTPUT]: exports usePosterExport hook providing handleCopy, handleDownload, handleDownloadAll, exportingSingle, and exportingAll
+ * [POS]: export coordinator hook inside src/studio/, with reentrancy locks and multi-slide single-export awareness
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
-import { useCallback, type MutableRefObject } from 'react';
+import { useCallback, useRef, useState, type MutableRefObject } from 'react';
 import type {
   PhotoMode,
   PosterFont,
@@ -19,13 +19,13 @@ import { renderPosterCanvas } from '../core/renderer';
 import {
   copyCanvasToClipboard,
   downloadCanvasAsFile,
-  downloadCanvasesAsZip,
+  downloadCanvasesAsFolder,
 } from '../lib/export';
 import { revealNative } from '../native/bridge';
 import type { ToastMessage } from '../components/ui/Toast';
 
 function fileNameOf(path: string): string {
-  return path.split('/').pop() ?? path;
+  return path.split(/[\\/]/).pop() ?? path;
 }
 
 export function usePosterExport({
@@ -33,6 +33,7 @@ export function usePosterExport({
   resolvedFontRef,
   input,
   slides,
+  activeSlide,
   activeTheme,
   activeRatio,
   prefs,
@@ -47,6 +48,7 @@ export function usePosterExport({
   resolvedFontRef: MutableRefObject<PosterFont>;
   input: PosterInput;
   slides: PosterSlide[];
+  activeSlide: PosterSlide;
   activeTheme: PosterTheme;
   activeRatio: PosterRatio;
   prefs: UserPrefs;
@@ -61,6 +63,11 @@ export function usePosterExport({
     action?: { label: string; onAction: () => void },
   ) => void;
 }) {
+  const [exportingSingle, setExportingSingle] = useState(false);
+  const [exportingAll, setExportingAll] = useState(false);
+  const exportingSingleRef = useRef(false);
+  const exportingAllRef = useRef(false);
+
   const handleCopy = useCallback(async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -74,16 +81,20 @@ export function usePosterExport({
 
   const handleDownload = useCallback(async () => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || exportingSingleRef.current) return;
+    exportingSingleRef.current = true;
+    setExportingSingle(true);
     try {
-      const hint =
-        input.attribution ||
-        input.text.replace(/[#>*=\-\n]/g, '').trim().slice(0, 18) ||
-        'poster';
       const path = await downloadCanvasAsFile(
         canvas,
-        hint,
+        input,
         prefs.typography.exportFormat,
+        {
+          index: activeSlide.index,
+          total: activeSlide.total,
+          text: activeSlide.text,
+          isCover: activeSlide.isCover,
+        },
       );
       if (!path) return;
       showToast(`已保存 ${fileNameOf(path)}`, 'success', {
@@ -92,12 +103,27 @@ export function usePosterExport({
       });
     } catch {
       showToast('导出失败，请重试', 'error');
+    } finally {
+      exportingSingleRef.current = false;
+      setExportingSingle(false);
     }
-  }, [canvasRef, input.attribution, input.text, prefs.typography.exportFormat, showToast]);
+  }, [
+    canvasRef,
+    input,
+    prefs.typography.exportFormat,
+    activeSlide.index,
+    activeSlide.total,
+    activeSlide.text,
+    activeSlide.isCover,
+    showToast,
+  ]);
 
-  const handleDownloadZip = useCallback(async () => {
-    if (slides.length <= 1) return;
+  const handleDownloadAll = useCallback(async () => {
+    if (slides.length <= 1 || exportingAllRef.current) return;
+    exportingAllRef.current = true;
+    setExportingAll(true);
     try {
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       const font = resolvedFontRef.current;
       const canvases = slides.map(
         (sl) =>
@@ -119,22 +145,22 @@ export function usePosterExport({
             },
           ).canvas,
       );
-      const hint =
-        input.attribution ||
-        input.text.replace(/[#>*=\-\n]/g, '').trim().slice(0, 18) ||
-        'poster';
-      const path = await downloadCanvasesAsZip(
+      const path = await downloadCanvasesAsFolder(
         canvases,
-        hint,
+        input,
         prefs.typography.exportFormat,
+        slides,
       );
       if (!path) return;
-      showToast(`已打包导出 ${slides.length} 张组图：${fileNameOf(path)}`, 'success', {
+      showToast(`已导出 ${slides.length} 张组图到文件夹：${fileNameOf(path)}`, 'success', {
         label: '在访达中显示',
         onAction: () => revealNative(path),
       });
     } catch {
       showToast('批量导出失败，请重试', 'error');
+    } finally {
+      exportingAllRef.current = false;
+      setExportingAll(false);
     }
   }, [
     slides,
@@ -153,5 +179,5 @@ export function usePosterExport({
     showToast,
   ]);
 
-  return { handleCopy, handleDownload, handleDownloadZip };
+  return { handleCopy, handleDownload, handleDownloadAll, exportingSingle, exportingAll };
 }

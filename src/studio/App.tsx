@@ -1,7 +1,7 @@
 /**
- * [INPUT]: depends on react, core renderer/fonts/themes/paginator/imagePalette/goldenSentence/smartPolish, lib storage/customFontsDb/export/aiProviders/aiPrompts/draftHistory, native/bridge (revealNative/grantAccess/setNativeShortcut), hooks useStudioMedia/usePrefsHistory/useSavedLooks/useNativeCapture/useStudioIntegrations/useStudioKeyboard, and components ControlPanel/PosterPreview/LookbookModal/SettingsModal/AiStudioModal/StudioHeader/AccessBanner/Toast
- * [OUTPUT]: exports App, the desktop studio orchestrator: shortcut captures, AI Xiaohongshu carousel studio, multi-slide export, SubCast-style Settings, signed auto-updates, saved looks, and 8-card Lookbook gallery
- * [POS]: top-level studio coordinator inside src/studio/; renders system font preview while remote fonts load, encodes the preview off the main thread (toBlob), and yields the keyboard to active modals
+ * [INPUT]: depends on react, core/fonts/themes/paginator/imagePalette/goldenSentence/smartPolish, lib/storage/customFontsDb/aiProviders/aiPrompts/draftHistory, native/bridge (grantAccess/setNativeShortcut), hooks useStudioMedia/usePrefsHistory/useSavedLooks/useNativeCapture/useStudioIntegrations/useStudioKeyboard/usePosterExport/usePosterRender/useToast/useThemeActions, and components ControlPanel/PosterPreview/LookbookModal/SettingsModal/AiStudioModal/StudioHeader/AccessBanner/Toast
+ * [OUTPUT]: exports App, the desktop studio orchestrator: shortcut captures, AI Xiaohongshu carousel studio, multi-slide export, SubCast-style Settings, signed auto-updates, saved looks, and Lookbook gallery
+ * [POS]: top-level studio coordinator inside src/studio/, yielding the keyboard to active modals
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -10,7 +10,7 @@ import type {
   PosterFont,
   PosterInput,
 } from '../core/types';
-import { POSTER_FONTS, loadPosterFont } from '../core/fonts';
+import { POSTER_FONTS } from '../core/fonts';
 import {
   DEFAULT_TYPOGRAPHY,
   POSTER_RATIOS,
@@ -22,7 +22,6 @@ import { splitTextIntoSlides } from '../core/paginator';
 import { extractPaletteFromImage } from '../core/imagePalette';
 import { autoHighlightGoldenSentence } from '../core/goldenSentence';
 import { smartPolishPosterText } from '../core/smartPolish';
-import { renderPosterCanvas } from '../core/renderer';
 import {
   getPrefs,
   getSavedLooks,
@@ -49,13 +48,15 @@ import {
   type SettingsTabId,
 } from '../components/settings/SettingsModal';
 import { AiStudioModal } from '../components/ai/AiStudioModal';
-import { Toast, type ToastMessage } from '../components/ui/Toast';
+import { Toast } from '../components/ui/Toast';
 import { StudioHeader } from './StudioHeader';
 import { useStudioMedia } from './useStudioMedia';
 import { useNativeCapture } from './useNativeCapture';
 import { useStudioIntegrations } from './useStudioIntegrations';
 import { useStudioKeyboard } from './useStudioKeyboard';
 import { usePosterExport } from './usePosterExport';
+import { usePosterRender } from './usePosterRender';
+import { useToast } from './useToast';
 import { useThemeActions } from './useThemeActions';
 import { AccessBanner } from './AccessBanner';
 import {
@@ -64,8 +65,6 @@ import {
 } from '../native/bridge';
 import { usePrefsHistory } from './usePrefsHistory';
 import { useSavedLooks } from './useSavedLooks';
-
-const FONT_PREVIEW_DELAY_MS = 250;
 
 export default function App() {
   const initialTab: ControlTabId = 'style';
@@ -82,32 +81,7 @@ export default function App() {
   const [aiModalMode, setAiModalMode] = useState<AiTaskMode>('writeXhs');
   const [slideIndex, setSlideIndex] = useState(0);
 
-  const [loadingFontId, setLoadingFontId] = useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [previewFontName, setPreviewFontName] = useState('');
-  const [exportReady, setExportReady] = useState(false);
-  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
-  const [truncated, setTruncated] = useState(false);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const resolvedFontRef = useRef<PosterFont>(POSTER_FONTS[0]!);
-  const toastTimerRef = useRef<number | null>(null);
-  const previewTokenRef = useRef(0);
-  const previewUrlRef = useRef<string | null>(null);
-
-  // 预览图异步编码：toBlob 不阻塞主线程；只采纳最新一次绘制，旧 URL 延迟回收
-  const publishPreview = useCallback((canvas: HTMLCanvasElement) => {
-    const token = ++previewTokenRef.current;
-    canvas.toBlob((blob) => {
-      if (!blob || token !== previewTokenRef.current) return;
-      const url = URL.createObjectURL(blob);
-      const stale = previewUrlRef.current;
-      previewUrlRef.current = url;
-      setPreviewUrl(url);
-      if (stale) window.setTimeout(() => URL.revokeObjectURL(stale), 1000);
-    }, 'image/png');
-  }, []);
+  const { toast, showToast, dismissToast, pauseToast, resumeToast } = useToast();
 
   const allFonts = useMemo(() => [...POSTER_FONTS, ...customFonts], [customFonts]);
 
@@ -149,25 +123,6 @@ export default function App() {
       setSlideIndex(clampedSlideIndex);
     }
   }, [slideIndex, clampedSlideIndex]);
-
-  const showToast = useCallback(
-    (
-      text: string,
-      tone: ToastMessage['tone'] = 'info',
-      action?: { label: string; onAction: () => void },
-    ) => {
-      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-      setToast({
-        id: Date.now(),
-        text,
-        tone,
-        actionLabel: action?.label,
-        onAction: action?.onAction,
-      });
-      toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
-    },
-    [],
-  );
 
   const {
     savedLooks,
@@ -312,94 +267,29 @@ export default function App() {
     return () => window.removeEventListener('paste', onPaste);
   }, [ready, handleUploadPhoto]);
 
-  useEffect(() => {
-    if (!ready) return;
-    const request = new AbortController();
-    let fallbackTimer: number | undefined;
-    canvasRef.current = null;
-    setExportReady(false);
-
-    const draw = (font: PosterFont, fontName: string, final: boolean) => {
-      const res = renderPosterCanvas(
-        { ...input, text: activeSlide.text },
-        activeTheme,
-        font,
-        activeRatio,
-        prefs.typography,
-        {
-          backgroundOverride: resolvedBackground,
-          author: prefs.author,
-          qrCode: prefs.qrCode,
-          qrImage,
-          avatarImage,
-          photoImage,
-          photoMode,
-          slideMeta:
-            activeSlide.total > 1
-              ? { index: activeSlide.index, total: activeSlide.total, isCover: activeSlide.isCover }
-              : undefined,
-        },
-      );
-      resolvedFontRef.current = font;
-      setPreviewFontName(fontName);
-      setDimensions({ width: res.pixelWidth, height: res.pixelHeight });
-      setTruncated(res.truncated);
-      publishPreview(res.canvas);
-      if (final) {
-        canvasRef.current = res.canvas;
-        setExportReady(true);
-      }
-    };
-
-    const render = async () => {
-      if (!activeFont.sources?.length) {
-        setLoadingFontId(null);
-        draw(activeFont, activeFont.name, true);
-        return;
-      }
-      const fallbackFont = { ...activeFont, family: activeFont.sans ? 'PingFang SC' : 'Songti SC' };
-      setLoadingFontId(activeFont.id);
-      fallbackTimer = window.setTimeout(() => {
-        draw(fallbackFont, '系统字体', false);
-      }, FONT_PREVIEW_DELAY_MS);
-      const sampleText = [input.text, input.attribution, input.kicker].join(' ');
-      const loadedFamily = await loadPosterFont(activeFont, sampleText, request.signal);
-      if (request.signal.aborted) return;
-      window.clearTimeout(fallbackTimer);
-      setLoadingFontId(null);
-      if (loadedFamily) {
-        draw({ ...activeFont, family: loadedFamily }, activeFont.name, true);
-      } else {
-        draw(fallbackFont, '系统字体', true);
-      }
-    };
-
-    const timer = window.setTimeout(() => {
-      void render();
-    }, 85);
-
-    return () => {
-      request.abort();
-      window.clearTimeout(timer);
-      window.clearTimeout(fallbackTimer);
-    };
-  }, [
+  const {
+    canvasRef,
+    resolvedFontRef,
+    loadingFontId,
+    previewUrl,
+    previewFontName,
+    exportReady,
+    dimensions,
+    truncated,
+  } = usePosterRender({
     ready,
     input,
     activeSlide,
     activeTheme,
     activeFont,
     activeRatio,
-    prefs.typography,
-    prefs.author,
-    prefs.qrCode,
+    prefs,
     resolvedBackground,
     avatarImage,
     photoImage,
     qrImage,
     photoMode,
-    publishPreview,
-  ]);
+  });
 
   const { handleRandomInspiration, cycleTheme, handleApplyRecipe } = useThemeActions({
     themeId: prefs.themeId,
@@ -480,11 +370,18 @@ export default function App() {
     showToast('已从配图提取氛围渐变配色', 'success');
   };
 
-  const { handleCopy, handleDownload, handleDownloadZip } = usePosterExport({
+  const {
+    handleCopy,
+    handleDownload,
+    handleDownloadAll,
+    exportingSingle,
+    exportingAll,
+  } = usePosterExport({
     canvasRef,
     resolvedFontRef,
     input,
     slides,
+    activeSlide,
     activeTheme,
     activeRatio,
     prefs,
@@ -504,13 +401,14 @@ export default function App() {
     onRedo: redo,
     onPrevSlide: () => setSlideIndex((i) => Math.max(0, i - 1)),
     onNextSlide: () => setSlideIndex((i) => Math.min(slides.length - 1, i + 1)),
+    onSelectSlide: setSlideIndex,
     onOpenAiStudio: () => openAiStudio('writeXhs'),
     onOpenLookbook: () => setLookbookOpen(true),
     onRandomInspiration: handleRandomInspiration,
     onCycleTheme: cycleTheme,
     onCopy: () => void handleCopy(),
     onDownload: () => void handleDownload(),
-    onDownloadZip: () => void handleDownloadZip(),
+    onDownloadAll: () => void handleDownloadAll(),
     onOpenSettings: () => openSettings('ai'),
   });
 
@@ -599,6 +497,9 @@ export default function App() {
 
   const hasUpdate =
     updateState.phase === 'available' || updateState.phase === 'ready';
+  const exportDirLabel =
+    nativeSettings.exportDir?.trim() || appInfo.defaultExportDir || '系统下载目录';
+  const autoSaveToDefault = Boolean(nativeSettings.autoSaveToDefault);
 
   return (
     <div className="flex h-screen w-full flex-col gap-2 overflow-hidden bg-[#F5F4FA] p-2 text-[#181426] md:gap-2.5 md:p-2.5">
@@ -608,6 +509,8 @@ export default function App() {
         shortcut={nativeStatus?.shortcut ?? ''}
         customShortcuts={customShortcuts}
         exportReady={exportReady}
+        exportingSingle={exportingSingle}
+        exportingAll={exportingAll}
         slideCount={slides.length}
         exportFormat={prefs.typography.exportFormat}
         canUndo={canUndo}
@@ -621,7 +524,7 @@ export default function App() {
         onOpenSettings={openSettings}
         onCheckUpdate={() => void checkForUpdate(true)}
         onCopy={() => void handleCopy()}
-        onDownloadZip={() => void handleDownloadZip()}
+        onDownloadAll={() => void handleDownloadAll()}
         onDownload={() => void handleDownload()}
       />
 
@@ -695,6 +598,15 @@ export default function App() {
           onClearQrImage={handleClearQrImage}
           onNotify={(msg) => showToast(msg, 'info')}
           draftHistory={draftHistory}
+          exportDirLabel={exportDirLabel}
+          autoSaveToDefault={autoSaveToDefault}
+          onToggleAutoSaveToDefault={(enabled) =>
+            void persistNativeSettings({
+              ...nativeSettings,
+              autoSaveToDefault: enabled,
+            })
+          }
+          onOpenExportSettings={() => openSettings('general')}
           onOpenAiStudio={openAiStudio}
           onRestoreDraft={handleRestoreDraft}
           onDeleteDraft={(id) => void removeDraftSnapshot(id)}
@@ -775,7 +687,12 @@ export default function App() {
         onNotify={showToast}
       />
 
-      <Toast toast={toast} onDismiss={() => setToast(null)} />
+      <Toast
+        toast={toast}
+        onDismiss={dismissToast}
+        onMouseEnter={pauseToast}
+        onMouseLeave={resumeToast}
+      />
     </div>
   );
 }

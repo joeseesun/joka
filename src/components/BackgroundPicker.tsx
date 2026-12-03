@@ -212,8 +212,8 @@ export function BackgroundPicker({
                   style={{ backgroundColor: item.color }}
                   className={`relative flex h-8 w-full items-center justify-center rounded-lg border transition ${
                     active
-                      ? 'scale-105 border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
-                      : 'border-black/15 hover:scale-105'
+                      ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
+                      : 'border-black/15 hover:border-[#7C3AED]/60 hover:ring-2 hover:ring-[#7C3AED]/20'
                   }`}
                 >
                   {active && (
@@ -307,8 +307,8 @@ export function BackgroundPicker({
                   style={{ backgroundImage: cssGrad }}
                   className={`relative flex h-8 w-full items-center justify-center rounded-lg border transition ${
                     active
-                      ? 'scale-105 border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
-                      : 'border-black/15 hover:scale-105'
+                      ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
+                      : 'border-black/15 hover:border-[#7C3AED]/60 hover:ring-2 hover:ring-[#7C3AED]/20'
                   }`}
                 >
                   {active && (

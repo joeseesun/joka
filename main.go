@@ -1,6 +1,6 @@
 /**
- * [INPUT]: depends on mygo (app, window, tray, global shortcut), internal/grab (selection capture)
- * [OUTPUT]: provides the Joka binary: a menu bar app whose shortcut turns any selected text into a poster
+ * [INPUT]: depends on mygo (app, window, tray, dock, global shortcut), internal/grab (selection capture)
+ * [OUTPUT]: provides the Joka binary: a standard Dock + menu bar desktop app whose shortcut turns any selected text into a poster
  * [POS]: composition root. It wires the shortcut → grab → studio window flow.
  *        studio.go is the page's API, settings.go the shortcut's persistence, tray.go the menu bar icon.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
@@ -31,8 +31,19 @@ func main() {
 		return // the running Joka shows its studio
 	}
 	mygo.Bind(studio)
-	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
-	mygo.App.OnWindowAllClosed(func() {}) // the menu bar keeps Joka running
+	mygo.App.OnWindowAllClosed(func() {}) // keep Joka running in Dock & menu bar when the studio window is hidden
+	mygo.App.OnActivate(func(hasVisibleWindows bool) {
+		if !hasVisibleWindows {
+			showStudio()
+		}
+	})
+	mygo.App.Dock.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
+		{Label: "打开工作室", Click: func(*mygo.MenuItem, *mygo.Window) { showStudio() }},
+		{Label: "偏好设置…", Click: func(*mygo.MenuItem, *mygo.Window) {
+			showStudio()
+			emitSettingsTab("ai")
+		}},
+	}))
 	mygo.App.OnSecondInstance(func([]string, string) { showStudio() })
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { quitting = true })
 	mygo.App.WhenReady(ready)
@@ -72,6 +83,9 @@ func ready() {
 }
 
 func showStudio() {
+	if studioWin == nil {
+		return
+	}
 	studioWin.Show()
 	studioWin.Focus()
 	mygo.App.Focus()

@@ -23,15 +23,16 @@ docs/assets/ - README 与社交预览展示图片
 </directory>
 
 <config>
-main.go - 组合根：单实例、无 Dock 图标、无边框工作室窗口（TitleBarHidden，关闭即隐藏）、快捷键 → 抓取 → 显示
-studio.go - 绑定给页面的 Studio 服务：划词/导出/窗口隐藏/设置读写/Keychain/AI 推理与测试/系统信息与外链跳转
-settings.go - Go 侧设置文件 settings.json（全局快捷键、默认 AI 引擎、代理与自动检查更新），位于 Application Support/Joka
+main.go - 组合根：单实例、常驻 Dock 与菜单栏（关闭即隐藏，点击 Dock/`⌘+Tab`/托盘重新唤出）、无边框工作室窗口（TitleBarHidden）、快捷键 → 抓取 → 显示
+studio.go - 绑定给页面的 Studio 服务：划词/单图与文件夹导出（弹窗或直接保存）/选择与打开导出目录/窗口隐藏/设置读写/Keychain/AI 推理与测试/系统信息与外链跳转
+studio_test.go - Go 单元测试（导出文件/目录名清洗、重名自动编号与批量文件夹导出、导出设置规范化）
+settings.go - Go 侧设置文件 settings.json（全局快捷键、默认 AI 引擎、默认导出目录、直接保存与自动访达显示开关、代理与自动检查更新），位于 Application Support/Joka
 ai_llm.go - `mygo.Secrets` 系统钥匙串存取、代理 HTTP 客户端、OpenAI/Anthropic 兼容拉取模型与对话完成
 ai_agents.go - 本机 AI CLI（Claude Code / Codex / Antigravity CLI / Gemini / Qwen / Kimi / OpenCode）发现、登录态探测与只读执行（含 Windows/POSIX 构建适配 `ai_agents_*.go`）
 updater.go - Ed25519 签名在线更新封装（CheckUpdate / InstallUpdate / RelaunchApp 与 UpdateProgress / OpenSettingsEvent 事件）
 ai_test.go - Go 单元测试（Settings 规范化、URL 拼接、OpenAI/Anthropic HTTP mock、各 CLI 输出解析）
-tray.go - 菜单栏图标与菜单（划词、打开工作室、偏好设置、检查更新、辅助功能、退出）
-mygo.config.ts - 应用名、标识符 ai.qiaomu.joka、0.3.0 版本、Ed25519 更新公钥与 GitHub feed、Developer ID 签名与公证配置、LSUIElement
+tray.go - 菜单栏图标与菜单（划词、打开工作室、打开导出文件夹、偏好设置、检查更新、辅助功能、退出）
+mygo.config.ts - 应用名、标识符 ai.qiaomu.joka、0.4.0 版本、Ed25519 更新公钥与 GitHub feed、Developer ID 签名与公证配置
 CHANGELOG.md - 版本更新日志（供 `mygo build` 写入在线更新 Manifest）
 src/mygo.ts - `mygo generate` 从 studio.go 生成的 TypeScript 客户端，勿手改
 index.html - 页面入口，挂载 src/studio/main.tsx

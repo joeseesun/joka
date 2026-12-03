@@ -79,6 +79,10 @@ interface ControlPanelProps {
   onClearQrImage: () => Promise<void>;
   onNotify: (msg: string) => void;
   draftHistory: DraftSnapshot[];
+  exportDirLabel: string;
+  autoSaveToDefault: boolean;
+  onToggleAutoSaveToDefault: (enabled: boolean) => void;
+  onOpenExportSettings: () => void;
   onOpenAiStudio: (mode: AiTaskMode) => void;
   onRestoreDraft: (snap: DraftSnapshot) => void;
   onDeleteDraft: (id: string) => void;
@@ -146,6 +150,10 @@ export function ControlPanel({
   onClearQrImage,
   onNotify,
   draftHistory,
+  exportDirLabel,
+  autoSaveToDefault,
+  onToggleAutoSaveToDefault,
+  onOpenExportSettings,
   onOpenAiStudio,
   onRestoreDraft,
   onDeleteDraft,
@@ -498,6 +506,10 @@ export function ControlPanel({
           <TypographyTab
             activeTheme={activeTheme}
             typography={prefs.typography}
+            exportDirLabel={exportDirLabel}
+            autoSaveToDefault={autoSaveToDefault}
+            onToggleAutoSaveToDefault={onToggleAutoSaveToDefault}
+            onOpenExportSettings={onOpenExportSettings}
             onUpdateTypography={updateTypo}
             onResetTypography={() =>
               onChangePrefs((p) => ({ ...p, typography: DEFAULT_TYPOGRAPHY }))

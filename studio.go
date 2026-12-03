@@ -1,7 +1,7 @@
 /**
  * [INPUT]: depends on mygo (Clipboard, Dialog, Shell, App paths, events), permissionflow, internal/grab, settings.go, ai_llm.go, ai_agents.go, updater.go
- * [OUTPUT]: provides Studio (bound to the page as src/mygo.ts), Delivery, Status, AppInfo, AICompleteRequest/Result, and the Captured event
- * [POS]: the page's only door to the system. The page renders posters; Go copies, saves, grabs, stores secrets, runs local CLI/HTTP AI, and updates.
+ * [OUTPUT]: provides Studio (bound to the page as src/mygo.ts), Delivery, Status, AppInfo, FolderFile, AICompleteRequest/Result, and the Captured event
+ * [POS]: the page's only door to the system. The page renders posters; Go copies, saves single posters or batch folders (dialog or direct auto-save), chooses/opens export folders, grabs, stores secrets, runs local CLI/HTTP AI, and updates.
  *        A capture waits in `pending` until the page takes it, so a page still loading misses nothing.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -47,10 +48,11 @@ type Status struct {
 
 // AppInfo exposes read-only runtime metadata to the settings & about panels.
 type AppInfo struct {
-	Version        string `json:"version"`
-	OpenAtLogin    bool   `json:"openAtLogin"`
-	UpdaterEnabled bool   `json:"updaterEnabled"`
-	Platform       string `json:"platform"`
+	Version          string `json:"version"`
+	OpenAtLogin      bool   `json:"openAtLogin"`
+	UpdaterEnabled   bool   `json:"updaterEnabled"`
+	Platform         string `json:"platform"`
+	DefaultExportDir string `json:"defaultExportDir"`
 }
 
 // AICompleteRequest configures one AI writing, splitting, polishing, or caption generation call.
@@ -169,18 +171,220 @@ func (s *Studio) CopyImage(png []byte) error {
 	return mygo.Clipboard.WriteImage(png)
 }
 
-// SaveImage asks where to save a poster and writes it there. It returns the
-// path, or "" when the user cancels.
-func (s *Studio) SaveImage(name string, data []byte) (string, error) {
+// FolderFile is one rendered image written into a batch-exported folder.
+type FolderFile struct {
+	Name string `json:"name"`
+	Data []byte `json:"data"`
+}
+
+func resolveExportDir(s Settings) string {
+	if custom := strings.TrimSpace(s.ExportDir); custom != "" {
+		return custom
+	}
 	dir, _ := mygo.App.Path(mygo.PathDownloads)
-	path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-		Parent:      studioWin,
-		DefaultPath: filepath.Join(dir, filepath.Base(name)),
-	})
-	if err != nil || path == "" {
+	return dir
+}
+
+func writeUniqueFile(dir, name string, data []byte) (string, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	return path, os.WriteFile(path, data, 0o644)
+	safeName := sanitizeEntryName(name, "Joka海报.png")
+	ext := filepath.Ext(safeName)
+	stem := strings.TrimSuffix(safeName, ext)
+	if stem == "" {
+		stem = "Joka海报"
+	}
+	for i := 1; i <= 1000; i++ {
+		candidateName := stem + ext
+		if i > 1 {
+			candidateName = fmt.Sprintf("%s-%d%s", stem, i, ext)
+		}
+		candidate := filepath.Join(dir, candidateName)
+		f, err := os.OpenFile(candidate, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err != nil {
+			if os.IsExist(err) {
+				continue
+			}
+			return "", err
+		}
+		_, writeErr := f.Write(data)
+		closeErr := f.Close()
+		if writeErr != nil {
+			return "", writeErr
+		}
+		if closeErr != nil {
+			return "", closeErr
+		}
+		return candidate, nil
+	}
+	return "", errors.New("无法生成唯一文件名，请清理导出目录后重试")
+}
+
+// SaveImage writes a poster image either directly into the configured default
+// folder (when AutoSaveToDefault is enabled) or after asking via the OS save
+// panel. It returns the saved file path, or "" when canceled.
+func (s *Studio) SaveImage(name string, data []byte) (string, error) {
+	cur := loadSettings()
+	dir := resolveExportDir(cur)
+	safeName := sanitizeEntryName(name, "Joka海报.png")
+	var (
+		savedPath string
+		err       error
+	)
+	if cur.AutoSaveToDefault && dir != "" {
+		savedPath, err = writeUniqueFile(dir, safeName, data)
+	} else {
+		var path string
+		path, err = mygo.Dialog.Save(mygo.SaveDialogOptions{
+			Parent:      studioWin,
+			DefaultPath: filepath.Join(dir, safeName),
+		})
+		if err != nil || path == "" {
+			return "", err
+		}
+		if err = os.WriteFile(path, data, 0o644); err != nil {
+			return "", err
+		}
+		savedPath = path
+	}
+	if err != nil || savedPath == "" {
+		return "", err
+	}
+	if cur.AutoRevealExport {
+		mygo.Shell.ShowItemInFolder(savedPath)
+	}
+	return savedPath, nil
+}
+
+func sanitizeEntryName(raw, fallback string) string {
+	var b strings.Builder
+	for _, r := range raw {
+		switch r {
+		case '/', '\\', ':', '*', '?', '"', '<', '>', '|', '\x00':
+			b.WriteByte('-')
+		default:
+			if r < 0x20 {
+				continue
+			}
+			b.WriteRune(r)
+		}
+	}
+	cleaned := strings.Trim(b.String(), ".- \t\r\n")
+	if cleaned == "" || cleaned == "." || cleaned == ".." {
+		return fallback
+	}
+	return cleaned
+}
+
+func writeFolderFiles(parentDir, folderName string, files []FolderFile) (string, error) {
+	if len(files) == 0 {
+		return "", errors.New("没有可导出的图片")
+	}
+	cleanFolder := sanitizeEntryName(folderName, "joka-posters")
+	var targetDir string
+	for i := 1; i <= 1000; i++ {
+		candidateName := cleanFolder
+		if i > 1 {
+			candidateName = fmt.Sprintf("%s-%d", cleanFolder, i)
+		}
+		candidate := filepath.Join(parentDir, candidateName)
+		err := os.Mkdir(candidate, 0o755)
+		if err == nil {
+			targetDir = candidate
+			break
+		}
+		if !os.IsExist(err) {
+			return "", err
+		}
+	}
+	if targetDir == "" {
+		return "", errors.New("无法创建导出文件夹，请更换目录后重试")
+	}
+	for i, f := range files {
+		fileName := sanitizeEntryName(f.Name, fmt.Sprintf("poster-%02d.png", i+1))
+		if err := os.WriteFile(filepath.Join(targetDir, fileName), f.Data, 0o644); err != nil {
+			return "", err
+		}
+	}
+	return targetDir, nil
+}
+
+// SaveFolder writes all exported poster images into a newly created subfolder
+// without compression — either directly inside the default export folder (when
+// AutoSaveToDefault is enabled) or after picking a parent folder. It returns
+// the created folder path, or "" when canceled.
+func (s *Studio) SaveFolder(folderName string, files []FolderFile) (string, error) {
+	if len(files) == 0 {
+		return "", errors.New("没有可导出的图片")
+	}
+	cur := loadSettings()
+	dir := resolveExportDir(cur)
+	cleanFolder := sanitizeEntryName(folderName, "Joka海报")
+	var (
+		savedPath string
+		err       error
+	)
+	if cur.AutoSaveToDefault && dir != "" {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return "", err
+		}
+		savedPath, err = writeFolderFiles(dir, cleanFolder, files)
+	} else {
+		var chosen []string
+		chosen, err = mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Parent:            studioWin,
+			Title:             "选择导出位置",
+			Message:           fmt.Sprintf("将在所选目录下创建文件夹「%s」并保存 %d 张图片", cleanFolder, len(files)),
+			ButtonLabel:       "导出到这里",
+			DefaultPath:       dir,
+			Directory:         true,
+			CreateDirectories: true,
+		})
+		if err != nil || len(chosen) == 0 || chosen[0] == "" {
+			return "", err
+		}
+		savedPath, err = writeFolderFiles(chosen[0], cleanFolder, files)
+	}
+	if err != nil || savedPath == "" {
+		return "", err
+	}
+	if cur.AutoRevealExport {
+		mygo.Shell.ShowItemInFolder(savedPath)
+	}
+	return savedPath, nil
+}
+
+// ChooseExportDir lets the user pick a default directory for saving posters.
+func (s *Studio) ChooseExportDir() (string, error) {
+	dir := resolveExportDir(loadSettings())
+	chosen, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+		Parent:            studioWin,
+		Title:             "选择默认导出位置",
+		ButtonLabel:       "设为默认位置",
+		DefaultPath:       dir,
+		Directory:         true,
+		CreateDirectories: true,
+	})
+	if err != nil || len(chosen) == 0 || chosen[0] == "" {
+		return "", err
+	}
+	return chosen[0], nil
+}
+
+// OpenFolder opens a folder in Finder/Explorer, defaulting to the configured export directory.
+func (s *Studio) OpenFolder(path string) error {
+	target := strings.TrimSpace(path)
+	if target == "" {
+		target = resolveExportDir(loadSettings())
+	}
+	if target == "" {
+		return errors.New("未找到可用的导出目录")
+	}
+	if err := os.MkdirAll(target, 0o755); err != nil {
+		return err
+	}
+	return mygo.Shell.OpenPath(target)
 }
 
 // Reveal shows a saved poster in Finder.
@@ -195,17 +399,19 @@ func (s *Studio) HideWindow() {
 	}
 }
 
-// AppInfo reports version, login item, updater capability, and OS platform.
+// AppInfo reports version, login item, updater capability, OS platform, and default downloads dir.
 func (s *Studio) AppInfo() AppInfo {
 	ver := strings.TrimSpace(mygo.App.Version())
 	if ver == "" {
-		ver = "0.2.1"
+		ver = "0.4.0"
 	}
+	downloadsDir, _ := mygo.App.Path(mygo.PathDownloads)
 	return AppInfo{
-		Version:        ver,
-		OpenAtLogin:    mygo.App.OpenAtLogin(),
-		UpdaterEnabled: mygo.Updater.Enabled(),
-		Platform:       runtime.GOOS,
+		Version:          ver,
+		OpenAtLogin:      mygo.App.OpenAtLogin(),
+		UpdaterEnabled:   mygo.Updater.Enabled(),
+		Platform:         runtime.GOOS,
+		DefaultExportDir: downloadsDir,
 	}
 }
 
