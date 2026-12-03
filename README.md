@@ -47,7 +47,7 @@ Joka 是一个轻量、零云端依赖的桌面文字海报工作室（基于 [M
 | **macOS (Intel x86_64)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.5.0-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.5.0-amd64.dmg) | 完整能力，支持全局 `⌥⌘P` 划词与在线更新 |
 | **Windows x64** | 预览版 | 未签名（SmartScreen 需点「仍要运行」） | [Joka-0.5.0-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.5.0-windows-amd64.zip) | 完整工作室、AI 创作与导出；暂不支持全局划词 |
 | **Android（移动版）** | 预览版 | 直接安装 APK | [Joka-Mobile-0.1.0-android.apk](https://joka.qiaomu.ai/downloads/Joka-Mobile-0.1.0-android.apk) | 触屏海报工作室、相册批量保存与 BYOK AI |
-| **iOS（TestFlight）** | 筹备中 | Apple 公测即将开放 | [官网关注页](https://joka.qiaomu.ai/#download) | Bundle ID 已就绪，App Store Connect 建档后开放公测 |
+| **iOS（TestFlight）** | 内测版 | Apple TestFlight（iOS 17+） | [加入 TestFlight 内测](https://testflight.apple.com/join/TqDYubzP) | 触屏海报工作室、相册批量保存与 BYOK AI |
 
 > 所有历史版本与校验文件：[GitHub Releases 全版本](https://github.com/joeseesun/joka/releases) · [SHA256SUMS.txt](https://joka.qiaomu.ai/downloads/SHA256SUMS.txt)
 
@@ -135,6 +135,7 @@ JOKA_E2E=1 go test ./internal/grab
 - **macOS (Intel x86_64, Developer ID signed & Apple notarized)**: [Joka-0.5.0-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.5.0-amd64.dmg)
 - **Windows x64 (Preview, unsigned executable)**: [Joka-0.5.0-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.5.0-windows-amd64.zip) *(Supports the full local poster studio & AI Xiaohongshu carousel tools via paste/typing; global cross-app shortcut capture is macOS-only.)*
 - **Android Mobile (Preview APK)**: [Joka-Mobile-0.1.0-android.apk](https://joka.qiaomu.ai/downloads/Joka-Mobile-0.1.0-android.apk)
+- **iOS Mobile (TestFlight Beta)**: [Join TestFlight Beta](https://testflight.apple.com/join/TqDYubzP)
 - **All Releases & Checksums**: [GitHub Releases](https://github.com/joeseesun/joka/releases) · [SHA256SUMS.txt](https://joka.qiaomu.ai/downloads/SHA256SUMS.txt)
 
 ### Build from Source
