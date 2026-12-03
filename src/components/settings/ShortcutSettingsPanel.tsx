@@ -27,7 +27,7 @@ interface ShortcutSettingsPanelProps {
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
-const DEFAULT_CAPTURE = 'Alt+Shift+P';
+const DEFAULT_CAPTURE = 'Alt+CmdOrCtrl+P';
 
 export function ShortcutSettingsPanel({
   nativeStatus,
@@ -186,7 +186,7 @@ export function ShortcutSettingsPanel({
                 onClick={() => {
                   setGlobalError(null);
                   void onSetGlobalShortcut(DEFAULT_CAPTURE)
-                    .then(() => onNotify('已恢复默认划词快捷键 ⌥⇧P', 'info'))
+                    .then(() => onNotify('已恢复默认划词快捷键 ⌥⌘P', 'info'))
                     .catch((e) =>
                       setGlobalError(e instanceof Error ? e.message : '恢复失败'),
                     );

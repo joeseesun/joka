@@ -1,15 +1,15 @@
 const tours = {
 	studio: {
 		image: "studio-hero.png",
-		title: "版式与画布比例，点一下实时预览。",
-		description: "26 款版式按风格分类，5 种画布比例覆盖小红书、X、朋友圈与自适应长图。",
-		alt: "Joka 桌面工作室主界面：26 款版式与底部悬浮状态栏",
+		title: "32 款版式 × 10 款设计背景，点一下实时预览。",
+		description: "32 款版式带真几何缩略图预览，支持字体弹层直接调字号、可视化我的配方与 5 种画布比例。",
+		alt: "Joka 桌面工作室主界面：32 款版式与底部悬浮状态栏",
 	},
 	lookbook: {
 		image: "studio-lookbook.png",
 		title: "拿你的文字，同时试看 8 种海报配方。",
-		description: "灵感画廊用你当前的文案并行渲染 24 款大师配方，点选即套用，也能直接复制 2x 高清图。",
-		alt: "Joka 8 宫格灵感画廊界面",
+		description: "灵感画廊用你当前的文案动态混搭 8 款大师封面（支持一键换一批与上一批回退），点选即套用或直接复制 2× 高清图。",
+		alt: "Joka 8 宫格动态灵感画廊界面",
 	},
 	content: {
 		image: "studio-content.png",

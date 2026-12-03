@@ -30,6 +30,7 @@ export interface StagePaintOptions {
   framePresentation?: FramePresentation;
   decorMarkStyle?: DecorMarkStyle;
   cardElevation?: CardElevation;
+  customDate?: string;
 }
 
 export interface ContentFrame {

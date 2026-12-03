@@ -62,6 +62,8 @@ export function useSavedLooks(
         themeId: look.themeId,
         fontId: look.fontId,
         ratioId: look.ratioId,
+        recentThemes: [look.themeId, ...(prev.recentThemes ?? []).filter((id) => id !== look.themeId)].slice(0, 8),
+        slideFontOverrides: {},
         typography: {
           ...prev.typography,
           background: look.background,

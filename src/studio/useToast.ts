@@ -7,9 +7,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ToastMessage } from '../components/ui/Toast';
 
-const DEFAULT_TOAST_MS = 3200;
+const DEFAULT_TOAST_MS = 2600;
 const ACTION_TOAST_MS = 5500;
-const RESUME_TOAST_MS = 2000;
+const RESUME_TOAST_MS = 1800;
 
 export function useToast() {
   const [toast, setToast] = useState<ToastMessage | null>(null);

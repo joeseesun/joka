@@ -17,7 +17,14 @@ import {
   measureTokenList,
   tokenizeInlineRuns,
 } from '../src/core/typography';
-import { splitTextIntoSlides } from '../src/core/paginator';
+import {
+  appendNewSlide,
+  deleteSlideAt,
+  moveSlide,
+  splitTextIntoSlides,
+  updateSlideText,
+} from '../src/core/paginator';
+import { POSTER_FONTS, resolveSlideFont } from '../src/core/fonts';
 import { extractPaletteFromPixels } from '../src/core/imagePalette';
 import { cleanPageAttribution } from '../src/core/selectionExtract';
 import { normalizeHex, resolveCardSurfaceTheme } from '../src/core/color';
@@ -449,5 +456,31 @@ describe('golden sentence highlighter, recipe codes & card surface themes', () =
     expect(sanitized.qrCode.mode).toBe('text');
     expect(sanitized.qrCode.placement).toBe('all-slides');
     expect(sanitized.qrCode.caption.length).toBe(20);
+  });
+
+  it('supports album slide text editing, deletion, reordering, appending, and per-slide font overrides', () => {
+    const slides = splitTextIntoSlides('# 第一页\n\n内容 A\n\n===\n\n内容 B\n\n===\n\n内容 C', '3:4', true);
+    expect(slides).toHaveLength(3);
+
+    const edited = updateSlideText(slides, 1, '更新后的内容 B');
+    expect(edited).toContain('更新后的内容 B');
+    expect(splitTextIntoSlides(edited, '3:4', true)).toHaveLength(3);
+
+    const overrides = { 0: 'noto-serif-sc', 2: 'smiley-sans' };
+    const moved = moveSlide(slides, 0, 2, overrides);
+    expect(moved.fontOverrides).toEqual({ 1: 'smiley-sans', 2: 'noto-serif-sc' });
+
+    const deleted = deleteSlideAt(slides, 0, overrides);
+    expect(deleted.nextIndex).toBe(0);
+    expect(deleted.fontOverrides).toEqual({ 1: 'smiley-sans' });
+
+    const appended = appendNewSlide(slides, '新增尾页');
+    expect(appended.nextIndex).toBe(3);
+    expect(appended.text).toContain('新增尾页');
+
+    const f0 = resolveSlideFont(POSTER_FONTS, 'lxgw-wenkai', overrides, 0);
+    const f1 = resolveSlideFont(POSTER_FONTS, 'lxgw-wenkai', overrides, 1);
+    expect(f0.id).toBe('noto-serif-sc');
+    expect(f1.id).toBe('lxgw-wenkai');
   });
 });

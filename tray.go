@@ -61,9 +61,38 @@ func updateTrayShortcut(accelerator string) {
 	}
 }
 
-// prettyAccelerator turns "Alt+Shift+P" into "⌥⇧P".
+// prettyAccelerator turns accelerators like "Alt+CmdOrCtrl+P" into Apple HIG canonical "⌥⌘P".
 func prettyAccelerator(a string) string {
-	r := strings.NewReplacer("CmdOrCtrl+", "⌘", "CommandOrControl+", "⌘", "Command+", "⌘", "Cmd+", "⌘",
-		"Control+", "⌃", "Ctrl+", "⌃", "Option+", "⌥", "Alt+", "⌥", "Shift+", "⇧")
-	return r.Replace(a)
+	var ctrl, alt, shift, cmd bool
+	var rest []string
+	for _, part := range strings.Split(a, "+") {
+		switch strings.TrimSpace(part) {
+		case "":
+		case "Control", "Ctrl":
+			ctrl = true
+		case "Option", "Alt":
+			alt = true
+		case "Shift":
+			shift = true
+		case "CmdOrCtrl", "CommandOrControl", "Command", "Cmd", "Super":
+			cmd = true
+		default:
+			rest = append(rest, strings.TrimSpace(part))
+		}
+	}
+	var b strings.Builder
+	if ctrl {
+		b.WriteString("⌃")
+	}
+	if alt {
+		b.WriteString("⌥")
+	}
+	if shift {
+		b.WriteString("⇧")
+	}
+	if cmd {
+		b.WriteString("⌘")
+	}
+	b.WriteString(strings.Join(rest, "+"))
+	return b.String()
 }

@@ -9,7 +9,7 @@ import { defineConfig } from "mygo-cli";
 export default defineConfig({
   name: "Joka",
   identifier: "ai.qiaomu.joka",
-  version: "0.4.0",
+  version: "0.5.0",
   updates: {
     publicKey: "43Csuc8DqsWHsWd9W28+bDR49SRWXwG1Dt2+XteiMBQ=",
     github: "joeseesun/joka",
@@ -23,6 +23,7 @@ export default defineConfig({
   bindings: "src/mygo.ts",
   out: "build",
   macos: {
+    icon: "resources/AppIcon.icon",
     signingIdentity: "Developer ID Application: xiangyang qiao (BRCU3DPFH4)",
     notarize: {
       keychainProfile: "notary",

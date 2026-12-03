@@ -132,6 +132,7 @@ export function renderPosterCanvas(
     framePresentation: typography.framePresentation,
     decorMarkStyle: typography.decorMarkStyle,
     cardElevation: typography.cardElevation,
+    customDate: options.author?.customDate,
   };
 
   const leadChar =
@@ -179,6 +180,7 @@ export function renderPosterCanvas(
       H,
       typography.lightOverlay,
       Boolean(effectiveTheme.dark),
+      options.author?.customDate,
     );
     return {
       canvas,
@@ -342,8 +344,10 @@ export function renderPosterCanvas(
   }
 
   const effectiveCenterAlign = isCinemaSub ? true : centerAlign;
+  const suppressStageTopDots =
+    effectiveTheme.layout === 'calendar' || effectiveTheme.layout === 'terminal';
 
-  if (decorPlan.stageTopMark === 'mac-dots') {
+  if (decorPlan.stageTopMark === 'mac-dots' && !suppressStageTopDots) {
     drawStageTopDecor(
       ctx,
       effectiveTheme,
@@ -363,7 +367,8 @@ export function renderPosterCanvas(
       effectiveTheme.layout.startsWith('aurora') &&
       typography.decorMarkStyle === 'theme' &&
       typography.showDecorMark;
-    const leftOccupied = auroraHasDots || decorPlan.stageTopMark === 'mac-dots';
+    const leftOccupied =
+      auroraHasDots || (decorPlan.stageTopMark === 'mac-dots' && !suppressStageTopDots);
     const kx = leftOccupied
       ? showSlideBadge
         ? (W - kw) / 2
@@ -591,6 +596,7 @@ export function renderPosterCanvas(
       H,
       typography.lightOverlay,
       Boolean(effectiveTheme.dark),
+      options.author?.customDate,
     );
     ctx.restore();
   }

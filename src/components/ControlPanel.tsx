@@ -6,9 +6,10 @@
  */
 import { useMemo, useState } from 'react';
 import {
-  BookmarkPlus, Check, Download, FileText, Palette, Sliders, Type as TypeIcon,
+  BookmarkPlus, CalendarDays, Check, Download, FileText, Palette, Sliders, Sun, Type as TypeIcon,
 } from 'lucide-react';
 import type {
+  AtmospherePreset,
   CardElevation,
   CardRadiusPreset,
   CardSurfaceStyle,
@@ -25,18 +26,21 @@ import type {
   UserPrefs,
 } from '../core/types';
 import {
+  ATMOSPHERE_PRESETS,
   DEFAULT_TYPOGRAPHY,
+  FEATURED_THEME_IDS,
   POSTER_RATIOS,
   POSTER_THEMES,
   THEME_CATEGORIES,
 } from '../core/themes';
+import { formatTodayIso } from '../core/dateFormat';
 import { BackgroundPicker } from './BackgroundPicker';
 import { ContentTab } from './ContentTab';
 import { CraftPanel } from './CraftPanel';
 import { FontPicker } from './FontPicker';
 import { SavedLooksBar } from './SavedLooksBar';
+import { ThemeThumbnail } from './ThemeThumbnail';
 import { TypographyTab } from './TypographyTab';
-import { DisclosureCard } from './ui/DisclosureCard';
 import type { AiTaskMode } from '../lib/aiPrompts';
 import type { DraftSnapshot } from '../lib/draftHistory';
 
@@ -95,6 +99,8 @@ const TABS: { id: ControlTabId; label: string; icon: typeof Palette }[] = [
   { id: 'typography', label: '排版', icon: Sliders },
 ];
 
+export type StyleFilterTab = 'featured' | 'recent' | 'saved' | 'all' | ThemeCategory;
+
 const RATIO_BOX: Record<string, string> = {
   '3:4': 'h-3.5 w-2.5',
   '9:16': 'h-4 w-2',
@@ -102,16 +108,6 @@ const RATIO_BOX: Record<string, string> = {
   '4:3': 'h-2.5 w-3.5',
   auto: 'h-4 w-2.5 border-dashed',
 };
-
-function getThemeSwatchBackground(th: PosterTheme): string {
-  if (th.meshColors) {
-    return `radial-gradient(circle at 20% 20%, ${th.meshColors[0]}, transparent 65%), radial-gradient(circle at 80% 80%, ${th.meshColors[1]}, ${th.bg})`;
-  }
-  if (th.bg2) {
-    return `linear-gradient(150deg, ${th.bg}, ${th.bg2})`;
-  }
-  return th.bg;
-}
 
 export function ControlPanel({
   initialTab = 'style',
@@ -159,14 +155,70 @@ export function ControlPanel({
   onDeleteDraft,
 }: ControlPanelProps) {
   const [tab, setTab] = useState<ControlTabId>(initialTab);
-  const [themeCat, setThemeCat] = useState<'all' | ThemeCategory>('all');
+  const [styleTab, setStyleTab] = useState<StyleFilterTab>('featured');
   const [savingLookOpen, setSavingLookOpen] = useState(false);
   const [importingLookOpen, setImportingLookOpen] = useState(false);
 
-  const visibleThemes =
-    themeCat === 'all'
-      ? POSTER_THEMES
-      : POSTER_THEMES.filter((t) => t.category === themeCat);
+  const featuredThemes = useMemo(
+    () =>
+      FEATURED_THEME_IDS.map((id) => POSTER_THEMES.find((t) => t.id === id)).filter(
+        (t): t is PosterTheme => Boolean(t),
+      ),
+    [],
+  );
+
+  const recentThemes = useMemo(
+    () =>
+      (prefs.recentThemes ?? [])
+        .map((id) => POSTER_THEMES.find((t) => t.id === id))
+        .filter((t): t is PosterTheme => Boolean(t)),
+    [prefs.recentThemes],
+  );
+
+  const visibleThemes = useMemo(() => {
+    if (styleTab === 'featured') return featuredThemes;
+    if (styleTab === 'recent') return recentThemes;
+    if (styleTab === 'all') return POSTER_THEMES;
+    if (styleTab === 'saved') return [];
+    return POSTER_THEMES.filter((t) => t.category === styleTab);
+  }, [styleTab, featuredThemes, recentThemes]);
+
+  const handleSelectTheme = (themeId: PosterThemeId) => {
+    onChangePrefs((p) => {
+      const nextRecent = [themeId, ...(p.recentThemes ?? []).filter((id) => id !== themeId)].slice(
+        0,
+        8,
+      );
+      return {
+        ...p,
+        themeId,
+        recentThemes: nextRecent,
+        typography: {
+          ...p.typography,
+          ambientGradientId: 'theme',
+          background: {
+            ...p.typography.background,
+            mode: 'theme',
+            presetId: undefined,
+          },
+        },
+      };
+    });
+  };
+
+  const applyAtmospherePreset = (preset: AtmospherePreset) => {
+    onChangePrefs((p) => ({
+      ...p,
+      typography: {
+        ...p.typography,
+        lightOverlay: preset.lightOverlay,
+        paperTexture: preset.paperTexture,
+        cardSurface: preset.cardSurface,
+        highlightStyle: preset.highlightStyle,
+        cardElevation: preset.cardElevation,
+      },
+    }));
+  };
 
   const updateTypo = <K extends keyof PosterTypography>(
     key: K,
@@ -279,15 +331,65 @@ export function ControlPanel({
             </section>
 
             <section className="space-y-3">
-              <h3 className="text-[12px] font-semibold tracking-wide text-[#57506E]">
-                版式（{POSTER_THEMES.length} 款）
-              </h3>
+              <div className="flex items-center justify-between">
+                <h3 className="text-[12px] font-semibold tracking-wide text-[#57506E]">
+                  版式风格（共 {POSTER_THEMES.length} 款）
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStyleTab('saved');
+                    setSavingLookOpen(true);
+                    setImportingLookOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6D28D9] hover:underline"
+                >
+                  <BookmarkPlus size={11} />
+                  <span>收藏当前配方</span>
+                </button>
+              </div>
+
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setThemeCat('all')}
+                  onClick={() => setStyleTab('featured')}
                   className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                    themeCat === 'all'
+                    styleTab === 'featured'
+                      ? 'bg-[#181426] text-white shadow-2xs'
+                      : 'bg-[#F3F1FA] text-[#57506E] hover:bg-[#EAE6F6] hover:text-[#181426]'
+                  }`}
+                >
+                  精选 ({featuredThemes.length})
+                </button>
+                {recentThemes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setStyleTab('recent')}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                      styleTab === 'recent'
+                        ? 'bg-[#181426] text-white shadow-2xs'
+                        : 'bg-[#F3F1FA] text-[#57506E] hover:bg-[#EAE6F6] hover:text-[#181426]'
+                    }`}
+                  >
+                    近期 ({recentThemes.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setStyleTab('saved')}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                    styleTab === 'saved'
+                      ? 'bg-[#7C3AED] text-white shadow-2xs'
+                      : 'bg-[#F5F0FF] text-[#6D28D9] hover:bg-[#EDE9FE]'
+                  }`}
+                >
+                  我的配方 ({savedLooks.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStyleTab('all')}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                    styleTab === 'all'
                       ? 'bg-[#181426] text-white shadow-2xs'
                       : 'bg-[#F3F1FA] text-[#57506E] hover:bg-[#EAE6F6] hover:text-[#181426]'
                   }`}
@@ -298,9 +400,9 @@ export function ControlPanel({
                   <button
                     key={c.id}
                     type="button"
-                    onClick={() => setThemeCat(c.id)}
+                    onClick={() => setStyleTab(c.id)}
                     className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                      themeCat === c.id
+                      styleTab === c.id
                         ? 'bg-[#181426] text-white shadow-2xs'
                         : 'bg-[#F3F1FA] text-[#57506E] hover:bg-[#EAE6F6] hover:text-[#181426]'
                     }`}
@@ -310,72 +412,161 @@ export function ControlPanel({
                 ))}
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                {visibleThemes.map((th) => {
-                  const active = prefs.themeId === th.id;
-                  const swatchBg = getThemeSwatchBackground(th);
-                  return (
+              {styleTab === 'saved' ? (
+                <div className="space-y-2.5 rounded-2xl border border-[#ECE9F5] bg-[#FAF9FE] p-3">
+                  <div className="flex items-center gap-1.5">
                     <button
-                      key={th.id}
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        setSavingLookOpen((prev) => !prev);
+                        setImportingLookOpen(false);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#DDD6FE] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#6D28D9] transition hover:bg-[#F5F0FF]"
+                    >
+                      <BookmarkPlus size={11} />
+                      <span>收藏当前风格</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImportingLookOpen((prev) => !prev);
+                        setSavingLookOpen(false);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] transition hover:border-[#D4CEE6] hover:text-[#181426]"
+                    >
+                      <Download size={11} />
+                      <span>导入配方码</span>
+                    </button>
+                  </div>
+                  <SavedLooksBar
+                    looks={savedLooks}
+                    fonts={fonts}
+                    activeLookId={activeLookId}
+                    savingOpen={savingLookOpen}
+                    importingOpen={importingLookOpen}
+                    defaultName={activeTheme.name}
+                    onCloseSave={() => setSavingLookOpen(false)}
+                    onCloseImport={() => setImportingLookOpen(false)}
+                    onSaveCurrent={onSaveLook}
+                    onImportCode={onImportLookCode}
+                    onShareLook={onShareLook}
+                    onApplyLook={onApplyLook}
+                    onDeleteLook={onDeleteLook}
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    {visibleThemes.map((th) => {
+                      const active = prefs.themeId === th.id;
+                      return (
+                        <button
+                          key={th.id}
+                          type="button"
+                          onClick={() => handleSelectTheme(th.id)}
+                          className={`relative flex w-full items-center gap-2.5 rounded-xl border p-2 text-left transition ${
+                            active
+                              ? 'border-[#7C3AED] bg-[#F6F2FF] shadow-[0_6px_16px_-8px_rgba(124,58,237,0.32)] ring-1 ring-[#7C3AED]/20'
+                              : 'border-[#E6E3F0] bg-white hover:border-[#D4CEE6] hover:bg-[#F9F8FD]'
+                          }`}
+                        >
+                          {active && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#7C3AED] text-white"
+                            >
+                              <Check size={9} strokeWidth={3} />
+                            </span>
+                          )}
+                          <ThemeThumbnail theme={th} />
+                          <div className="min-w-0 pr-3">
+                            <p className="truncate text-[13px] font-semibold text-[#181426]">
+                              {th.name}
+                            </p>
+                            <p className="truncate text-[11px] text-[#8C85A3]">
+                              {th.styleTag}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {styleTab === 'featured' && (
+                    <button
+                      type="button"
+                      onClick={() => setStyleTab('all')}
+                      className="w-full rounded-xl border border-dashed border-[#DFD5FA] bg-[#FAF9FE] py-2 text-[11.5px] font-medium text-[#6D28D9] transition hover:border-[#7C3AED] hover:bg-[#F4F0FF]"
+                    >
+                      展开全部 {POSTER_THEMES.length} 款版式 →
+                    </button>
+                  )}
+                </>
+              )}
+
+              {activeTheme.layout === 'calendar' && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#ECE9F5] bg-[#FAF9FE] px-3 py-2 text-[11.5px]">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#57506E]">
+                    <CalendarDays size={13} className="text-[#7C3AED]" />
+                    <span>单向历刊头日期</span>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="date"
+                      value={prefs.author.customDate ?? formatTodayIso()}
+                      onChange={(e) =>
                         onChangePrefs((p) => ({
                           ...p,
-                          themeId: th.id as PosterThemeId,
-                          typography: {
-                            ...p.typography,
-                            ambientGradientId: 'theme',
-                            background: {
-                              ...p.typography.background,
-                              mode: 'theme',
-                              presetId: undefined,
-                            },
-                          },
+                          author: { ...p.author, customDate: e.target.value || undefined },
                         }))
                       }
-                      className={`relative flex w-full items-center gap-2.5 rounded-xl border p-2 text-left transition ${
+                      className="rounded-lg border border-[#E6E3F0] bg-white px-2 py-0.5 text-[11px] text-[#181426] outline-none focus:border-[#7C3AED]"
+                    />
+                    {prefs.author.customDate && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangePrefs((p) => ({
+                            ...p,
+                            author: { ...p.author, customDate: undefined },
+                          }))
+                        }
+                        className="rounded-md border border-[#E6E3F0] bg-white px-2 py-0.5 text-[10.5px] font-medium text-[#6D28D9] hover:border-[#C4B5FD]"
+                      >
+                        今天
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <section className="space-y-2 border-t border-[#ECE9F5] pt-3.5">
+              <div className="flex items-center justify-between">
+                <h3 className="inline-flex items-center gap-1.5 text-[12px] font-semibold tracking-wide text-[#57506E]">
+                  <Sun size={12} className="text-[#7C3AED]" />
+                  <span>一键质感氛围（自由叠加任意版式）</span>
+                </h3>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {ATMOSPHERE_PRESETS.map((preset) => {
+                  const active =
+                    prefs.typography.lightOverlay === preset.lightOverlay &&
+                    prefs.typography.paperTexture === preset.paperTexture &&
+                    prefs.typography.cardSurface === preset.cardSurface &&
+                    prefs.typography.highlightStyle === preset.highlightStyle &&
+                    prefs.typography.cardElevation === preset.cardElevation;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => applyAtmospherePreset(preset)}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                         active
-                          ? 'border-[#7C3AED] bg-[#F6F2FF] shadow-[0_6px_16px_-8px_rgba(124,58,237,0.32)] ring-1 ring-[#7C3AED]/20'
-                          : 'border-[#E6E3F0] bg-white hover:border-[#D4CEE6] hover:bg-[#F9F8FD]'
+                          ? 'border-[#7C3AED] bg-[#F5F0FF] font-semibold text-[#6D28D9]'
+                          : 'border-[#E6E3F0] bg-white text-[#57506E] hover:border-[#D4CEE6] hover:text-[#181426]'
                       }`}
                     >
-                      {active && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#7C3AED] text-white"
-                        >
-                          <Check size={9} strokeWidth={3} />
-                        </span>
-                      )}
-                      <span
-                        className="relative flex h-11 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-black/10 shadow-[0_4px_10px_-4px_rgba(24,20,38,0.22)]"
-                        style={{ background: swatchBg }}
-                      >
-                        {th.surface && (
-                          <span
-                            className="absolute inset-1 rounded-[3px] border border-black/5"
-                            style={{ background: th.surface }}
-                          />
-                        )}
-                        <span
-                          className="relative z-10 text-[12px] font-semibold"
-                          style={{ color: th.ink }}
-                        >
-                          {th.isVertical ? '文' : '字'}
-                        </span>
-                        <span
-                          className="absolute bottom-1 left-1.5 right-1.5 z-10 h-[2.5px] rounded-full"
-                          style={{ backgroundColor: th.accent }}
-                        />
-                      </span>
-                      <div className="min-w-0 pr-3">
-                        <p className="truncate text-[13px] font-semibold text-[#181426]">
-                          {th.name}
-                        </p>
-                        <p className="truncate text-[11px] text-[#8C85A3]">
-                          {th.styleTag}
-                        </p>
-                      </div>
+                      {preset.name}
                     </button>
                   );
                 })}
@@ -384,7 +575,7 @@ export function ControlPanel({
 
             <div className="space-y-2.5 border-t border-[#ECE9F5] pt-4">
               <h3 className="text-[12px] font-semibold tracking-wide text-[#57506E]">
-                高级设置
+                高级细节微调
               </h3>
               <BackgroundPicker
                 activeTheme={activeTheme}
@@ -412,51 +603,6 @@ export function ControlPanel({
                 onResetCraft={onResetCraft}
                 onAutoHighlight={onAutoHighlight}
               />
-
-              <DisclosureCard
-                title="我的配方"
-                status={savedLooks.length ? `${savedLooks.length} 个` : '收藏当前风格'}
-                defaultOpen={savedLooks.length > 0}
-              >
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSavingLookOpen((prev) => !prev);
-                      setImportingLookOpen(false);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC] hover:text-[#181426]"
-                  >
-                    <BookmarkPlus size={11} />
-                    <span>收藏当前</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setImportingLookOpen((prev) => !prev);
-                      setSavingLookOpen(false);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC] hover:text-[#181426]"
-                  >
-                    <Download size={11} />
-                    <span>导入配方码</span>
-                  </button>
-                </div>
-                <SavedLooksBar
-                  looks={savedLooks}
-                  activeLookId={activeLookId}
-                  savingOpen={savingLookOpen}
-                  importingOpen={importingLookOpen}
-                  defaultName={activeTheme.name}
-                  onCloseSave={() => setSavingLookOpen(false)}
-                  onCloseImport={() => setImportingLookOpen(false)}
-                  onSaveCurrent={onSaveLook}
-                  onImportCode={onImportLookCode}
-                  onShareLook={onShareLook}
-                  onApplyLook={onApplyLook}
-                  onDeleteLook={onDeleteLook}
-                />
-              </DisclosureCard>
             </div>
           </>
         )}
@@ -466,6 +612,8 @@ export function ControlPanel({
             fonts={fonts}
             selectedFontId={prefs.fontId}
             loadingFontId={loadingFontId}
+            fontScale={prefs.typography.fontScale}
+            onChangeFontScale={(s) => updateTypo('fontScale', s)}
             onSelectFont={onSelectFont}
             onImportFont={onImportFont}
             onDeleteCustomFont={onDeleteCustomFont}

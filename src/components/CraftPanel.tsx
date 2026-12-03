@@ -5,7 +5,7 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useState } from 'react';
-import { Ban, Pipette, RotateCcw, Sparkles } from 'lucide-react';
+import { Ban, Highlighter, Pipette, RotateCcw } from 'lucide-react';
 import type {
   DecorMarkStyle,
   FramePresentation,
@@ -222,7 +222,7 @@ export function CraftPanel({
               onClick={onAutoHighlight}
               className="inline-flex items-center gap-1 rounded-full bg-[#F5F0FF] px-2 py-0.5 text-[10px] font-semibold text-[#6D28D9] ring-1 ring-[#DDD6FE] transition hover:bg-[#EDE9FE]"
             >
-              <Sparkles size={10} />
+              <Highlighter size={10} />
               <span>智能划出金句</span>
             </button>
           )}

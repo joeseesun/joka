@@ -21,9 +21,15 @@ import {
   DEFAULT_TYPOGRAPHY,
   GRADIENT_BACKGROUNDS,
   POSTER_THEMES,
+  SCENE_BACKGROUNDS,
   SOLID_BACKGROUNDS,
   resolvePosterBackground,
 } from '../src/core/themes';
+import {
+  CURATED_LOOKBOOK_SHOWCASE,
+  generateLookbookBatch,
+} from '../src/core/lookbookGenerator';
+import { decodeRecipeCode, encodeRecipeCode } from '../src/core/recipeCode';
 import { mergePrefs } from '../src/lib/storage';
 
 describe('color math & gradient geometry', () => {
@@ -184,5 +190,88 @@ describe('contrast-adaptive theme resolution', () => {
     expect(resolved.dark).toBe(false);
     expect(getContrastRatio(resolved.ink, '#F7F4EC')).toBeGreaterThanOrEqual(7);
     expect(getContrastRatio(resolved.accent, '#F7F4EC')).toBeGreaterThanOrEqual(3.2);
+  });
+});
+
+describe('curated scene backgrounds & lookbook overlay discipline', () => {
+  it('provides 10 unique curated scene backgrounds with valid hex colors', () => {
+    expect(SCENE_BACKGROUNDS).toHaveLength(10);
+    const ids = new Set(SCENE_BACKGROUNDS.map((s) => s.id));
+    expect(ids.size).toBe(10);
+    for (const s of SCENE_BACKGROUNDS) {
+      expect(normalizeHex(s.bg)).not.toBeNull();
+      expect(normalizeHex(s.accent)).not.toBeNull();
+    }
+  });
+
+  it('resolves scene background polarity, migrates prefs, and round-trips recipe codes', () => {
+    const fallbackTheme = POSTER_THEMES[0]!;
+    const lightScene = resolvePosterBackground({
+      background: {
+        ...DEFAULT_BACKGROUND,
+        mode: 'scene',
+        presetId: 'swiss-grid',
+      },
+      ambientGradientId: 'theme',
+    });
+    expect(lightScene?.kind).toBe('scene');
+    expect(isBackgroundDark(lightScene!)).toBe(false);
+
+    const darkScene = resolvePosterBackground({
+      background: {
+        ...DEFAULT_BACKGROUND,
+        mode: 'scene',
+        presetId: 'cyber-horizon',
+      },
+      ambientGradientId: 'theme',
+    });
+    expect(darkScene?.kind).toBe('scene');
+    expect(isBackgroundDark(darkScene!)).toBe(true);
+
+    const merged = mergePrefs({
+      typography: {
+        ...DEFAULT_TYPOGRAPHY,
+        background: {
+          ...DEFAULT_BACKGROUND,
+          mode: 'scene',
+          presetId: 'ink-mountain',
+        },
+      },
+    });
+    expect(merged.typography.background.mode).toBe('scene');
+    expect(merged.typography.background.presetId).toBe('ink-mountain');
+
+    const encoded = encodeRecipeCode({
+      name: '远山',
+      themeId: fallbackTheme.id,
+      fontId: 'lxgw-wenkai',
+      ratioId: '3:4',
+      background: {
+        ...DEFAULT_BACKGROUND,
+        mode: 'scene',
+        presetId: 'ink-mountain',
+      },
+      highlightStyle: DEFAULT_TYPOGRAPHY.highlightStyle,
+      lightOverlay: 'none',
+      paddingPreset: 'normal',
+      align: 'left',
+      dropCap: false,
+    });
+    const decoded = decodeRecipeCode(encoded);
+    expect(decoded?.background.mode).toBe('scene');
+    expect(decoded?.background.presetId).toBe('ink-mountain');
+  });
+
+  it('excludes blinds from curated showcase and keeps it rare in lookbook generation', () => {
+    expect(CURATED_LOOKBOOK_SHOWCASE.every((r) => r.lightOverlay !== 'blinds')).toBe(true);
+    expect(CURATED_LOOKBOOK_SHOWCASE.some((r) => r.background.mode === 'scene')).toBe(true);
+
+    const batch = generateLookbookBatch({
+      filter: 'all',
+      batchSize: 60,
+      seed: 42,
+    });
+    const blindsCount = batch.filter((r) => r.lightOverlay === 'blinds').length;
+    expect(blindsCount).toBeLessThanOrEqual(8);
   });
 });

@@ -16,9 +16,10 @@ import {
   Languages,
   Lightbulb,
   List,
+  Maximize2,
+  Minimize2,
   Quote,
   Scissors,
-  Sparkles,
   Wand2,
 } from 'lucide-react';
 import type {
@@ -97,6 +98,7 @@ export function ContentTab({
 }: ContentTabProps) {
   const [moreSyntaxOpen, setMoreSyntaxOpen] = useState(false);
   const [sentencePickerOpen, setSentencePickerOpen] = useState(false);
+  const [editorExpanded, setEditorExpanded] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const highlightSentences = useMemo(
@@ -307,7 +309,7 @@ export function ContentTab({
                     : 'bg-white text-[#57506E] ring-[#E6E3F0] hover:bg-[#F9F8FD]'
                 }`}
               >
-                <Sparkles size={12} />
+                <Highlighter size={12} />
                 <span>点句划重点</span>
               </button>
               <button
@@ -382,16 +384,31 @@ export function ContentTab({
           </div>
         )}
 
-        <textarea
-          ref={textareaRef}
-          rows={9}
-          value={input.text}
-          onChange={(e) =>
-            onChangeInput((prev) => ({ ...prev, text: e.target.value }))
-          }
-          placeholder="直接输入或粘贴任意文字，支持 # 标题、**加粗**、==高亮==、> 引用、- 列表、=== 多图分页…"
-          className="w-full rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-3 text-[13px] leading-relaxed text-[#181426] outline-none transition focus:border-[#7C3AED] focus:bg-white focus:ring-2 focus:ring-[#7C3AED]/12"
-        />
+        <div className="space-y-1">
+          <textarea
+            ref={textareaRef}
+            rows={editorExpanded ? 16 : 9}
+            value={input.text}
+            onChange={(e) =>
+              onChangeInput((prev) => ({ ...prev, text: e.target.value }))
+            }
+            placeholder="直接输入或粘贴任意文字，支持 # 标题、**加粗**、==高亮==、> 引用、- 列表、=== 多图分页…"
+            className={`w-full resize-y rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-3 text-[13px] leading-relaxed text-[#181426] outline-none transition focus:border-[#7C3AED] focus:bg-white focus:ring-2 focus:ring-[#7C3AED]/12 ${
+              editorExpanded ? 'min-h-[340px]' : 'min-h-[180px]'
+            }`}
+          />
+          <div className="flex items-center justify-between px-0.5 text-[10.5px] text-[#8C85A3]">
+            <span>可拖拽右下角调整输入框高度</span>
+            <button
+              type="button"
+              onClick={() => setEditorExpanded((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[#57506E] transition hover:bg-[#F3F1FA] hover:text-[#6D28D9]"
+            >
+              {editorExpanded ? <Minimize2 size={10} /> : <Maximize2 size={10} />}
+              <span>{editorExpanded ? '收起高度' : '展开编辑区'}</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <AuthorPanel

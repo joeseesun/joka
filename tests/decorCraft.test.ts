@@ -13,7 +13,14 @@ import {
   resolveEffectiveDecorMark,
 } from '../src/core/decorMarks';
 import { decodeRecipeCode, encodeRecipeCode } from '../src/core/recipeCode';
+import { resolvePosterDate } from '../src/core/dateFormat';
+import { drawCalendarStage } from '../src/core/stageExtras';
 import { DEFAULT_BACKGROUND, INK_PRESETS, POSTER_THEMES } from '../src/core/themes';
+import { POSTER_FONTS } from '../src/core/fonts';
+import {
+  generateLookbookBatch,
+  recipeSignature,
+} from '../src/core/lookbookGenerator';
 import { mergePrefs } from '../src/lib/storage';
 
 function createMockCtx() {
@@ -218,5 +225,102 @@ describe('recipe code & storage migration for v0.3 craft fields', () => {
     expect(migrated.typography.cardElevation).toBe('soft');
     expect(migrated.typography.verticalAlign).toBe('center');
     expect(migrated.typography.slideNumberStyle).toBe('padded');
+  });
+
+  it('resolves local calendar dates without UTC drift and places calendar kickerY safely below masthead rule', () => {
+    const parsed = resolvePosterDate('2025-08-08');
+    expect(parsed.getFullYear()).toBe(2025);
+    expect(parsed.getMonth()).toBe(7);
+    expect(parsed.getDate()).toBe(8);
+    const fallback = new Date(2026, 11, 3, 10, 0, 0);
+    expect(resolvePosterDate('not-a-date', fallback).getDate()).toBe(3);
+
+    const ctx = {
+      ...createMockCtx(),
+      fillRect: vi.fn(),
+      fillText: vi.fn(),
+      stroke: vi.fn(),
+      fill: vi.fn(),
+      createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+    } as unknown as CanvasRenderingContext2D;
+    const calendarTheme = POSTER_THEMES.find((t) => t.id === 'calendar')!;
+    const frame = drawCalendarStage(
+      ctx,
+      1080,
+      1440,
+      calendarTheme,
+      false,
+      true,
+      false,
+      false,
+      'theme',
+      'soft',
+      '2025-08-08',
+    );
+    expect(frame.kickerY).toBeGreaterThan(220);
+    expect(frame.top).toBeGreaterThan(frame.kickerY);
+    const calls = (ctx.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
+    expect(calls).toContain('08');
+    expect(calls).toContain('2025 · AUG · FRI');
+  });
+
+  it('sanitizes customDate, recentThemes, and slideFontOverrides during preference merge', () => {
+    const merged = mergePrefs({
+      author: {
+        enabled: true,
+        name: 'Joe',
+        handle: '@vista8',
+        showDate: true,
+        customDate: '2026-12-03',
+        showReadingMeta: false,
+        sealText: '',
+        sealStyle: 'zhuwen',
+      },
+      // @ts-expect-error testing invalid theme id filtering
+      recentThemes: ['calendar', 'nonexistent', 'calendar', 'museum-gold'],
+      slideFontOverrides: {
+        0: 'noto-sans-sc',
+        [-1]: 'bad',
+      },
+    });
+    expect(merged.author.customDate).toBe('2026-12-03');
+    expect(merged.recentThemes).toEqual(['calendar', 'museum-gold']);
+    expect(merged.slideFontOverrides).toEqual({ 0: 'noto-sans-sc' });
+  });
+
+  it('composes fresh, harmonious 8-card lookbook batches across seeds and filters', () => {
+    const validThemeIds = new Set(POSTER_THEMES.map((t) => t.id));
+    const validFontIds = new Set(POSTER_FONTS.map((f) => f.id));
+
+    const batch0 = generateLookbookBatch({ filter: 'all', batchSize: 8, seed: 0 });
+    expect(batch0).toHaveLength(8);
+    expect(new Set(batch0.map((r) => r.id)).size).toBe(8);
+    for (const r of batch0) {
+      expect(validThemeIds.has(r.themeId)).toBe(true);
+      expect(validFontIds.has(r.fontId)).toBe(true);
+    }
+
+    const sigs0 = new Set(batch0.map(recipeSignature));
+    const batch1 = generateLookbookBatch({
+      filter: 'all',
+      batchSize: 8,
+      seed: 17,
+      previousSignatures: sigs0,
+    });
+    expect(batch1).toHaveLength(8);
+    expect(new Set(batch1.map((r) => r.themeId)).size).toBe(8);
+    expect(batch1.some((r) => !sigs0.has(recipeSignature(r)))).toBe(true);
+
+    const darkBatch = generateLookbookBatch({ filter: 'dark', batchSize: 8, seed: 42 });
+    expect(darkBatch).toHaveLength(8);
+    for (const r of darkBatch) {
+      expect(r.category).toBe('dark');
+    }
+
+    const minimalBatch = generateLookbookBatch({ filter: 'minimal', batchSize: 8, seed: 42 });
+    expect(minimalBatch).toHaveLength(8);
+    for (const r of minimalBatch) {
+      expect(r.category).toBe('minimal');
+    }
   });
 });

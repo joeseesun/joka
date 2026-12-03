@@ -127,7 +127,7 @@ func Grab(sys System) (Capture, error) {
 		return Capture{Text: ax, Source: src}, nil
 	}
 
-	// The user still holds the shortcut's ⌥⇧: a ⌘C sent now would arrive as ⌥⇧⌘C.
+	// Wait until the user releases capture modifiers (e.g. ⌥⌘): a ⌘C sent while held would misfire.
 	sys.WaitModifiersUp(modifierWait)
 	before := sys.ChangeCount()
 	clip := sys.Backup()

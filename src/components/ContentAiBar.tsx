@@ -5,7 +5,7 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useState } from 'react';
-import { History, Layers, Sparkles, Tag, Trash2 } from 'lucide-react';
+import { Feather, History, Layers, Tag, Trash2 } from 'lucide-react';
 import type { AiTaskMode } from '../lib/aiPrompts';
 import type { DraftSnapshot } from '../lib/draftHistory';
 
@@ -32,7 +32,7 @@ export function ContentAiBar({
           onClick={() => onOpenAiStudio('writeXhs')}
           className="inline-flex items-center gap-1 rounded-lg bg-[#7C3AED] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#6D28D9]"
         >
-          <Sparkles size={11} />
+          <Feather size={11} />
           <span>AI 写多图</span>
         </button>
         <button

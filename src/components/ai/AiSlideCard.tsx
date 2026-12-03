@@ -20,6 +20,7 @@ import {
   Check,
   Copy,
   CornerLeftUp,
+  Feather,
   GripVertical,
   Heading1,
   Heading2,
@@ -29,7 +30,6 @@ import {
   Quote,
   Scissors,
   Send,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import {
@@ -437,7 +437,7 @@ export function AiSlideCard({
                   : 'text-[#6D28D9] hover:bg-[#F4F0FF]'
               }`}
             >
-              <Sparkles size={12} />
+              <Feather size={12} />
             </button>
           </Tooltip>
 

@@ -26,6 +26,7 @@ interface UseStudioKeyboardOptions {
   onOpenLookbook: () => void;
   onRandomInspiration: () => void;
   onCycleTheme: (delta: -1 | 1) => void;
+  onToggleAlbumMode?: () => void;
   onCopy: () => void;
   onDownload: () => void;
   onDownloadAll: () => void;
@@ -45,6 +46,7 @@ export function useStudioKeyboard({
   onOpenLookbook,
   onRandomInspiration,
   onCycleTheme,
+  onToggleAlbumMode,
   onCopy,
   onDownload,
   onDownloadAll,
@@ -108,6 +110,14 @@ export function useStudioKeyboard({
         }
       }
 
+      if (!isEditable && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'g') {
+        if (onToggleAlbumMode) {
+          e.preventDefault();
+          onToggleAlbumMode();
+          return;
+        }
+      }
+
       const combo = comboOf(e);
       if (!combo) return;
       const matched = actionForCombo(combo, customShortcuts);
@@ -161,6 +171,7 @@ export function useStudioKeyboard({
     onOpenLookbook,
     onRandomInspiration,
     onCycleTheme,
+    onToggleAlbumMode,
     onCopy,
     onDownload,
     onDownloadAll,

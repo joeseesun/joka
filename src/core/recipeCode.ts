@@ -30,7 +30,7 @@ const RECIPE_PREFIX = 'INKCARD:v1:';
 
 const VALID_THEMES = new Set<string>(POSTER_THEMES.map((t) => t.id));
 const VALID_RATIOS = new Set<string>(POSTER_RATIOS.map((r) => r.id));
-const VALID_BG_MODES = new Set<BackgroundMode>(['theme', 'solid', 'gradient', 'mesh']);
+const VALID_BG_MODES = new Set<BackgroundMode>(['theme', 'solid', 'gradient', 'mesh', 'scene']);
 const VALID_HIGHLIGHTS = new Set<HighlightStyle>([
   'pill',
   'marker',

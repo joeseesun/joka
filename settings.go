@@ -18,8 +18,8 @@ import (
 	"github.com/egoist/mygo"
 )
 
-// DefaultShortcut is Joka's global capture accelerator, leaving ⌘⇧J/⌘⇧K free.
-const DefaultShortcut = "Alt+Shift+P"
+// DefaultShortcut is Joka's global capture accelerator (⌥⌘P on macOS).
+const DefaultShortcut = "Alt+CmdOrCtrl+P"
 
 // AIProviderConfig stores one AI provider or local CLI endpoint configuration without secrets.
 type AIProviderConfig struct {

@@ -17,6 +17,7 @@ import type {
 import {
   AMBIENT_GRADIENTS,
   GRADIENT_BACKGROUNDS,
+  SCENE_BACKGROUNDS,
   SOLID_BACKGROUNDS,
 } from '../core/themes';
 import { ColorPickerPopover } from './ui/ColorPickerPopover';
@@ -25,6 +26,7 @@ import { DisclosureCard } from './ui/DisclosureCard';
 type BrowseMode = Exclude<BackgroundMode, 'theme'>;
 
 const BROWSE_TABS: { id: BrowseMode; label: string }[] = [
+  { id: 'scene', label: '设计' },
   { id: 'solid', label: '纯色' },
   { id: 'gradient', label: '渐变' },
   { id: 'mesh', label: '流光' },
@@ -73,6 +75,12 @@ const CARD_ELEVATIONS: { id: CardElevation; label: string }[] = [
 
 function getActiveStatusLabel(bg: PosterBackground): string {
   if (bg.mode === 'theme') return '主题默认';
+  if (bg.mode === 'scene') {
+    const scene = bg.presetId
+      ? SCENE_BACKGROUNDS.find((s) => s.id === bg.presetId)
+      : undefined;
+    return scene ? `设计 · ${scene.name}` : '设计背景';
+  }
   if (bg.mode === 'solid') {
     const preset = bg.presetId
       ? SOLID_BACKGROUNDS.find((s) => s.id === bg.presetId)
@@ -164,7 +172,7 @@ export function BackgroundPicker({
       </div>
 
       {/* Mode Browsing Tabs (does not mutate active background until selection) */}
-      <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#F2F0F9] p-1">
+      <div className="grid grid-cols-4 gap-1 rounded-lg bg-[#F2F0F9] p-1">
         {BROWSE_TABS.map((t) => {
           const active = browseMode === t.id;
           return (
@@ -186,6 +194,63 @@ export function BackgroundPicker({
           );
         })}
       </div>
+
+      {browseMode === 'scene' && (
+        <div className="grid grid-cols-2 gap-1.5">
+          {SCENE_BACKGROUNDS.map((scene) => {
+            const active =
+              background.mode === 'scene' && background.presetId === scene.id;
+            return (
+              <button
+                key={scene.id}
+                type="button"
+                onMouseEnter={() => setHoverName(`${scene.name} · ${scene.tag}`)}
+                onMouseLeave={() => setHoverName(null)}
+                onClick={() => {
+                  setOpenPicker(null);
+                  onChangeBackground({
+                    ...background,
+                    mode: 'scene',
+                    presetId: scene.id,
+                  });
+                }}
+                className={`relative flex items-center gap-2 rounded-xl border p-1.5 text-left transition ${
+                  active
+                    ? 'border-[#7C3AED] bg-[#F5F0FF] ring-1 ring-[#7C3AED]/20'
+                    : 'border-[#E6E3F0] bg-white hover:border-[#D4CEE6]'
+                }`}
+              >
+                <span
+                  className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-black/10"
+                  style={{ backgroundColor: scene.bg }}
+                >
+                  <span
+                    className="absolute -top-1 -right-1 h-4 w-4 rounded-full opacity-75 blur-[2px]"
+                    style={{ backgroundColor: scene.accent }}
+                  />
+                  {scene.accent2 && (
+                    <span
+                      className="absolute -bottom-1 -left-1 h-3.5 w-3.5 rounded-full opacity-65 blur-[2px]"
+                      style={{ backgroundColor: scene.accent2 }}
+                    />
+                  )}
+                  {active && (
+                    <span className="relative z-10 flex h-4 w-4 items-center justify-center rounded-full bg-white/95 text-[#7C3AED] shadow-2xs">
+                      <Check size={10} strokeWidth={2.8} />
+                    </span>
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[11.5px] font-semibold text-[#181426]">
+                    {scene.name}
+                  </p>
+                  <p className="truncate text-[10px] text-[#8C85A3]">{scene.tag}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {browseMode === 'solid' && (
         <div className="space-y-2.5">

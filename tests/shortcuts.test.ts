@@ -13,6 +13,7 @@ import {
   isPlainCombo,
   prettyCombo,
 } from '../src/lib/shortcuts';
+import { prettyShortcut } from '../src/native/bridge';
 
 describe('studio shortcuts', () => {
   it('formats DOM KeyboardEvent combos across macOS and Windows', () => {
@@ -57,5 +58,11 @@ describe('studio shortcuts', () => {
     expect(actionForCombo('Mod+K')?.id).toBe('aiStudio');
     expect(isPlainCombo('G')).toBe(true);
     expect(isPlainCombo('Mod+K')).toBe(false);
+  });
+
+  it('formats global accelerators in Apple HIG canonical modifier order', () => {
+    expect(prettyShortcut('Alt+CmdOrCtrl+P')).toBe('⌥⌘P');
+    expect(prettyShortcut('CmdOrCtrl+Alt+P')).toBe('⌥⌘P');
+    expect(prettyShortcut('Control+Alt+Shift+CmdOrCtrl+K')).toBe('⌃⌥⇧⌘K');
   });
 });

@@ -5,7 +5,7 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useEffect } from 'react';
-import { HeartHandshake, Keyboard, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { Cpu, HeartHandshake, Keyboard, SlidersHorizontal, X } from 'lucide-react';
 import type { ExportFormat, UserPrefs } from '../../core/types';
 import type {
   AppInfo,
@@ -27,9 +27,9 @@ const NAV_ITEMS: {
   id: SettingsTabId;
   label: string;
   desc: string;
-  icon: typeof Sparkles;
+  icon: typeof Cpu;
 }[] = [
-  { id: 'ai', label: 'AI 模型', desc: '本机 Agent 与 API', icon: Sparkles },
+  { id: 'ai', label: 'AI 模型', desc: '本机 Agent 与 API', icon: Cpu },
   { id: 'shortcuts', label: '快捷键', desc: '全局划词与工作室', icon: Keyboard },
   { id: 'general', label: '通用设置', desc: '启动、导出与代理', icon: SlidersHorizontal },
   { id: 'about', label: '关于与支持', desc: '在线更新与赞赏', icon: HeartHandshake },
@@ -193,7 +193,7 @@ export function SettingsModal(props: SettingsModalProps) {
             {tab === 'shortcuts' && (
               <ShortcutSettingsPanel
                 nativeStatus={props.nativeStatus}
-                shortcutValue={props.nativeSettings.shortcut || 'Alt+Shift+P'}
+                shortcutValue={props.nativeSettings.shortcut || 'Alt+CmdOrCtrl+P'}
                 onSetGlobalShortcut={props.onSetGlobalShortcut}
                 customShortcuts={props.customShortcuts}
                 onSaveCustomShortcuts={props.onSaveCustomShortcuts}

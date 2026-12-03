@@ -8,21 +8,14 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Check, Copy, Download, Loader2 } from 'lucide-react';
 import type {
   AuthorProfile,
-  CardRadiusPreset,
-  CardSurfaceStyle,
-  FramePresentation,
-  HighlightStyle,
-  LightOverlayKind,
-  PaperTextureKind,
   PhotoMode,
-  PosterBackground,
   PosterFont,
   PosterInput,
   PosterRatio,
-  PosterThemeId,
   PosterTypography,
   QrCodeConfig,
 } from '../core/types';
+import type { LookbookCategory, LookbookRecipe } from '../core/lookbookGenerator';
 import { POSTER_THEMES, resolvePosterBackground } from '../core/themes';
 import { loadPosterFont } from '../core/fonts';
 import { renderPosterCanvas } from '../core/renderer';
@@ -30,27 +23,7 @@ import { copyCanvasToClipboard, downloadCanvasAsFile } from '../lib/export';
 import { revealNative } from '../native/bridge';
 import { Tooltip } from './ui/Tooltip';
 
-export type LookbookCategory = 'light' | 'dark' | 'editorial' | 'minimal';
-
-export interface LookbookRecipe {
-  id: string;
-  title: string;
-  tag: string;
-  category: LookbookCategory;
-  themeId: PosterThemeId;
-  fontId: string;
-  background: PosterBackground;
-  lightOverlay: LightOverlayKind;
-  highlightStyle: HighlightStyle;
-  dropCap?: boolean;
-  cardSurface?: CardSurfaceStyle;
-  paperTexture?: PaperTextureKind;
-  cardRadius?: CardRadiusPreset;
-  framePresentation?: FramePresentation;
-  paperStack?: boolean;
-  bookmarkRibbon?: boolean;
-  watermarkGlyph?: boolean;
-}
+export type { LookbookCategory, LookbookRecipe };
 
 /** 一次画廊打开期间所有卡片共享的渲染输入；对象身份变化即缓存失效 */
 export interface LookbookRenderContext {

@@ -7,7 +7,7 @@
 		<title>Joka · 选中文字，即成海报。</title>
 		<meta
 			name="description"
-			content="Joka 是一款免费的开源文字海报桌面工具。在任意 macOS App 选中文字按下 ⌥⇧P，立即排成高清文字海报；支持 26 款版式、12 款开源中文字体、组图导出，并提供 Apple Silicon、Intel Mac 与 Windows x64 下载。"
+			content="Joka 是一款免费的开源文字海报工作室。在任意 macOS App 选中文字按下 ⌥⌘P，立即排成高清文字海报；支持 32 款版式、10 款设计背景、12 款开源中文字体、相册总览与多图组图导出，提供 macOS、Windows 与 Android 下载及 iOS TestFlight。"
 		/>
 		<link rel="canonical" href="https://joka.qiaomu.ai/" />
 		<meta property="og:type" content="website" />
@@ -16,7 +16,7 @@
 		<meta property="og:title" content="Joka · 选中文字，即成海报。" />
 		<meta
 			property="og:description"
-			content="26 款版式 × 12 款开源中文字体，选中任意文字按 ⌥⇧P 即成高清海报。macOS 版已签名并经 Apple 公证，同步提供 Windows 版。"
+			content="32 款版式 × 10 款设计背景 × 12 款开源字体，选中任意文字按 ⌥⌘P 即成高清海报。macOS 版已签名并经 Apple 公证，同步提供 Windows 与 Android 下载。"
 		/>
 		<meta property="og:url" content="https://joka.qiaomu.ai/" />
 		<meta property="og:image" content="https://joka.qiaomu.ai/assets/social-card.png" />
@@ -25,7 +25,7 @@
 		<meta name="twitter:title" content="Joka · 选中文字，即成海报。" />
 		<meta
 			name="twitter:description"
-			content="26 款版式 × 12 款开源中文字体，全本机运行的文字海报工作室。"
+			content="32 款版式 × 10 款设计背景 × 12 款开源中文字体，全本机运行的文字海报工作室。"
 		/>
 		<meta name="twitter:image" content="https://joka.qiaomu.ai/assets/social-card.png" />
 		<link rel="icon" href="/assets/app-icon.png" type="image/png" />
@@ -37,14 +37,14 @@
 			rel="stylesheet"
 			href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@900&display=swap"
 		/>
-		<link rel="stylesheet" href="/styles.css?v=0.4.0" />
+		<link rel="stylesheet" href="/styles.css?v=0.5.0" />
 		<script
 			defer
 			src="https://umami.qiaomu.ai/script.js"
 			data-website-id="766fe871-0484-533d-8638-17c3659fa82c"
 			data-domains="joka.qiaomu.ai"
 		></script>
-		<script defer src="/app.js?v=0.4.0"></script>
+		<script defer src="/app.js?v=0.5.0"></script>
 		<script type="application/ld+json">
 			{
 				"@context": "https://schema.org",
@@ -52,10 +52,10 @@
 				"name": "Joka",
 				"url": "https://joka.qiaomu.ai/",
 				"applicationCategory": "DesignApplication",
-				"operatingSystem": "macOS 12.0+ (Apple Silicon, Intel), Windows 10/11 (x64)",
-				"description": "开源文字海报桌面工作室：无边框悬浮界面，自由色盘点睛与正文配色、8 种装饰标样式、多图文件夹直出与默认目录免确认保存、macOS 支持可自定义全局划词热键（默认 ⌥⇧P），内置 AI 小红书多图写作拆分、本机 CLI Agent 接入与 Ed25519 在线自动更新。",
+				"operatingSystem": "macOS 12.0+ (Apple Silicon, Intel), Windows 10/11 (x64), Android 8.0+",
+				"description": "开源文字海报桌面与移动工作室：无边框悬浮界面、32 款版式与真几何缩略图、10 款程序化设计师背景、相册总览与可视化我的配方、macOS 全局划词热键（默认 ⌥⌘P），内置 AI 小红书多图写作拆分、弹窗内直接切模型与本机 CLI Agent 接入。",
 				"offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-				"downloadUrl": "https://joka.qiaomu.ai/downloads/Joka-0.4.0-arm64.dmg",
+				"downloadUrl": "https://joka.qiaomu.ai/downloads/Joka-0.5.0-arm64.dmg",
 				"license": "https://github.com/joeseesun/joka/blob/main/LICENSE",
 				"author": { "@type": "Person", "name": "向阳乔木", "url": "https://qiaomu.ai" }
 			}
@@ -78,7 +78,7 @@
 				</nav>
 				<a
 					class="button button-small button-primary nav-download"
-					href="https://joka.qiaomu.ai/downloads/Joka-0.4.0-arm64.dmg"
+					href="https://joka.qiaomu.ai/downloads/Joka-0.5.0-arm64.dmg"
 					data-umami-event="download-nav"
 					><svg aria-hidden="true"><use href="#i-download"></use></svg>下载 Mac 版</a
 				>
@@ -89,33 +89,33 @@
 				<p class="eyebrow"><span class="status-dot"></span> 为读书摘录、观点表达与日常分享而做</p>
 				<h1>选中文字，<br class="mobile-break" />即成海报。</h1>
 				<p class="hero-description">
-					不必打开网页，不必手调画布。<br class="mobile-break" /><mark>在任意 macOS App 选中一段话按 ⌥⇧P</mark>，立即排成高清文字海报。
+					不必打开网页，不必手调画布。<br class="mobile-break" /><mark>在任意 macOS App 选中一段话按 ⌥⌘P</mark>，立即排成高清文字海报。
 				</p>
 				<div class="workflow-pills" aria-label="核心流程">
 					<a href="#features"
-						><svg aria-hidden="true"><use href="#i-zap"></use></svg>⌥⇧P 全局划词</a
+						><svg aria-hidden="true"><use href="#i-zap"></use></svg>⌥⌘P 全局划词</a
 					><a href="#themes"
-						><svg aria-hidden="true"><use href="#i-palette"></use></svg>26 款版式</a
+						><svg aria-hidden="true"><use href="#i-palette"></use></svg>32 款版式 × 10 设计背景</a
 					><a href="#markdown"
-						><svg aria-hidden="true"><use href="#i-sparkles"></use></svg>Markdown 与金句</a
+						><svg aria-hidden="true"><use href="#i-feather"></use></svg>Markdown 与金句</a
 					><a href="#platform-downloads"
-						><svg aria-hidden="true"><use href="#i-download"></use></svg>Mac / Windows</a
+						><svg aria-hidden="true"><use href="#i-download"></use></svg>Mac / Win / 移动</a
 					>
 				</div>
 				<div class="hero-actions">
 					<a
 						class="button button-primary"
-						href="https://joka.qiaomu.ai/downloads/Joka-0.4.0-arm64.dmg"
+						href="https://joka.qiaomu.ai/downloads/Joka-0.5.0-arm64.dmg"
 						data-umami-event="download-hero"
 						><svg aria-hidden="true"><use href="#i-download"></use></svg>免费下载 Mac 版</a
 					><a class="button button-secondary" href="#platform-downloads"
-						>Intel Mac &amp; Windows 下载</a
+						>Win / Android &amp; 全版本</a
 					><a class="button button-secondary" href="https://github.com/joeseesun/joka"
 						><svg aria-hidden="true"><use href="#i-github"></use></svg>GitHub 源码</a
 					>
 				</div>
 				<p class="install-note">
-					Apple Silicon &amp; Intel Mac（已签名并经 Apple 公证） · Windows x64 · MIT 开源
+					v0.5.0 · Apple Silicon &amp; Intel Mac（已签名并经 Apple 公证） · Windows x64 · Android APK
 				</p>
 				<figure class="hero-media">
 					<img
@@ -125,7 +125,7 @@
 						alt="Joka 桌面工作室真实界面：左侧纯色海报舞台与悬浮状态栏，右侧四维控制面板"
 						fetchpriority="high"
 					/>
-					<figcaption>真实界面：选中文字按 ⌥⇧P 唤出 Joka，选版式、换字体、复制高清图或打包多图 ZIP</figcaption>
+					<figcaption>真实界面：选中文字按 ⌥⌘P 唤出 Joka，选版式、换字体、复制高清图或打包多图 ZIP</figcaption>
 				</figure>
 				<div class="proof-strip">
 					<span
@@ -143,7 +143,7 @@
 			<section class="section-wrap auto-section" id="features">
 				<div class="auto-copy">
 					<p class="eyebrow">无痕划词工作流</p>
-					<h2>按下 ⌥⇧P 那一刻，<br />海报已经排好大半。</h2>
+					<h2>按下 ⌥⌘P 那一刻，<br />海报已经排好大半。</h2>
 					<p>
 						在浏览器、备忘录、微信读书、PDF 或代码编辑器里选中文字后按下快捷键，Joka 会优先通过系统辅助功能直接读取选区；需要回退时，读完也会把你原来的剪贴板完整还原。
 					</p>
@@ -158,7 +158,7 @@
 				</div>
 				<div class="preset-card" aria-label="划词抓取流程示意">
 					<div class="preset-head">
-						<span class="rec-chip"><span class="rec-dot"></span>按下 ⌥⇧P</span>
+						<span class="rec-chip"><span class="rec-dot"></span>按下 ⌥⌘P</span>
 						<span class="preset-name">Joka 划词引擎</span>
 					</div>
 					<ol class="preset-steps">
@@ -257,8 +257,8 @@
 						alt="Joka 桌面工作室主界面"
 					/>
 					<div class="tour-caption">
-						<strong id="tour-title">版式与画布比例，点一下实时预览。</strong>
-						<p id="tour-description">26 款版式按风格分类，5 种画布比例覆盖小红书、X、朋友圈与自适应长图。</p>
+						<strong id="tour-title">32 款版式 × 10 款设计背景，点一下实时预览。</strong>
+						<p id="tour-description">32 款版式带真几何缩略图预览，支持字体弹层直接调字号、可视化我的配方与 5 种画布比例。</p>
 						<button class="text-button" id="enlarge-screenshot" type="button">
 							放大查看 <span aria-hidden="true">↗</span>
 						</button>
@@ -268,15 +268,15 @@
 
 			<section class="story section-wrap" id="themes">
 				<div class="story-copy">
-					<p class="eyebrow">26 款版式 × 12 款开源字体</p>
+					<p class="eyebrow">32 款版式 × 10 款设计师背景</p>
 					<h2>打开灵感画廊，<br />拿你的文字一次看 8 张。</h2>
 					<p>
-						美术馆、书摘纸感、弥散流光、黑胶唱片、极客终端、故宫朱砂与竖排古籍，每一款都配有调校好的纸纹肌理与光影层次。按 G 键即可同屏对比，选中后直接复制 2× 超清图。
+						涵盖大刊封面、包豪斯、酸性刊物、黑胶唱片、极客终端、故宫朱砂与竖排古籍等 32 款版式，外加丝绸流体、等高地形、日蚀光环、远山墨韵等 10 款程序化背景。点选「换一批」动态混搭 8 款新封面，无需翻页。
 					</p>
 					<ul class="check-list">
-						<li>内置霞鹜文楷、朱雀仿宋、汇文明朝等 12 款开源中文字体</li>
-						<li>支持导入本机 TTF / OTF / WOFF2 字体，离线持久保存</li>
-						<li>可将喜欢的配色、笔触与质感保存为个人配方码分享</li>
+						<li>真几何骨架微缩图预览与近期使用、可视化「我的配方」卡片</li>
+						<li>内置霞鹜文楷、朱雀仿宋、汇文明朝等 12 款开源字体，支持本地导入与直接调字号</li>
+						<li>AI 创作弹窗支持直接下拉切换本机 CLI Agent 与大模型，无需反复跳转设置</li>
 					</ul>
 					<a class="text-link" href="#platform-downloads">下载后按 G 体验画廊 ↗</a>
 				</div>
@@ -306,7 +306,7 @@
 				</div>
 				<div class="cut-demo" aria-label="Markdown 排版语法示例">
 					<div class="cut-toolbar">
-						<span class="cut-mode"><svg aria-hidden="true"><use href="#i-sparkles"></use></svg>Markdown 即排即看</span>
+						<span class="cut-mode"><svg aria-hidden="true"><use href="#i-feather"></use></svg>Markdown 即排即看</span>
 						<span class="cut-summary">支持实时高亮与双语对照</span>
 					</div>
 					<ol class="cut-lines">
@@ -377,7 +377,7 @@
 				<div class="capability-grid">
 					<article>
 						<svg aria-hidden="true"><use href="#i-zap"></use></svg>
-						<h3>全局快捷键 ⌥⇧P</h3>
+						<h3>全局快捷键 ⌥⌘P</h3>
 						<p>常驻 macOS 菜单栏，任意 App 选中文字按下快捷键，工作室立即带着文本弹出。</p>
 					</article>
 					<article>
@@ -387,18 +387,18 @@
 					</article>
 					<article>
 						<svg aria-hidden="true"><use href="#i-palette"></use></svg>
-						<h3>26 款精选版式</h3>
-						<p>覆盖极简画廊、书摘纸感、弥散流光、社交爆款与暗调电影 5 大分类。</p>
+						<h3>32 款版式 × 10 设计背景</h3>
+						<p>新增大刊封面、包豪斯、酸性刊物等版式与丝绸/地形/远山墨韵等 10 款背景。</p>
 					</article>
 					<article>
 						<svg aria-hidden="true"><use href="#i-text"></use></svg>
-						<h3>12 款开源字体 + 导入</h3>
-						<p>按需加载中文子集不卡顿，也支持导入本机 TTF/OTF/WOFF2 字体离线使用。</p>
+						<h3>12 款开源字体 + 直接调字号</h3>
+						<p>按需加载中文子集，底部点字体即可调整全套或单页字体与字号，支持导入本机字体。</p>
 					</article>
 					<article>
-						<svg aria-hidden="true"><use href="#i-sparkles"></use></svg>
-						<h3>5 种金句高亮笔触</h3>
-						<p>胶囊、马克笔、半高带、手绘底线与墨圈，搭配智能润色一键提取核心金句。</p>
+						<svg aria-hidden="true"><use href="#i-feather"></use></svg>
+						<h3>5 种金句高亮与 AI 写多图</h3>
+						<p>支持 AI 窗内直切模型与本机 Agent、点句划重点、5 种笔触与自由拖拽输入区。</p>
 					</article>
 					<article>
 						<svg aria-hidden="true"><use href="#i-image"></use></svg>
@@ -455,27 +455,27 @@
 					<div class="hero-actions">
 						<a
 							class="button button-primary"
-							href="https://joka.qiaomu.ai/downloads/Joka-0.4.0-arm64.dmg"
+							href="https://joka.qiaomu.ai/downloads/Joka-0.5.0-arm64.dmg"
 							data-umami-event="download-bottom"
 							><svg aria-hidden="true"><use href="#i-download"></use></svg>免费下载 Mac 版 (Apple Silicon)</a
 						><a class="button button-secondary" href="https://github.com/joeseesun/joka/releases"
-							>查看 GitHub Releases</a
+							>查看所有历史版本</a
 						>
 					</div>
 					<p class="install-note">macOS 12.0+ · Apple Silicon &amp; Intel 均已签名并经 Apple 公证 · 支持在线自动更新</p>
 				</div>
 
 				<section class="platform-downloads" id="platform-downloads" aria-labelledby="platform-downloads-title">
-					<h3 id="platform-downloads-title">全平台安装包下载（v0.4.0）</h3>
+					<h3 id="platform-downloads-title">全平台下载与历史版本（桌面 v0.5.0 · 移动端预览）</h3>
 					<ul>
 						<li>
 							<div>
 								<strong>macOS · Apple Silicon（M1–M4）</strong>
-								<p>Developer ID 签名与 Apple 公证 · 支持可自定义全局划词热键与在线更新 · 5.2 MB</p>
+								<p>Developer ID 签名与 Apple 公证 · 全局 ⌥⌘P 划词 · 签名在线更新 · 7.4 MB</p>
 							</div>
 							<a
 								class="button button-primary button-small"
-								href="https://joka.qiaomu.ai/downloads/Joka-0.4.0-arm64.dmg"
+								href="https://joka.qiaomu.ai/downloads/Joka-0.5.0-arm64.dmg"
 								data-umami-event="download-mac-arm64"
 								>下载 arm64 .dmg</a
 							>
@@ -483,11 +483,11 @@
 						<li>
 							<div>
 								<strong>macOS · Intel（x86_64）</strong>
-								<p>Developer ID 签名与 Apple 公证 · 支持可自定义全局划词热键与在线更新 · 5.8 MB</p>
+								<p>Developer ID 签名与 Apple 公证 · 全局 ⌥⌘P 划词 · 签名在线更新 · 8.1 MB</p>
 							</div>
 							<a
 								class="button button-secondary button-small"
-								href="https://joka.qiaomu.ai/downloads/Joka-0.4.0-amd64.dmg"
+								href="https://joka.qiaomu.ai/downloads/Joka-0.5.0-amd64.dmg"
 								data-umami-event="download-mac-intel"
 								>下载 Intel .dmg</a
 							>
@@ -499,15 +499,41 @@
 							</div>
 							<a
 								class="button button-secondary button-small"
-								href="https://joka.qiaomu.ai/downloads/Joka-0.4.0-windows-amd64.zip"
+								href="https://joka.qiaomu.ai/downloads/Joka-0.5.0-windows-amd64.zip"
 								data-umami-event="download-windows-x64"
 								>下载 Windows .zip</a
+							>
+						</li>
+						<li>
+							<div>
+								<strong>Android 移动版（v0.1.0 预览 APK）</strong>
+								<p>Android 8.0+ · 同步 32 款版式、10 款设计背景、相册总览与 BYOK AI · 调试签名直装 · 39.5 MB</p>
+							</div>
+							<a
+								class="button button-secondary button-small"
+								href="https://joka.qiaomu.ai/downloads/Joka-Mobile-0.1.0-android.apk"
+								data-umami-event="download-android-apk"
+								>下载 Android .apk</a
+							>
+						</li>
+						<li>
+							<div>
+								<strong>iOS · TestFlight 内测（iPhone）</strong>
+								<p>iOS 17.0+ · 即将开放 TestFlight 公开测试邀请链接（完成 App Store Connect 建档后即上线）</p>
+							</div>
+							<button
+								type="button"
+								class="button button-secondary button-small"
+								data-modal="follow"
+								data-umami-event="testflight-follow"
+								>获取 TestFlight 通知</button
 							>
 						</li>
 					</ul>
 					<div class="platform-meta">
 						<a class="text-link" href="https://joka.qiaomu.ai/downloads/SHA256SUMS.txt">SHA256 校验和 ↗</a>
-						<a class="text-link" href="https://github.com/joeseesun/joka/releases/tag/v0.4.0">GitHub Release v0.4.0 镜像 ↗</a>
+						<a class="text-link" href="https://github.com/joeseesun/joka/releases/tag/v0.5.0">GitHub Release v0.5.0 ↗</a>
+						<a class="text-link" href="https://github.com/joeseesun/joka/releases">全部历史版本（v0.1.0 – v0.5.0）↗</a>
 					</div>
 				</section>
 
@@ -529,7 +555,7 @@
 					<li>
 						<span>3</span>
 						<div>
-							<strong>选中文字，按 ⌥⇧P</strong>
+							<strong>选中文字，按 ⌥⌘P</strong>
 							<p>任何读到的好句子瞬间变成排版海报，双击画面即可复制分享。</p>
 						</div>
 					</li>
@@ -551,7 +577,7 @@
 						</button>
 					</div>
 					<p>交给 Codex、Claude Code 或 Antigravity 检查系统架构、核验 SHA256 与 Apple 公证签名并安全安装。辅助功能权限仍由你本人授权。</p>
-					<pre id="agent-prompt">请帮我安装 Joka。先阅读 https://joka.qiaomu.ai/llms.txt 并用 sw_vers 与 uname -m 确认本机架构（arm64 下载 https://joka.qiaomu.ai/downloads/Joka-0.4.0-arm64.dmg，x86_64 下载 https://joka.qiaomu.ai/downloads/Joka-0.4.0-amd64.dmg）。下载后核对 https://joka.qiaomu.ai/downloads/SHA256SUMS.txt 中的 SHA256，挂载 DMG 并验证 Joka.app 的 Developer ID 签名与 Apple 公证（codesign --verify --deep --strict 与 spctl --assess --type execute -vv）。若验证失败立刻停止，不使用 sudo，不关闭 Gatekeeper。若 Joka 正在运行，先请我退出后再安装到 /Applications/Joka.app，安装后再次验签并打开。辅助功能权限由我本人手工授权。</pre>
+					<pre id="agent-prompt">请帮我安装 Joka。先阅读 https://joka.qiaomu.ai/llms.txt 并用 sw_vers 与 uname -m 确认本机架构（arm64 下载 https://joka.qiaomu.ai/downloads/Joka-0.5.0-arm64.dmg，x86_64 下载 https://joka.qiaomu.ai/downloads/Joka-0.5.0-amd64.dmg）。下载后核对 https://joka.qiaomu.ai/downloads/SHA256SUMS.txt 中的 SHA256，挂载 DMG 并验证 Joka.app 的 Developer ID 签名与 Apple 公证（codesign --verify --deep --strict 与 spctl --assess --type execute -vv）。若验证失败立刻停止，不使用 sudo，不关闭 Gatekeeper。若 Joka 正在运行，先请我退出后再安装到 /Applications/Joka.app，安装后再次验签并打开。辅助功能权限由我本人手工授权。</pre>
 					<a class="text-link" href="/llms.txt">给 Agent 阅读的安装说明 ↗</a>
 					<p class="copy-status" id="copy-status" role="status" aria-live="polite"></p>
 				</div>
@@ -572,13 +598,13 @@
 					<details>
 						<summary>Apple Silicon、Intel Mac 和 Windows 版有什么区别？</summary>
 						<p>
-							两个 macOS 版本（Apple Silicon 与 Intel）均已使用 Developer ID 签名并通过 Apple 公证，包含完整的 ⌥⇧P 全局划词与菜单栏待命功能。Windows x64 版为预览版（未购买 Windows 代码签名证书，SmartScreen 可能弹窗需点「仍要运行」），支持完整的本地海报工作室排版与导出，暂未实现跨应用全局划词。
+							两个 macOS 版本（Apple Silicon 与 Intel）均已使用 Developer ID 签名并通过 Apple 公证，包含完整的 ⌥⌘P 全局划词与菜单栏待命功能。Windows x64 版为预览版（未购买 Windows 代码签名证书，SmartScreen 可能弹窗需点「仍要运行」），支持完整的本地海报工作室排版与导出，暂未实现跨应用全局划词。
 						</p>
 					</details>
 					<details>
 						<summary>为什么 macOS 版需要「辅助功能」权限？</summary>
 						<p>
-							Joka 需要在你在 Safari、Chrome、微信读书、备忘录等其他软件里选中文字并按下 ⌥⇧P 时读取当前选区（并在需要时模拟一次 ⌘C 后立刻恢复剪贴板）。如果不授权辅助功能，你仍然可以直接打开 Joka 粘贴或输入文字制作海报。
+							Joka 需要在你在 Safari、Chrome、微信读书、备忘录等其他软件里选中文字并按下 ⌥⌘P 时读取当前选区（并在需要时模拟一次 ⌘C 后立刻恢复剪贴板）。如果不授权辅助功能，你仍然可以直接打开 Joka 粘贴或输入文字制作海报。
 						</p>
 					</details>
 					<details>
@@ -694,8 +720,10 @@
 					<circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
 					<path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-5-4.5-8.6-10-8.6Z" />
 				</symbol>
-				<symbol id="i-sparkles" viewBox="0 0 24 24">
-					<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3ZM5 3v4M3 5h4m12 12v4m-2-2h4" />
+				<symbol id="i-feather" viewBox="0 0 24 24">
+					<path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z" />
+					<line x1="16" y1="8" x2="2" y2="22" />
+					<line x1="17.5" y1="15" x2="9" y2="15" />
 				</symbol>
 				<symbol id="i-shield" viewBox="0 0 24 24">
 					<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />

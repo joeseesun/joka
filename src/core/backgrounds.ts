@@ -1,6 +1,6 @@
 /**
- * [INPUT]: depends on PaddingPreset, PosterRatio, PosterTheme, ResolvedBackground from ./types, color helpers from ./color, stagePrimitives, textures from ./textures, stageExtras from ./stageExtras, stageShowcase from ./stageShowcase
- * [OUTPUT]: re-exports ContentFrame & StagePaintOptions from ./stagePrimitives and exports drawPosterBackground stage painter for all 26 styles + solid/gradient/mesh/photo/transparent/showcase overrides
+ * [INPUT]: depends on PaddingPreset, PosterRatio, PosterTheme, ResolvedBackground from ./types, color helpers from ./color, stagePrimitives, textures from ./textures, stageExtras from ./stageExtras, stageShowcase from ./stageShowcase, stageEditorial from ./stageEditorial
+ * [OUTPUT]: re-exports ContentFrame & StagePaintOptions from ./stagePrimitives and exports drawPosterBackground stage painter for all 32 styles + solid/gradient/mesh/photo/transparent/showcase overrides
  * [POS]: visual stage painter inside core/, rendering tactile zero-brand backgrounds with elevation options and padding presets
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -47,6 +47,14 @@ import {
   paintStageBackdrop,
   resolveCardRadius,
 } from './stageShowcase';
+import {
+  drawAcidZineStage,
+  drawMagazineCoverStage,
+  drawMuseumGoldStage,
+  drawReceiptMemoStage,
+  drawSpotlightCardStage,
+  drawSwissPosterStage,
+} from './stageEditorial';
 
 export type { ContentFrame, StagePaintOptions } from './stagePrimitives';
 
@@ -548,6 +556,7 @@ export function drawPosterBackground(
       Boolean(stageOptions?.paperStack),
       radiusPreset,
       cardElevation,
+      stageOptions?.customDate,
     );
   } else if (layout === 'ticket') {
     frame = drawTicketStage(
@@ -610,6 +619,73 @@ export function drawPosterBackground(
       isWide,
       stageShowDecor,
       backdropIsDark,
+      Boolean(stageOptions?.paperStack),
+      radiusPreset,
+      cardElevation,
+    );
+  } else if (layout === 'magazine-cover') {
+    frame = drawMagazineCoverStage(
+      ctx,
+      W,
+      H,
+      theme,
+      isWide,
+      stageShowDecor,
+      backdropIsDark,
+      Boolean(stageOptions?.paperStack),
+      radiusPreset,
+      cardElevation,
+      stageOptions?.customDate,
+    );
+  } else if (layout === 'swiss-poster') {
+    frame = drawSwissPosterStage(
+      ctx,
+      W,
+      H,
+      theme,
+      isWide,
+      stageShowDecor,
+      backdropIsDark,
+      Boolean(stageOptions?.paperStack),
+      radiusPreset,
+      cardElevation,
+    );
+  } else if (layout === 'acid-zine') {
+    frame = drawAcidZineStage(
+      ctx,
+      W,
+      H,
+      theme,
+      isWide,
+      stageShowDecor,
+      backdropIsDark,
+      Boolean(stageOptions?.paperStack),
+      radiusPreset,
+    );
+  } else if (layout === 'receipt-memo') {
+    frame = drawReceiptMemoStage(
+      ctx,
+      W,
+      H,
+      theme,
+      isWide,
+      stageShowDecor,
+      backdropIsDark,
+      Boolean(stageOptions?.paperStack),
+      radiusPreset,
+      cardElevation,
+      stageOptions?.customDate,
+    );
+  } else if (layout === 'museum-gold') {
+    frame = drawMuseumGoldStage(ctx, W, H, theme, isWide, stageShowDecor);
+  } else if (layout === 'spotlight-card') {
+    frame = drawSpotlightCardStage(
+      ctx,
+      W,
+      H,
+      theme,
+      isWide,
+      stageShowDecor,
       Boolean(stageOptions?.paperStack),
       radiusPreset,
       cardElevation,

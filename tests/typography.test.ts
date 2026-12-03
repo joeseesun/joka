@@ -20,7 +20,9 @@ import {
 } from '../src/core/fonts';
 import {
   AMBIENT_GRADIENTS,
+  ATMOSPHERE_PRESETS,
   DEFAULT_PREFS,
+  FEATURED_THEME_IDS,
   POSTER_RATIOS,
   POSTER_THEMES,
   SAMPLE_POSTER_INPUT,
@@ -125,9 +127,24 @@ describe('pure defaults, themes, and fonts invariants', () => {
     expect(SAMPLE_POSTER_INPUT.text).not.toMatch(/inkcard|http|\.com/i);
   });
 
-  it('provides 26 unique themes, 8 ambient gradients, 5 categories, and 5 ratios', () => {
-    expect(POSTER_THEMES).toHaveLength(26);
-    expect(new Set(POSTER_THEMES.map((t) => t.id)).size).toBe(26);
+  it('provides 32 unique themes, 8 featured themes, 5 atmospheres, 8 ambient gradients, 5 categories, and 5 ratios', () => {
+    expect(POSTER_THEMES).toHaveLength(32);
+    expect(new Set(POSTER_THEMES.map((t) => t.id)).size).toBe(32);
+    expect(FEATURED_THEME_IDS).toHaveLength(8);
+    for (const fid of FEATURED_THEME_IDS) {
+      expect(POSTER_THEMES.some((t) => t.id === fid)).toBe(true);
+    }
+    for (const id of [
+      'magazine-cover',
+      'swiss-poster',
+      'acid-zine',
+      'receipt-memo',
+      'museum-gold',
+      'spotlight-card',
+    ]) {
+      expect(POSTER_THEMES.some((t) => t.id === id)).toBe(true);
+    }
+    expect(ATMOSPHERE_PRESETS).toHaveLength(5);
     expect(AMBIENT_GRADIENTS).toHaveLength(8);
     expect(THEME_CATEGORIES).toHaveLength(5);
     for (const cat of THEME_CATEGORIES) {

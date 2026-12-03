@@ -15,6 +15,11 @@ import type {
   ResolvedBackground,
   UserPrefs,
 } from '../core/types';
+import {
+  POSTER_FONTS,
+  loadPosterFont,
+  resolveSlideFont,
+} from '../core/fonts';
 import { renderPosterCanvas } from '../core/renderer';
 import {
   copyCanvasToClipboard,
@@ -31,6 +36,7 @@ function fileNameOf(path: string): string {
 export function usePosterExport({
   canvasRef,
   resolvedFontRef,
+  fonts,
   input,
   slides,
   activeSlide,
@@ -46,6 +52,7 @@ export function usePosterExport({
 }: {
   canvasRef: MutableRefObject<HTMLCanvasElement | null>;
   resolvedFontRef: MutableRefObject<PosterFont>;
+  fonts?: PosterFont[];
   input: PosterInput;
   slides: PosterSlide[];
   activeSlide: PosterSlide;
@@ -124,13 +131,31 @@ export function usePosterExport({
     setExportingAll(true);
     try {
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-      const font = resolvedFontRef.current;
+      const fontCatalog = fonts && fonts.length > 0 ? fonts : POSTER_FONTS;
+      const sampleText = [input.text, input.attribution, input.kicker].join(' ');
+      const slideFonts = await Promise.all(
+        slides.map(async (sl) => {
+          const targetFont = resolveSlideFont(
+            fontCatalog,
+            prefs.fontId,
+            prefs.slideFontOverrides,
+            sl.index,
+          );
+          if (!targetFont.sources?.length) return targetFont;
+          const loadedFamily = await loadPosterFont(targetFont, sampleText);
+          if (loadedFamily) return { ...targetFont, family: loadedFamily };
+          return {
+            ...targetFont,
+            family: targetFont.sans ? 'PingFang SC' : 'Songti SC',
+          };
+        }),
+      );
       const canvases = slides.map(
-        (sl) =>
+        (sl, idx) =>
           renderPosterCanvas(
             { ...input, text: sl.text },
             activeTheme,
-            font,
+            slideFonts[idx] ?? resolvedFontRef.current,
             activeRatio,
             prefs.typography,
             {
@@ -164,10 +189,13 @@ export function usePosterExport({
     }
   }, [
     slides,
+    fonts,
     resolvedFontRef,
     input,
     activeTheme,
     activeRatio,
+    prefs.fontId,
+    prefs.slideFontOverrides,
     prefs.typography,
     prefs.author,
     prefs.qrCode,

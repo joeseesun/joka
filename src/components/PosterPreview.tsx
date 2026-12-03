@@ -8,16 +8,30 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Bookmark,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Heart,
   ImagePlus,
   Layers,
+  LayoutGrid,
   Loader2,
   MessageCircle,
   MoveVertical,
   Smartphone,
 } from 'lucide-react';
+import type {
+  PhotoMode,
+  PosterFont,
+  PosterInput,
+  PosterRatio,
+  PosterSlide,
+  PosterTheme,
+  ResolvedBackground,
+  UserPrefs,
+} from '../core/types';
+import { QuickFontPopover } from './QuickFontPopover';
+import { SlideAlbumView } from './SlideAlbumView';
 
 interface PosterPreviewProps {
   previewUrl: string | null;
@@ -25,13 +39,38 @@ interface PosterPreviewProps {
   pixelHeight: number;
   fontBusy: boolean;
   fontName: string;
+  fonts: PosterFont[];
+  globalFontId: string;
+  activeSlideFontId: string;
+  hasSlideFontOverride: boolean;
+  loadingFontId: string | null;
   truncated: boolean;
   slideIndex: number;
   slideTotal: number;
   isCoverSlide?: boolean;
+  albumMode: boolean;
+  slides: PosterSlide[];
+  input: PosterInput;
+  prefs: UserPrefs;
+  activeTheme: PosterTheme;
+  activeRatio: PosterRatio;
+  resolvedBackground: ResolvedBackground | null;
+  avatarImage: HTMLImageElement | null;
+  photoImage: HTMLImageElement | null;
+  qrImage: HTMLImageElement | null;
+  photoMode: PhotoMode;
   onPrevSlide: () => void;
   onNextSlide: () => void;
   onSelectSlide: (index: number) => void;
+  onToggleAlbumMode: () => void;
+  onSelectAllFonts: (fontId: string) => void;
+  onSelectSlideFont: (slideIndex: number, fontId: string) => void;
+  onClearSlideFont: (slideIndex: number) => void;
+  onChangeFontScale: (scale: number) => void;
+  onEditSlideText: (slideIndex: number, nextText: string) => void;
+  onDeleteSlide: (slideIndex: number) => void;
+  onMoveSlide: (from: number, to: number) => void;
+  onAddSlide: () => void;
   onSwitchAutoRatio: () => void;
   onSwitchCarouselMode: () => void;
   onDropImageFile: (file: File) => void;
@@ -44,13 +83,38 @@ export function PosterPreview({
   pixelHeight,
   fontBusy,
   fontName,
+  fonts,
+  globalFontId,
+  activeSlideFontId,
+  hasSlideFontOverride,
+  loadingFontId,
   truncated,
   slideIndex,
   slideTotal,
   isCoverSlide = false,
+  albumMode,
+  slides,
+  input,
+  prefs,
+  activeTheme,
+  activeRatio,
+  resolvedBackground,
+  avatarImage,
+  photoImage,
+  qrImage,
+  photoMode,
   onPrevSlide,
   onNextSlide,
   onSelectSlide,
+  onToggleAlbumMode,
+  onSelectAllFonts,
+  onSelectSlideFont,
+  onClearSlideFont,
+  onChangeFontScale,
+  onEditSlideText,
+  onDeleteSlide,
+  onMoveSlide,
+  onAddSlide,
   onSwitchAutoRatio,
   onSwitchCarouselMode,
   onDropImageFile,
@@ -58,6 +122,7 @@ export function PosterPreview({
 }: PosterPreviewProps) {
   const [dragging, setDragging] = useState(false);
   const [feedMode, setFeedMode] = useState(false);
+  const [fontPopoverOpen, setFontPopoverOpen] = useState(false);
   const [copyPulse, setCopyPulse] = useState(false);
   const pulseTimerRef = useRef<number | null>(null);
 
@@ -110,100 +175,127 @@ export function PosterPreview({
       )}
 
       <div className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-auto">
-        {slideTotal > 1 && (
-          <button
-            type="button"
-            aria-label="上一张"
-            disabled={slideIndex <= 0}
-            onClick={onPrevSlide}
-            className="absolute left-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/90 bg-white/90 text-[#181426] shadow-[0_8px_20px_-6px_rgba(45,29,88,0.18)] backdrop-blur-md transition hover:bg-white hover:ring-1 hover:ring-[#7C3AED]/30 disabled:opacity-30"
-          >
-            <ChevronLeft size={16} />
-          </button>
-        )}
-
-        {previewUrl ? (
-          feedMode ? (
-            <div className="my-auto w-full max-w-[330px] overflow-hidden rounded-2xl border border-[#E6E3F0] bg-white shadow-[0_24px_56px_-16px_rgba(45,29,88,0.24)]">
-              <div className="flex items-center gap-2 px-3 py-2.5">
-                <span className="h-6 w-6 rounded-full bg-[#7C3AED]" />
-                <span className="text-[12px] font-semibold text-[#181426]">
-                  信息流预览
-                </span>
-                <span className="ml-auto rounded-full bg-[#F5F4FA] px-2 py-0.5 text-[10px] font-medium text-[#57506E]">
-                  双击复制
-                </span>
-              </div>
-              <div className="bg-[#F8F7FC]">
-                <img
-                  src={previewUrl}
-                  alt="信息流预览图"
-                  onDoubleClick={handleImgDoubleClick}
-                  className={`max-h-[calc(100vh-310px)] w-full cursor-pointer object-contain transition-transform duration-200 ${
-                    copyPulse ? 'scale-[0.98]' : 'scale-100'
-                  }`}
-                />
-              </div>
-              <div className="flex items-center justify-between px-3.5 py-2.5 text-[#57506E]">
-                <div className="flex items-center gap-3.5">
-                  <span className="inline-flex items-center gap-1 text-[11px]">
-                    <Heart size={13} />
-                    <span>128</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[11px]">
-                    <MessageCircle size={13} />
-                    <span>24</span>
-                  </span>
-                </div>
-                <Bookmark size={13} />
-              </div>
-            </div>
-          ) : (
-            <div className="group relative my-auto flex max-h-full max-w-full items-center justify-center">
-              <img
-                src={previewUrl}
-                alt="文字海报预览"
-                onDoubleClick={handleImgDoubleClick}
-                className={`max-h-[calc(100vh-195px)] w-auto max-w-full cursor-pointer rounded-xl object-contain shadow-[0_26px_64px_-18px_rgba(32,20,68,0.28),0_4px_16px_-4px_rgba(32,20,68,0.10)] ring-1 ring-[#181426]/6 transition-transform duration-200 ${
-                  copyPulse ? 'scale-[0.985]' : 'scale-100'
-                }`}
-              />
-              <span
-                className={`pointer-events-none absolute bottom-3 right-3 rounded-full bg-[#1B1530]/80 px-2.5 py-0.5 text-[10px] font-medium text-white shadow-sm ring-1 ring-white/15 backdrop-blur-md transition-opacity duration-150 ${
-                  copyPulse ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'
-                }`}
-              >
-                双击复制
-              </span>
-              {copyPulse && (
-                <span className="pointer-events-none absolute inline-flex items-center gap-1.5 rounded-full bg-[#1B1530]/92 px-3.5 py-1.5 text-[12px] font-semibold text-white shadow-xl ring-1 ring-white/15 backdrop-blur-md">
-                  <Check size={13} className="text-[#02CBDA]" />
-                  <span>已复制</span>
-                </span>
-              )}
-            </div>
-          )
+        {albumMode ? (
+          <SlideAlbumView
+            slides={slides}
+            activeIndex={slideIndex}
+            input={input}
+            prefs={prefs}
+            fonts={fonts}
+            activeTheme={activeTheme}
+            activeRatio={activeRatio}
+            resolvedBackground={resolvedBackground}
+            avatarImage={avatarImage}
+            photoImage={photoImage}
+            qrImage={qrImage}
+            photoMode={photoMode}
+            onSelectSlide={(idx) => {
+              onSelectSlide(idx);
+              onToggleAlbumMode();
+            }}
+            onEditSlideText={onEditSlideText}
+            onDeleteSlide={onDeleteSlide}
+            onMoveSlide={onMoveSlide}
+            onAddSlide={onAddSlide}
+          />
         ) : (
-          <div className="flex items-center gap-2 text-sm text-[#57506E]">
-            <Loader2 size={16} className="animate-spin text-[#7C3AED]" />
-            <span>正在排版渲染…</span>
-          </div>
-        )}
+          <>
+            {slideTotal > 1 && (
+              <button
+                type="button"
+                aria-label="上一张"
+                disabled={slideIndex <= 0}
+                onClick={onPrevSlide}
+                className="absolute left-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/90 bg-white/90 text-[#181426] shadow-[0_8px_20px_-6px_rgba(45,29,88,0.18)] backdrop-blur-md transition hover:bg-white hover:ring-1 hover:ring-[#7C3AED]/30 disabled:opacity-30"
+              >
+                <ChevronLeft size={16} />
+              </button>
+            )}
 
-        {slideTotal > 1 && (
-          <button
-            type="button"
-            aria-label="下一张"
-            disabled={slideIndex >= slideTotal - 1}
-            onClick={onNextSlide}
-            className="absolute right-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/90 bg-white/90 text-[#181426] shadow-[0_8px_20px_-6px_rgba(45,29,88,0.18)] backdrop-blur-md transition hover:bg-white hover:ring-1 hover:ring-[#7C3AED]/30 disabled:opacity-30"
-          >
-            <ChevronRight size={16} />
-          </button>
+            {previewUrl ? (
+              feedMode ? (
+                <div className="my-auto w-full max-w-[330px] overflow-hidden rounded-2xl border border-[#E6E3F0] bg-white shadow-[0_24px_56px_-16px_rgba(45,29,88,0.24)]">
+                  <div className="flex items-center gap-2 px-3 py-2.5">
+                    <span className="h-6 w-6 rounded-full bg-[#7C3AED]" />
+                    <span className="text-[12px] font-semibold text-[#181426]">
+                      信息流预览
+                    </span>
+                    <span className="ml-auto rounded-full bg-[#F5F4FA] px-2 py-0.5 text-[10px] font-medium text-[#57506E]">
+                      双击复制
+                    </span>
+                  </div>
+                  <div className="bg-[#F8F7FC]">
+                    <img
+                      src={previewUrl}
+                      alt="信息流预览图"
+                      onDoubleClick={handleImgDoubleClick}
+                      className={`max-h-[calc(100vh-310px)] w-full cursor-pointer object-contain transition-transform duration-200 ${
+                        copyPulse ? 'scale-[0.98]' : 'scale-100'
+                      }`}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between px-3.5 py-2.5 text-[#57506E]">
+                    <div className="flex items-center gap-3.5">
+                      <span className="inline-flex items-center gap-1 text-[11px]">
+                        <Heart size={13} />
+                        <span>128</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[11px]">
+                        <MessageCircle size={13} />
+                        <span>24</span>
+                      </span>
+                    </div>
+                    <Bookmark size={13} />
+                  </div>
+                </div>
+              ) : (
+                <div className="group relative my-auto flex max-h-full max-w-full items-center justify-center">
+                  <img
+                    src={previewUrl}
+                    alt="文字海报预览"
+                    onDoubleClick={handleImgDoubleClick}
+                    className={`max-h-[calc(100vh-195px)] w-auto max-w-full cursor-pointer rounded-xl object-contain shadow-[0_26px_64px_-18px_rgba(32,20,68,0.28),0_4px_16px_-4px_rgba(32,20,68,0.10)] ring-1 ring-[#181426]/6 transition-transform duration-200 ${
+                      copyPulse ? 'scale-[0.985]' : 'scale-100'
+                    }`}
+                  />
+                  <span
+                    className={`pointer-events-none absolute bottom-3 right-3 rounded-full bg-[#1B1530]/80 px-2.5 py-0.5 text-[10px] font-medium text-white shadow-sm ring-1 ring-white/15 backdrop-blur-md transition-opacity duration-150 ${
+                      copyPulse ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'
+                    }`}
+                  >
+                    双击复制
+                  </span>
+                  {copyPulse && (
+                    <span className="pointer-events-none absolute inline-flex items-center gap-1.5 rounded-full bg-[#1B1530]/92 px-3.5 py-1.5 text-[12px] font-semibold text-white shadow-xl ring-1 ring-white/15 backdrop-blur-md">
+                      <Check size={13} className="text-[#02CBDA]" />
+                      <span>已复制</span>
+                    </span>
+                  )}
+                </div>
+              )
+            ) : (
+              <div className="flex items-center gap-2 text-sm text-[#57506E]">
+                <Loader2 size={16} className="animate-spin text-[#7C3AED]" />
+                <span>正在排版渲染…</span>
+              </div>
+            )}
+
+            {slideTotal > 1 && (
+              <button
+                type="button"
+                aria-label="下一张"
+                disabled={slideIndex >= slideTotal - 1}
+                onClick={onNextSlide}
+                className="absolute right-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/90 bg-white/90 text-[#181426] shadow-[0_8px_20px_-6px_rgba(45,29,88,0.18)] backdrop-blur-md transition hover:bg-white hover:ring-1 hover:ring-[#7C3AED]/30 disabled:opacity-30"
+              >
+                <ChevronRight size={16} />
+              </button>
+            )}
+          </>
         )}
       </div>
 
-      {slideTotal > 1 && (
+      {!albumMode && slideTotal > 1 && (
         <div className="mt-2 flex items-center gap-1.5">
           {Array.from({ length: slideTotal }).map((_, idx) => (
             <button
@@ -222,7 +314,27 @@ export function PosterPreview({
       )}
 
       {/* 底部悬浮毛玻璃 HUD Dock */}
-      <div className="mt-2.5 flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-white/85 bg-white/85 px-2.5 py-1.5 text-[11px] text-[#57506E] shadow-[0_10px_28px_-10px_rgba(45,29,88,0.16)] backdrop-blur-xl">
+      <div className="relative mt-2.5 flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-white/85 bg-white/85 px-2.5 py-1.5 text-[11px] text-[#57506E] shadow-[0_10px_28px_-10px_rgba(45,29,88,0.16)] backdrop-blur-xl">
+        {fontPopoverOpen && (
+          <div className="absolute bottom-full left-1/2 z-30 mb-2 -translate-x-1/2">
+            <QuickFontPopover
+              open={fontPopoverOpen}
+              fonts={fonts}
+              globalFontId={globalFontId}
+              activeSlideFontId={activeSlideFontId}
+              slideIndex={slideIndex}
+              slideTotal={slideTotal}
+              hasOverride={hasSlideFontOverride}
+              loadingFontId={loadingFontId}
+              fontScale={prefs.typography.fontScale}
+              onChangeFontScale={onChangeFontScale}
+              onClose={() => setFontPopoverOpen(false)}
+              onSelectAll={onSelectAllFonts}
+              onSelectSingle={onSelectSlideFont}
+              onResetSingle={onClearSlideFont}
+            />
+          </div>
+        )}
         {slideTotal > 1 && (
           <span className="rounded-full bg-[#181426] px-2.5 py-0.5 font-semibold text-white">
             {isCoverSlide && slideIndex === 0
@@ -235,29 +347,57 @@ export function PosterPreview({
             {pixelWidth} × {pixelHeight}
           </span>
         )}
-        <span className="rounded-full bg-[#F5F4FA] px-2.5 py-0.5 font-medium text-[#57506E] ring-1 ring-[#E6E3F0]">
+        <button
+          type="button"
+          onClick={() => setFontPopoverOpen((v) => !v)}
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ring-1 transition ${
+            fontPopoverOpen || hasSlideFontOverride
+              ? 'bg-[#F5F0FF] text-[#6D28D9] ring-[#DDD6FE]'
+              : 'bg-[#F5F4FA] text-[#57506E] ring-[#E6E3F0] hover:bg-white hover:text-[#181426]'
+          }`}
+        >
           {fontBusy ? (
             <span className="inline-flex items-center gap-1 text-[#7C3AED]">
               <Loader2 size={11} className="animate-spin" />
-              正在按需加载「{fontName}」字形…
+              正在加载「{fontName}」…
             </span>
           ) : (
-            `字体：${fontName}`
+            <>
+              <span>
+                字体：{fontName}
+                {hasSlideFontOverride && slideTotal > 1 ? '（单页）' : ''}
+              </span>
+              <ChevronDown size={11} className="opacity-70" />
+            </>
           )}
-        </span>
+        </button>
+        {!albumMode && (
+          <button
+            type="button"
+            onClick={() => setFeedMode((f) => !f)}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ring-1 transition ${
+              feedMode
+                ? 'bg-[#181426] text-white ring-[#181426]'
+                : 'bg-white text-[#57506E] ring-[#E6E3F0] hover:bg-[#F7F6FC] hover:text-[#181426]'
+            }`}
+          >
+            <Smartphone size={11} />
+            <span>{feedMode ? '退出信息流' : '信息流预览'}</span>
+          </button>
+        )}
         <button
           type="button"
-          onClick={() => setFeedMode((f) => !f)}
+          onClick={onToggleAlbumMode}
           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ring-1 transition ${
-            feedMode
+            albumMode
               ? 'bg-[#181426] text-white ring-[#181426]'
               : 'bg-white text-[#57506E] ring-[#E6E3F0] hover:bg-[#F7F6FC] hover:text-[#181426]'
           }`}
         >
-          <Smartphone size={11} />
-          <span>{feedMode ? '退出信息流' : '信息流预览'}</span>
+          <LayoutGrid size={11} />
+          <span>{albumMode ? '返回单图' : '相册总览'}</span>
         </button>
-        {truncated && slideTotal === 1 && (
+        {!albumMode && truncated && slideTotal === 1 && (
           <>
             <button
               type="button"

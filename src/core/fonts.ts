@@ -363,6 +363,21 @@ async function loadFromSources(
   return null;
 }
 
+/** 按单页字体覆盖表解析指定页应使用的字体，缺失或已删除时回退至全局字体。 */
+export function resolveSlideFont(
+  allFonts: PosterFont[],
+  defaultFontId: string,
+  slideFontOverrides: Record<number, string> | undefined,
+  slideIndex: number,
+): PosterFont {
+  const overrideId = slideFontOverrides?.[slideIndex];
+  if (overrideId) {
+    const matched = allFonts.find((f) => f.id === overrideId);
+    if (matched) return matched;
+  }
+  return allFonts.find((f) => f.id === defaultFontId) ?? POSTER_FONTS[0]!;
+}
+
 /** 返回实际加载的字体族名。每款字体同时只启用一组样式。 */
 export async function loadPosterFont(
   font: PosterFont,

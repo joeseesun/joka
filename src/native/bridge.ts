@@ -154,7 +154,7 @@ export const grantAccess = (): Promise<boolean> => Studio.grantAccess();
 
 export const getAppInfoNative = (): Promise<AppInfo> =>
   Studio.appInfo().catch(() => ({
-    version: '0.4.0',
+    version: '0.5.0',
     openAtLogin: false,
     updaterEnabled: false,
     platform: typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) ? 'windows' : 'darwin',
@@ -172,13 +172,33 @@ export async function openExternalNative(url: string): Promise<void> {
   }
 }
 
-/** "Alt+Shift+P" → "⌥⇧P"，与 tray.go 的 prettyAccelerator 一致。 */
-export const prettyShortcut = (a: string): string =>
-  a
-    .replace(/(CmdOrCtrl|CommandOrControl|Command|Cmd)\+/g, '⌘')
-    .replace(/(Control|Ctrl)\+/g, '⌃')
-    .replace(/(Option|Alt)\+/g, '⌥')
-    .replace(/Shift\+/g, '⇧');
+/** 按 Apple HIG 规范序输出快捷键（⌃⌥⇧⌘ + 按键），与 tray.go 的 prettyAccelerator 一致。 */
+export function prettyShortcut(a: string): string {
+  let ctrl = false;
+  let alt = false;
+  let shift = false;
+  let cmd = false;
+  const rest: string[] = [];
+  for (const raw of a.split('+')) {
+    const part = raw.trim();
+    if (!part) continue;
+    if (part === 'Control' || part === 'Ctrl') ctrl = true;
+    else if (part === 'Option' || part === 'Alt') alt = true;
+    else if (part === 'Shift') shift = true;
+    else if (
+      part === 'CmdOrCtrl' ||
+      part === 'CommandOrControl' ||
+      part === 'Command' ||
+      part === 'Cmd' ||
+      part === 'Super'
+    ) {
+      cmd = true;
+    } else {
+      rest.push(part);
+    }
+  }
+  return `${ctrl ? '⌃' : ''}${alt ? '⌥' : ''}${shift ? '⇧' : ''}${cmd ? '⌘' : ''}${rest.join('+')}`;
+}
 
 /* ============================================================
  * 设置、Keychain API Key、AI 推理与本机 Agent
@@ -186,7 +206,7 @@ export const prettyShortcut = (a: string): string =>
 
 export const getNativeSettings = (): Promise<Settings> =>
   Studio.getSettings().catch(() => ({
-    shortcut: 'Alt+Shift+P',
+    shortcut: 'Alt+CmdOrCtrl+P',
     autoCheckUpdate: true,
     providers: {},
     exportDir: '',
@@ -223,7 +243,7 @@ export const checkUpdateNative = (): Promise<UpdateCheckResult> =>
   Studio.checkUpdate().catch(() => ({
     enabled: false,
     available: false,
-    currentVersion: '0.4.0',
+    currentVersion: '0.5.0',
   }));
 
 export const installUpdateNative = (): Promise<void> => Studio.installUpdate();

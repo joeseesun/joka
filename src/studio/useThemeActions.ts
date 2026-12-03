@@ -5,12 +5,16 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useCallback, useRef } from 'react';
-import type { BackgroundMode, UserPrefs } from '../core/types';
+import type { BackgroundMode, PosterThemeId, UserPrefs } from '../core/types';
 import { POSTER_FONTS } from '../core/fonts';
 import { POSTER_THEMES } from '../core/themes';
 import { CURATED_INSPIRATIONS } from './inspirations';
 import type { LookbookRecipe } from '../components/LookbookModal';
 import type { ToastMessage } from '../components/ui/Toast';
+
+function prependRecentTheme(recent: PosterThemeId[] | undefined, themeId: PosterThemeId): PosterThemeId[] {
+  return [themeId, ...(recent ?? []).filter((id) => id !== themeId)].slice(0, 8);
+}
 
 export function useThemeActions({
   themeId,
@@ -36,6 +40,8 @@ export function useThemeActions({
       ...prev,
       themeId: pick.themeId,
       fontId: pick.fontId,
+      recentThemes: prependRecentTheme(prev.recentThemes, pick.themeId),
+      slideFontOverrides: {},
       typography: {
         ...prev.typography,
         ambientGradientId: bgMode === 'mesh' && presetId ? presetId : 'theme',
@@ -63,6 +69,7 @@ export function useThemeActions({
       setPrefs((prev) => ({
         ...prev,
         themeId: nextTheme.id,
+        recentThemes: prependRecentTheme(prev.recentThemes, nextTheme.id),
         typography: {
           ...prev.typography,
           ambientGradientId: 'theme',
@@ -85,6 +92,8 @@ export function useThemeActions({
         ...prev,
         themeId: recipe.themeId,
         fontId: recipe.fontId,
+        recentThemes: prependRecentTheme(prev.recentThemes, recipe.themeId),
+        slideFontOverrides: {},
         typography: {
           ...prev.typography,
           background: recipe.background,

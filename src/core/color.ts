@@ -171,6 +171,9 @@ export function isBackgroundDark(bg: ResolvedBackground): boolean {
       : (lFrom + lTo) * 0.5;
     return avg < DARK_LUMINANCE_THRESHOLD;
   }
+  if (bg.kind === 'scene') {
+    return Boolean(bg.dark) || getRelativeLuminance(bg.bg) < DARK_LUMINANCE_THRESHOLD;
+  }
   if (typeof bg.dark === 'boolean') return bg.dark;
   const samples = [bg.bg, ...bg.meshColors];
   const avg =

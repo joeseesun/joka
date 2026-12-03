@@ -18,15 +18,25 @@ interface FontPickerProps {
   fonts: PosterFont[];
   selectedFontId: string;
   loadingFontId: string | null;
+  fontScale?: number;
+  onChangeFontScale?: (scale: number) => void;
   onSelectFont: (id: string) => void;
   onImportFont: (file: File) => Promise<void>;
   onDeleteCustomFont: (id: string) => Promise<void>;
 }
 
+const FONT_SCALE_PRESETS = [
+  { scale: 0.95, label: '精巧 95%' },
+  { scale: 1.15, label: '适中 115%' },
+  { scale: 1.3, label: '醒目 130%' },
+];
+
 export function FontPicker({
   fonts,
   selectedFontId,
   loadingFontId,
+  fontScale,
+  onChangeFontScale,
   onSelectFont,
   onImportFont,
   onDeleteCustomFont,
@@ -82,6 +92,66 @@ export function FontPicker({
 
   return (
     <div className="space-y-3">
+      {typeof fontScale === 'number' && onChangeFontScale && (
+        <div className="space-y-2 rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-semibold text-[#181426]">字号大小</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="减小字号"
+                disabled={fontScale <= 0.75}
+                onClick={() =>
+                  onChangeFontScale(Math.max(0.75, Math.round((fontScale - 0.05) * 100) / 100))
+                }
+                className="rounded-md border border-[#E6E3F0] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#57506E] transition hover:border-[#C4B5FD] disabled:opacity-40"
+              >
+                A-
+              </button>
+              <span className="min-w-[40px] text-center font-mono text-[11.5px] font-semibold text-[#6D28D9] tabular-nums">
+                {Math.round(fontScale * 100)}%
+              </span>
+              <button
+                type="button"
+                aria-label="增大字号"
+                disabled={fontScale >= 1.45}
+                onClick={() =>
+                  onChangeFontScale(Math.min(1.45, Math.round((fontScale + 0.05) * 100) / 100))
+                }
+                className="rounded-md border border-[#E6E3F0] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#57506E] transition hover:border-[#C4B5FD] disabled:opacity-40"
+              >
+                A+
+              </button>
+            </div>
+          </div>
+          <input
+            type="range"
+            min={0.75}
+            max={1.45}
+            step={0.05}
+            value={fontScale}
+            onChange={(e) => onChangeFontScale(Number(e.target.value))}
+            className="joka-range w-full"
+          />
+          <div className="flex items-center gap-1.5">
+            {FONT_SCALE_PRESETS.map((p) => (
+              <button
+                key={p.scale}
+                type="button"
+                onClick={() => onChangeFontScale(p.scale)}
+                className={`flex-1 rounded-lg border py-1 text-[10.5px] font-medium transition ${
+                  Math.abs(fontScale - p.scale) < 0.01
+                    ? 'border-[#7C3AED] bg-[#F5F0FF] font-semibold text-[#6D28D9]'
+                    : 'border-[#E6E3F0] bg-white text-[#57506E] hover:border-[#D4CEE6]'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"

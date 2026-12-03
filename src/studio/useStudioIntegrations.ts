@@ -55,7 +55,7 @@ export function useStudioIntegrations({
   onOpenSettingsFromMenu: (tab: SettingsTabId) => void;
 }) {
   const [nativeSettings, setNativeSettings] = useState<Settings>({
-    shortcut: 'Alt+Shift+P',
+    shortcut: 'Alt+CmdOrCtrl+P',
     autoCheckUpdate: true,
     providers: {},
   });
@@ -65,7 +65,7 @@ export function useStudioIntegrations({
   const [customShortcuts, setCustomShortcuts] = useState<ShortcutMap>({});
   const [draftHistory, setDraftHistory] = useState<DraftSnapshot[]>([]);
   const [appInfo, setAppInfo] = useState<AppInfo>({
-    version: '0.4.0',
+    version: '0.5.0',
     openAtLogin: false,
     updaterEnabled: false,
     platform: 'darwin',

@@ -10,7 +10,7 @@ import type {
   PosterFont,
   PosterInput,
 } from '../core/types';
-import { POSTER_FONTS } from '../core/fonts';
+import { POSTER_FONTS, resolveSlideFont } from '../core/fonts';
 import {
   DEFAULT_TYPOGRAPHY,
   POSTER_RATIOS,
@@ -34,7 +34,7 @@ import {
   hydrateCustomFonts,
   saveCustomFontFile,
 } from '../lib/customFontsDb';
-import { resolveActiveEngine } from '../lib/aiProviders';
+import { mergeProviders, resolveActiveEngine } from '../lib/aiProviders';
 import type { AiTaskMode } from '../lib/aiPrompts';
 import type { DraftSnapshot } from '../lib/draftHistory';
 import { PosterPreview } from '../components/PosterPreview';
@@ -65,6 +65,7 @@ import {
 } from '../native/bridge';
 import { usePrefsHistory } from './usePrefsHistory';
 import { useSavedLooks } from './useSavedLooks';
+import { useSlideWorkspace } from './useSlideWorkspace';
 
 export default function App() {
   const initialTab: ControlTabId = 'style';
@@ -80,6 +81,7 @@ export default function App() {
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiModalMode, setAiModalMode] = useState<AiTaskMode>('writeXhs');
   const [slideIndex, setSlideIndex] = useState(0);
+  const [albumMode, setAlbumMode] = useState(false);
 
   const { toast, showToast, dismissToast, pauseToast, resumeToast } = useToast();
 
@@ -93,11 +95,6 @@ export default function App() {
   const activeRatio = useMemo(
     () => POSTER_RATIOS.find((r) => r.id === prefs.ratioId) ?? POSTER_RATIOS[0]!,
     [prefs.ratioId],
-  );
-
-  const activeFont = useMemo(
-    () => allFonts.find((f) => f.id === prefs.fontId) ?? POSTER_FONTS[0]!,
-    [allFonts, prefs.fontId],
   );
 
   const resolvedBackground = useMemo(
@@ -117,6 +114,23 @@ export default function App() {
     text: input.text,
     isCover: false,
   };
+
+  const activeFont = useMemo(
+    () =>
+      resolveSlideFont(
+        allFonts,
+        prefs.fontId,
+        slides.length > 1 ? prefs.slideFontOverrides : undefined,
+        clampedSlideIndex,
+      ),
+    [allFonts, prefs.fontId, prefs.slideFontOverrides, slides.length, clampedSlideIndex],
+  );
+
+  const hasSlideFontOverride = Boolean(
+    slides.length > 1 &&
+      prefs.slideFontOverrides?.[clampedSlideIndex] &&
+      prefs.slideFontOverrides[clampedSlideIndex] !== prefs.fontId,
+  );
 
   useEffect(() => {
     if (slideIndex !== clampedSlideIndex) {
@@ -192,6 +206,30 @@ export default function App() {
   const activeEngine = useMemo(
     () => resolveActiveEngine(nativeSettings, keyState, agents),
     [nativeSettings, keyState, agents],
+  );
+
+  const handleSelectAiEngine = useCallback(
+    async (providerId: string, model?: string) => {
+      const merged = mergeProviders(nativeSettings.providers, agents);
+      const target = merged[providerId];
+      if (!target) return;
+      const nextModel = model ?? target.model;
+      await persistNativeSettings({
+        ...nativeSettings,
+        activeProvider: providerId,
+        activeModel: nextModel,
+        modelChosen: true,
+        providers: {
+          ...(nativeSettings.providers ?? {}),
+          [providerId]: { ...target, model: nextModel },
+        },
+      });
+      showToast(
+        nextModel ? `已切换 AI 引擎：${target.name} · ${nextModel}` : `已切换 AI 引擎：${target.name}`,
+        'success',
+      );
+    },
+    [nativeSettings, agents, persistNativeSettings, showToast],
   );
 
   const inputRef = useRef(input);
@@ -379,6 +417,7 @@ export default function App() {
   } = usePosterExport({
     canvasRef,
     resolvedFontRef,
+    fonts: allFonts,
     input,
     slides,
     activeSlide,
@@ -390,6 +429,25 @@ export default function App() {
     avatarImage,
     photoImage,
     photoMode,
+    showToast,
+  });
+
+  const {
+    handleSelectAllFonts,
+    handleSelectSlideFont,
+    handleClearSlideFont,
+    handleEditSlideText,
+    handleDeleteSlide,
+    handleMoveSlide,
+    handleAddSlide,
+  } = useSlideWorkspace({
+    allFonts,
+    slides,
+    inputRef,
+    setInput,
+    prefs,
+    setPrefs,
+    setSlideIndex,
     showToast,
   });
 
@@ -406,6 +464,7 @@ export default function App() {
     onOpenLookbook: () => setLookbookOpen(true),
     onRandomInspiration: handleRandomInspiration,
     onCycleTheme: cycleTheme,
+    onToggleAlbumMode: () => setAlbumMode((v) => !v),
     onCopy: () => void handleCopy(),
     onDownload: () => void handleDownload(),
     onDownloadAll: () => void handleDownloadAll(),
@@ -539,13 +598,43 @@ export default function App() {
           pixelHeight={dimensions.height}
           fontBusy={loadingFontId !== null}
           fontName={loadingFontId ? activeFont.name : previewFontName || activeFont.name}
+          fonts={allFonts}
+          globalFontId={prefs.fontId}
+          activeSlideFontId={activeFont.id}
+          hasSlideFontOverride={hasSlideFontOverride}
+          loadingFontId={loadingFontId}
           truncated={truncated}
           slideIndex={clampedSlideIndex}
           slideTotal={slides.length}
           isCoverSlide={activeSlide.isCover}
+          albumMode={albumMode}
+          slides={slides}
+          input={input}
+          prefs={prefs}
+          activeTheme={activeTheme}
+          activeRatio={activeRatio}
+          resolvedBackground={resolvedBackground}
+          avatarImage={avatarImage}
+          photoImage={photoImage}
+          qrImage={qrImage}
+          photoMode={photoMode}
           onPrevSlide={() => setSlideIndex((i) => Math.max(0, i - 1))}
           onNextSlide={() => setSlideIndex((i) => Math.min(slides.length - 1, i + 1))}
           onSelectSlide={setSlideIndex}
+          onToggleAlbumMode={() => setAlbumMode((v) => !v)}
+          onSelectAllFonts={handleSelectAllFonts}
+          onSelectSlideFont={handleSelectSlideFont}
+          onClearSlideFont={handleClearSlideFont}
+          onChangeFontScale={(s) =>
+            setPrefs((prev) => ({
+              ...prev,
+              typography: { ...prev.typography, fontScale: s },
+            }))
+          }
+          onEditSlideText={handleEditSlideText}
+          onDeleteSlide={handleDeleteSlide}
+          onMoveSlide={handleMoveSlide}
+          onAddSlide={handleAddSlide}
           onDoubleClickCopy={() => void handleCopy()}
           onSwitchAutoRatio={() =>
             setPrefs((prev) => ({ ...prev, ratioId: 'auto' }))
@@ -575,9 +664,7 @@ export default function App() {
           photoOpenSignal={photoOpenSignal}
           onChangeInput={setInput}
           onChangePrefs={setPrefs}
-          onSelectFont={(fontId) =>
-            setPrefs((prev) => ({ ...prev, fontId }))
-          }
+          onSelectFont={handleSelectAllFonts}
           onImportFont={handleImportFont}
           onDeleteCustomFont={handleDeleteCustomFont}
           onSaveLook={handleSaveLook}
@@ -678,6 +765,10 @@ export default function App() {
         activeProvider={activeEngine.provider}
         engineReady={activeEngine.ready}
         engineLabel={activeEngine.label}
+        nativeSettings={nativeSettings}
+        agents={agents}
+        keyState={keyState}
+        onSelectEngine={(providerId, model) => void handleSelectAiEngine(providerId, model)}
         onClose={() => setAiModalOpen(false)}
         onOpenAiSettings={() => {
           setAiModalOpen(false);

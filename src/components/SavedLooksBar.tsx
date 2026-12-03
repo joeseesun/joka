@@ -1,15 +1,19 @@
 /**
- * [INPUT]: depends on SavedLook from ../core/types
- * [OUTPUT]: exports SavedLooksBar component for 1-click personal recipe save, apply, share code copy, recipe import, and delete
- * [POS]: progressive-disclosure saved looks strip inside components/, hidden until looks exist or user clicks save/import
+ * [INPUT]: depends on SavedLook and PosterFont from ../core/types, POSTER_THEMES from ../core/themes, POSTER_FONTS from ../core/fonts, and ThemeThumbnail
+ * [OUTPUT]: exports SavedLooksBar visual card list with miniature previews, metadata tags, 1-click recipe code copy feedback, save/import forms, and delete
+ * [POS]: saved looks manager inside ControlPanel and MobileInspector
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useState } from 'react';
-import { Bookmark, Check, Download, Share2, X } from 'lucide-react';
-import type { SavedLook } from '../core/types';
+import { Bookmark, Check, Copy, Download, Trash2, X } from 'lucide-react';
+import type { PosterFont, SavedLook } from '../core/types';
+import { POSTER_THEMES } from '../core/themes';
+import { POSTER_FONTS } from '../core/fonts';
+import { ThemeThumbnail } from './ThemeThumbnail';
 
 interface SavedLooksBarProps {
   looks: SavedLook[];
+  fonts?: PosterFont[];
   activeLookId?: string | null;
   savingOpen: boolean;
   importingOpen: boolean;
@@ -25,6 +29,7 @@ interface SavedLooksBarProps {
 
 export function SavedLooksBar({
   looks,
+  fonts,
   activeLookId,
   savingOpen,
   importingOpen,
@@ -40,8 +45,9 @@ export function SavedLooksBar({
   const [nameInput, setNameInput] = useState('');
   const [codeInput, setCodeInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  if (looks.length === 0 && !savingOpen && !importingOpen) return null;
+  const fontCatalog = fonts?.length ? fonts : POSTER_FONTS;
 
   const submitSave = async () => {
     const clean = (nameInput.trim() || defaultName).slice(0, 18);
@@ -69,10 +75,18 @@ export function SavedLooksBar({
     }
   };
 
+  const handleCopyShare = (look: SavedLook) => {
+    onShareLook(look);
+    setCopiedId(look.id);
+    window.setTimeout(() => {
+      setCopiedId((prev) => (prev === look.id ? null : prev));
+    }, 1500);
+  };
+
   return (
-    <div className="space-y-2 rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-2.5">
+    <div className="space-y-2.5">
       {savingOpen && (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 rounded-xl border border-[#DDD6FE] bg-white p-2">
           <input
             type="text"
             value={nameInput}
@@ -87,7 +101,7 @@ export function SavedLooksBar({
                 onCloseSave();
               }
             }}
-            className="min-w-0 flex-1 rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 text-[11px] text-[#181426] outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/12"
+            className="min-w-0 flex-1 rounded-lg border border-[#E6E3F0] bg-[#FAF9FE] px-2.5 py-1 text-[11.5px] text-[#181426] outline-none focus:border-[#7C3AED] focus:bg-white"
           />
           <button
             type="button"
@@ -110,11 +124,11 @@ export function SavedLooksBar({
       )}
 
       {importingOpen && (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 rounded-xl border border-[#E6E3F0] bg-white p-2">
           <input
             type="text"
             value={codeInput}
-            placeholder="粘贴朋友分享的 INKCARD:v1:... 配方码"
+            placeholder="粘贴 INKCARD:v1:... 配方码"
             onChange={(e) => setCodeInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -124,7 +138,7 @@ export function SavedLooksBar({
                 onCloseImport();
               }
             }}
-            className="min-w-0 flex-1 rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 font-mono text-[11px] text-[#181426] outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/12"
+            className="min-w-0 flex-1 rounded-lg border border-[#E6E3F0] bg-[#FAF9FE] px-2.5 py-1 font-mono text-[11px] text-[#181426] outline-none focus:border-[#7C3AED] focus:bg-white"
           />
           <button
             type="button"
@@ -146,46 +160,74 @@ export function SavedLooksBar({
         </div>
       )}
 
-      {looks.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#8C85A3]">
-            <Bookmark size={10} />
-            我的配方
-          </span>
+      {looks.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#DFD5FA] bg-white/75 px-4 py-5 text-center">
+          <Bookmark size={16} className="mb-1.5 text-[#7C3AED]/70" />
+          <p className="text-[12px] font-medium text-[#57506E]">还没有收藏个人配方</p>
+          <p className="mt-0.5 text-[11px] text-[#8C85A3]">
+            点上方「收藏当前风格」可随时保存并生成缩略卡片与分享码
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-2">
           {looks.map((look) => {
             const active = activeLookId === look.id;
+            const theme = POSTER_THEMES.find((t) => t.id === look.themeId) ?? POSTER_THEMES[0]!;
+            const fontName =
+              fontCatalog.find((f) => f.id === look.fontId)?.name ?? '霞鹜文楷';
+            const copied = copiedId === look.id;
             return (
               <div
                 key={look.id}
-                className={`group inline-flex items-center overflow-hidden rounded-full border text-[11px] transition ${
+                className={`flex items-center gap-2.5 rounded-xl border p-2 transition ${
                   active
-                    ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
-                    : 'border-[#E6E3F0] bg-white text-[#57506E] hover:border-[#D4CEE6]'
+                    ? 'border-[#7C3AED] bg-[#F5F0FF] ring-1 ring-[#7C3AED]/15'
+                    : 'border-[#E6E3F0] bg-white hover:border-[#C4B5FD]'
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => onApplyLook(look)}
-                  className="px-2.5 py-0.5 font-medium"
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                 >
-                  {look.name}
+                  <ThemeThumbnail
+                    theme={theme}
+                    compact
+                    backgroundOverride={look.background}
+                    accentOverride={look.accentOverride}
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-[12.5px] font-semibold text-[#181426]">
+                      {look.name}
+                    </p>
+                    <p className="truncate text-[10.5px] text-[#8C85A3]">
+                      {theme.name} · {fontName} · {look.ratioId}
+                    </p>
+                  </div>
                 </button>
-                <button
-                  type="button"
-                  aria-label={`分享配方码 ${look.name}`}
-                  onClick={() => onShareLook(look)}
-                  className="px-1 text-[#8C85A3] transition hover:text-[#7C3AED]"
-                >
-                  <Share2 size={10} />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`删除配方 ${look.name}`}
-                  onClick={() => void onDeleteLook(look.id)}
-                  className="pr-1.5 text-[#8C85A3] transition hover:text-rose-600"
-                >
-                  <X size={10} />
-                </button>
+
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyShare(look)}
+                    className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition ${
+                      copied
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-[#E6E3F0] bg-[#FAF9FE] text-[#57506E] hover:border-[#C4B5FD] hover:text-[#6D28D9]'
+                    }`}
+                  >
+                    {copied ? <Check size={11} /> : <Copy size={11} />}
+                    <span>{copied ? '已复制' : '复制分享码'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`删除配方 ${look.name}`}
+                    onClick={() => void onDeleteLook(look.id)}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-[#8C85A3] transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
               </div>
             );
           })}

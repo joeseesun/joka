@@ -7,6 +7,7 @@
 import type { CardElevation, CardRadiusPreset, PhotoMode, PosterTheme } from './types';
 import type { ContentFrame } from './backgrounds';
 import { drawCardElevationFill } from './decorMarks';
+import { resolvePosterDate } from './dateFormat';
 import { FALLBACK_SANS_STACK } from './fonts';
 import { drawCoverImage } from './textures';
 
@@ -145,6 +146,7 @@ export function drawCalendarStage(
   paperStack: boolean,
   radiusPreset: CardRadiusPreset = 'theme',
   cardElevation: CardElevation = 'soft',
+  customDate?: string,
 ): ContentFrame {
   const inset = isWide ? 46 : 56;
   const cardW = W - inset * 2;
@@ -172,7 +174,7 @@ export function drawCalendarStage(
   ctx.stroke();
 
   const padX = inset + (isWide ? 84 : 74);
-  const now = new Date();
+  const now = resolvePosterDate(customDate);
   const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   const headerTop = inset + (isWide ? 36 : 48);
@@ -200,12 +202,12 @@ export function drawCalendarStage(
   return {
     left: padX,
     right: W - padX,
-    top: ruleY + (isWide ? 34 : 46),
+    top: ruleY + (isWide ? 44 : 52),
     bottom: H - inset - (isWide ? 56 : 74),
     width: W - padX * 2,
     defaultCenter: false,
     quoteStyle: showDecorMark ? 'bar' : 'none',
-    kickerY: headerTop + 44,
+    kickerY: ruleY + (isWide ? 34 : 40),
     footerRuleYOffset: 26,
     cardRect: { x: inset, y: inset, w: cardW, h: cardH, radius },
   };

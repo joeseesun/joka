@@ -4,12 +4,17 @@
  * [POS]: prompt input & parameter composer subcomponent inside src/components/ai/, owned by AiStudioModal
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
+import { useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
+  Feather,
   FileText,
   Loader2,
-  Sparkles,
+  Maximize2,
+  Minimize2,
+  RefreshCw,
+  SlidersHorizontal,
   Square,
 } from 'lucide-react';
 import {
@@ -87,10 +92,20 @@ export function AiComposerBar({
   onGenerate,
   onCancel,
 }: AiComposerBarProps) {
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [inputExpanded, setInputExpanded] = useState(false);
   const activeInput = mode === 'writeXhs' ? topicInput : sourceInput;
   const activeInputChars = countSlideChars(activeInput);
   const activeToneLabel =
     AI_TONE_OPTIONS.find((t) => t.id === tone)?.label ?? '小红书干货';
+  const summaryLabel =
+    mode === 'xhsCaption'
+      ? extraInstruction.trim()
+        ? '已填补充要求'
+        : '补充要求（可选）'
+      : mode === 'polish'
+        ? activeToneLabel
+        : `${slideCount} 张 · ${activeToneLabel}`;
 
   const genStageHint =
     elapsedMs < 4000
@@ -132,7 +147,7 @@ export function AiComposerBar({
             onClick={onGenerate}
             className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#7C3AED] px-3 text-[11.5px] font-semibold text-white transition hover:bg-[#6D28D9] disabled:opacity-45"
           >
-            <Sparkles size={12} />
+            <RefreshCw size={12} />
             <span>重新生成</span>
           </button>
         </div>
@@ -196,7 +211,7 @@ export function AiComposerBar({
         )}
 
         <textarea
-          rows={mode === 'writeXhs' ? 3 : 4}
+          rows={inputExpanded ? 8 : 3}
           value={activeInput}
           onChange={(e) =>
             mode === 'writeXhs'
@@ -219,71 +234,42 @@ export function AiComposerBar({
               ? '例如：独立开发者做了 3 个月小工具的 5 条真实复盘；或：为什么我把提示词全改成了 Markdown 工作流…'
               : '输入或粘贴长文，AI 会保留原文事实并智能切分为适合滑屏阅读的多张卡片…'
           }
-          className="w-full rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-3 text-[13px] leading-relaxed text-[#181426] outline-none focus:border-[#7C3AED] focus:bg-white"
+          className={`w-full resize-y rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-3 text-[13px] leading-relaxed text-[#181426] outline-none focus:border-[#7C3AED] focus:bg-white ${
+            inputExpanded ? 'min-h-[180px]' : 'min-h-[82px]'
+          }`}
         />
 
-        <div className="flex items-center justify-between text-[11px] text-[#8C85A3]">
-          <span>已输入 {activeInputChars} 字</span>
-          <span>⌘ / Ctrl + Enter 快速生成</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8C85A3]">
+          <span>已输入 {activeInputChars} 字 · 可拖拽底部调整高度</span>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setInputExpanded((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[#57506E] transition hover:bg-[#F3F1FA] hover:text-[#6D28D9]"
+            >
+              {inputExpanded ? <Minimize2 size={10} /> : <Maximize2 size={10} />}
+              <span>{inputExpanded ? '收起高度' : '展开输入'}</span>
+            </button>
+            <span>⌘ / Ctrl + Enter 快速生成</span>
+          </div>
         </div>
       </div>
 
       <div className="space-y-2.5 rounded-xl border border-[#ECE9F5] bg-[#F7F6FC] p-3">
-        <div className="flex flex-wrap items-center gap-3">
-          {(mode === 'writeXhs' || mode === 'splitXhs') && (
-            <AiSlideCountControl
-              value={slideCount}
-              onChange={onChangeSlideCount}
-              suggestedCount={suggestedCount}
-              disabled={busy}
-            />
-          )}
-
-          {mode !== 'xhsCaption' && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11.5px] font-semibold text-[#57506E]">
-                文风
-              </span>
-              {AI_TONE_OPTIONS.map((t) => (
-                <Tooltip key={t.id} content={t.desc} side="bottom">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onChangeTone(t.id)}
-                    className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium transition disabled:opacity-45 ${
-                      tone === t.id
-                        ? 'border-[#7C3AED] bg-[#F4F0FF] font-semibold text-[#6D28D9]'
-                        : 'border-[#E6E3F0] bg-white text-[#57506E] hover:border-[#C4B5FD]'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                </Tooltip>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 border-t border-[#E6E3F0]/80 pt-2.5">
-          <input
-            type="text"
-            value={extraInstruction}
-            disabled={busy}
-            onChange={(e) => onChangeExtra(e.target.value)}
-            onKeyDown={(e) => {
-              if (
-                !e.nativeEvent.isComposing &&
-                (e.metaKey || e.ctrlKey) &&
-                e.key === 'Enter' &&
-                canGenerate
-              ) {
-                e.preventDefault();
-                onGenerate();
-              }
-            }}
-            placeholder="补充要求（可选），例如：面向开发者、语气克制、每页附一条可执行动作…"
-            className="h-8 min-w-[220px] flex-1 rounded-lg border border-[#E6E3F0] bg-white px-2.5 text-[12px] text-[#181426] outline-none focus:border-[#7C3AED] disabled:opacity-50"
-          />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setAdvancedOpen((v) => !v)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium transition ${
+              advancedOpen
+                ? 'border-[#C4B5FD] bg-[#F4F0FF] text-[#6D28D9]'
+                : 'border-[#E6E3F0] bg-white text-[#57506E] hover:border-[#C4B5FD] hover:text-[#181426]'
+            }`}
+          >
+            <SlidersHorizontal size={12} />
+            <span>高级参数：{summaryLabel}</span>
+            {advancedOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+          </button>
 
           {busy ? (
             <div className="ml-auto flex items-center gap-2">
@@ -309,7 +295,7 @@ export function AiComposerBar({
               onClick={onGenerate}
               className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#7C3AED] px-4 text-[12px] font-semibold text-white transition hover:bg-[#6D28D9] disabled:opacity-45"
             >
-              <Sparkles size={13} />
+              <Feather size={13} />
               <span>
                 {hasSlideResult || (mode === 'xhsCaption' && hasCaptionResult)
                   ? '重新生成'
@@ -318,6 +304,65 @@ export function AiComposerBar({
             </button>
           )}
         </div>
+
+        {advancedOpen && (
+          <div className="space-y-2.5 border-t border-[#E6E3F0]/80 pt-2.5">
+            {mode !== 'xhsCaption' && (
+              <div className="flex flex-wrap items-center gap-3">
+                {(mode === 'writeXhs' || mode === 'splitXhs') && (
+                  <AiSlideCountControl
+                    value={slideCount}
+                    onChange={onChangeSlideCount}
+                    suggestedCount={suggestedCount}
+                    disabled={busy}
+                  />
+                )}
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11.5px] font-semibold text-[#57506E]">
+                    文风
+                  </span>
+                  {AI_TONE_OPTIONS.map((t) => (
+                    <Tooltip key={t.id} content={t.desc} side="bottom">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onChangeTone(t.id)}
+                        className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium transition disabled:opacity-45 ${
+                          tone === t.id
+                            ? 'border-[#7C3AED] bg-[#F4F0FF] font-semibold text-[#6D28D9]'
+                            : 'border-[#E6E3F0] bg-white text-[#57506E] hover:border-[#C4B5FD]'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    </Tooltip>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <input
+              type="text"
+              value={extraInstruction}
+              disabled={busy}
+              onChange={(e) => onChangeExtra(e.target.value)}
+              onKeyDown={(e) => {
+                if (
+                  !e.nativeEvent.isComposing &&
+                  (e.metaKey || e.ctrlKey) &&
+                  e.key === 'Enter' &&
+                  canGenerate
+                ) {
+                  e.preventDefault();
+                  onGenerate();
+                }
+              }}
+              placeholder="补充要求（可选），例如：面向开发者、语气克制、每页附一条可执行动作…"
+              className="h-8 w-full rounded-lg border border-[#E6E3F0] bg-white px-2.5 text-[12px] text-[#181426] outline-none focus:border-[#7C3AED] disabled:opacity-50"
+            />
+          </div>
+        )}
       </div>
     </div>
   );

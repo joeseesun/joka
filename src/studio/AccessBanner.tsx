@@ -16,7 +16,7 @@ export function AccessBanner({ status, onChanged }: { status: Status; onChanged:
       <div className="flex shrink-0 items-center gap-2 rounded-xl border border-rose-200/90 bg-rose-50/90 px-3.5 py-2 text-[12px] text-rose-800 shadow-2xs">
         <Keyboard size={14} className="shrink-0 text-rose-600" />
         <span>
-          快捷键 <kbd className="rounded bg-white/80 px-1 font-mono">{prettyShortcut(status.shortcut || 'Alt+Shift+P')}</kbd> 被占用：{status.shortcutError}
+          快捷键 <kbd className="rounded bg-white/80 px-1 font-mono">{prettyShortcut(status.shortcut || 'Alt+CmdOrCtrl+P')}</kbd> 被占用：{status.shortcutError}
         </span>
       </div>
     );

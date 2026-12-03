@@ -5,6 +5,7 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import type { LightOverlayKind, PaperTextureKind, SealStyle } from './types';
+import { resolvePosterDate } from './dateFormat';
 
 const noisePatternCache = new Map<string, CanvasPattern>();
 const dotPatternCache = new Map<string, CanvasPattern>();
@@ -457,28 +458,35 @@ export function drawLightOverlay(
   h: number,
   kind: LightOverlayKind,
   dark = false,
+  customDate?: string,
 ): void {
   if (kind === 'none') return;
   ctx.save();
 
   if (kind === 'blinds') {
-    const diag = Math.hypot(w, h) * 1.4;
-    ctx.translate(w * 0.5, h * 0.4);
-    ctx.rotate(-0.48);
-    const step = Math.max(92, Math.round(Math.min(w, h) * 0.115));
-    for (let offset = -diag / 2; offset < diag / 2; offset += step) {
-      const sunGrad = ctx.createLinearGradient(0, offset, 0, offset + step);
-      sunGrad.addColorStop(0, dark ? 'rgba(10,10,12,0.16)' : 'rgba(20,16,12,0.055)');
-      sunGrad.addColorStop(0.28, 'rgba(0,0,0,0)');
-      sunGrad.addColorStop(
-        0.52,
-        dark ? 'rgba(255, 244, 224, 0.045)' : 'rgba(255, 250, 236, 0.16)',
-      );
-      sunGrad.addColorStop(0.76, 'rgba(0,0,0,0)');
-      sunGrad.addColorStop(1, dark ? 'rgba(10,10,12,0.16)' : 'rgba(20,16,12,0.055)');
-      ctx.fillStyle = sunGrad;
-      ctx.fillRect(-diag / 2, offset, diag, step);
+    // Soft localized upper-corner warm window light shafts (clean center, never muddy gray stripes)
+    const fade = ctx.createRadialGradient(w * 0.18, h * 0.08, 0, w * 0.24, h * 0.14, Math.max(w, h) * 0.62);
+    fade.addColorStop(0, dark ? 'rgba(255, 245, 224, 0.10)' : 'rgba(255, 252, 242, 0.42)');
+    fade.addColorStop(0.55, dark ? 'rgba(255, 245, 224, 0.04)' : 'rgba(255, 250, 236, 0.16)');
+    fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+    ctx.save();
+    ctx.translate(w * 0.35, h * 0.18);
+    ctx.rotate(-0.46);
+    const beamStep = Math.max(120, Math.round(Math.min(w, h) * 0.16));
+    const span = Math.max(w, h) * 1.1;
+    for (let offset = -span * 0.45; offset < span * 0.35; offset += beamStep) {
+      const shaft = ctx.createLinearGradient(0, offset, 0, offset + beamStep * 0.72);
+      shaft.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      shaft.addColorStop(0.45, dark ? 'rgba(255, 246, 228, 0.055)' : 'rgba(255, 252, 240, 0.28)');
+      shaft.addColorStop(0.7, dark ? 'rgba(255, 246, 228, 0.03)' : 'rgba(255, 252, 240, 0.14)');
+      shaft.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = shaft;
+      ctx.fillRect(-span * 0.6, offset, span * 1.2, beamStep * 0.72);
     }
+    ctx.restore();
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, w, h);
   } else if (kind === 'dappled') {
     const spots: [number, number, number, string][] = [
       [w * 0.82, h * 0.16, Math.max(w, h) * 0.28, dark ? 'rgba(255,244,214,0.07)' : 'rgba(255,250,234,0.28)'],
@@ -545,7 +553,7 @@ export function drawLightOverlay(
         ctx.fill();
       }
     }
-    const now = new Date();
+    const now = resolvePosterDate(customDate);
     const stamp = `'${String(now.getFullYear()).slice(-2)} ${String(now.getMonth() + 1).padStart(2, '0')} ${String(now.getDate()).padStart(2, '0')}`;
     ctx.font = '700 20px "Courier New", Courier, monospace';
     ctx.textAlign = 'right';

@@ -6,9 +6,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Feather,
   Layers,
-  Settings2,
-  Sparkles,
   Tag,
   Wand2,
   X,
@@ -26,9 +25,15 @@ import {
   type AiTone,
   type SingleSlideAction,
 } from '../../lib/aiPrompts';
-import { aiCompleteNative, type AIProviderConfig } from '../../native/bridge';
+import {
+  aiCompleteNative,
+  type AIProviderConfig,
+  type FoundAgent,
+  type Settings,
+} from '../../native/bridge';
 import { Tooltip } from '../ui/Tooltip';
 import { AiComposerBar } from './AiComposerBar';
+import { AiEngineSwitcher } from './AiEngineSwitcher';
 import type { EditableSlide } from './AiSlideCard';
 import { AiSlideDeckWorkspace } from './AiSlideDeckWorkspace';
 import { AiCaptionPanel, AiStudioFooter } from './AiStudioFooter';
@@ -40,6 +45,10 @@ interface AiStudioModalProps {
   activeProvider: AIProviderConfig | null;
   engineReady: boolean;
   engineLabel: string;
+  nativeSettings: Settings;
+  agents: FoundAgent[];
+  keyState: Record<string, boolean>;
+  onSelectEngine: (providerId: string, model?: string) => void;
   onClose: () => void;
   onOpenAiSettings: () => void;
   onApplyMarkdown: (nextMarkdown: string, switchXhsRatio: boolean) => void;
@@ -52,8 +61,8 @@ interface ModeResultCache {
   latencyMs: number | null;
 }
 
-const MODE_TABS: { id: AiTaskMode; label: string; icon: typeof Sparkles }[] = [
-  { id: 'writeXhs', label: '写小红书多图', icon: Sparkles },
+const MODE_TABS: { id: AiTaskMode; label: string; icon: typeof Feather }[] = [
+  { id: 'writeXhs', label: '写小红书多图', icon: Feather },
   { id: 'splitXhs', label: '长文拆多图', icon: Layers },
   { id: 'polish', label: '润色高亮', icon: Wand2 },
   { id: 'xhsCaption', label: '配文与标签', icon: Tag },
@@ -83,6 +92,10 @@ export function AiStudioModal({
   activeProvider,
   engineReady,
   engineLabel,
+  nativeSettings,
+  agents,
+  keyState,
+  onSelectEngine,
   onClose,
   onOpenAiSettings,
   onApplyMarkdown,
@@ -567,13 +580,13 @@ export function AiStudioModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-[920px] flex-col overflow-hidden rounded-2xl border border-[#E6E3F0] bg-white shadow-[0_28px_72px_-16px_rgba(24,20,38,0.40)]"
+        className="flex h-[90vh] w-full max-w-[920px] flex-col overflow-hidden rounded-2xl border border-[#E6E3F0] bg-white shadow-[0_28px_72px_-16px_rgba(24,20,38,0.40)] sm:h-[min(86vh,720px)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-[#ECE9F5] bg-[#F7F6FC] px-5 py-3">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#7C3AED] text-white">
-              <Sparkles size={15} />
+              <Feather size={15} />
             </span>
             <div>
               <h2 className="text-[14px] font-bold text-[#181426]">
@@ -586,23 +599,16 @@ export function AiStudioModal({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenAiSettings}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                engineReady
-                  ? 'border-[#DFD5FA] bg-white text-[#181426] hover:border-[#7C3AED]'
-                  : 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  engineReady ? 'bg-[#10B981]' : 'bg-[#F59E0B]'
-                }`}
-              />
-              <span className="max-w-[170px] truncate">{engineLabel}</span>
-              <Settings2 size={11} className="text-[#7C3AED]" />
-            </button>
+            <AiEngineSwitcher
+              nativeSettings={nativeSettings}
+              agents={agents}
+              keyState={keyState}
+              engineReady={engineReady}
+              engineLabel={engineLabel}
+              activeProviderId={activeProvider?.id ?? null}
+              onSelectEngine={onSelectEngine}
+              onOpenAiSettings={onOpenAiSettings}
+            />
             <Tooltip content="关闭窗口" shortcut="Esc" side="bottom" align="right">
               <button
                 type="button"
@@ -744,6 +750,24 @@ export function AiStudioModal({
               }
               onCopyCaption={() => void handleCopyCaption()}
             />
+          )}
+
+          {!hasSlideResult && !(mode === 'xhsCaption' && captionText) && !busy && (
+            <div className="flex min-h-[160px] flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[#E6E3F0] bg-[#FAF9FE] px-6 py-8 text-center">
+              <Feather size={20} className="mb-2 text-[#7C3AED]/70" />
+              <p className="text-[13px] font-semibold text-[#181426]">
+                {mode === 'writeXhs'
+                  ? '输入主题或点上方灵感胶囊，一键生成小红书多图卡片'
+                  : mode === 'splitXhs'
+                    ? '粘贴长文章节，自动拆分为节奏舒适的多张海报'
+                    : mode === 'polish'
+                      ? '保留事实前提下，梳理断行结构并智能标记金句高亮'
+                      : '根据当前卡片内容，生成高互动标题、正文与话题标签'}
+              </p>
+              <p className="mt-1 text-[11.5px] text-[#8C85A3]">
+                生成后可在下方直接点击修改单张卡片、调整顺序或一键导入画布
+              </p>
+            </div>
           )}
         </div>
 

@@ -8,7 +8,9 @@ import {
   Copy,
   Dices,
   Download,
+  Feather,
   FolderDown,
+  GalleryHorizontalEnd,
   HeartHandshake,
   Keyboard,
   Loader2,
@@ -16,9 +18,7 @@ import {
   Redo2,
   RefreshCw,
   Settings,
-  Sparkles,
   Undo2,
-  WandSparkles,
   X,
 } from 'lucide-react';
 import logoMark from '../assets/logo.png';
@@ -167,7 +167,7 @@ export function StudioHeader({
             onClick={onOpenAiStudio}
             className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#DFD5FA] bg-[#F4F0FF] px-3 text-[12px] font-semibold text-[#6D28D9] transition hover:border-[#C4B5FD] hover:bg-[#EBE4FF]"
           >
-            <WandSparkles size={13} className="text-[#7C3AED]" />
+            <Feather size={13} className="text-[#7C3AED]" />
             <span className="hidden md:inline">AI 创作</span>
           </button>
         </Tooltip>
@@ -179,7 +179,7 @@ export function StudioHeader({
             onClick={onOpenLookbook}
             className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#E6E3F0] bg-white px-2.5 text-[12px] font-semibold text-[#181426] transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC]"
           >
-            <Sparkles size={13} className="text-[#7C3AED]" />
+            <GalleryHorizontalEnd size={13} className="text-[#7C3AED]" />
             <span className="hidden lg:inline">灵感画廊</span>
           </button>
         </Tooltip>

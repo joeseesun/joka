@@ -1,25 +1,39 @@
 /**
- * [INPUT]: depends on AmbientGradientPreset, AuthorProfile, GradientBackgroundPreset, PosterBackground, PosterInput, PosterRatio, PosterTheme, PosterTypography, QrCodeConfig, ResolvedBackground, SolidBackgroundPreset, ThemeCategory, UserPrefs from ./types and normalizeHex from ./color
- * [OUTPUT]: exports THEME_CATEGORIES, AMBIENT_GRADIENTS, SOLID_BACKGROUNDS, GRADIENT_BACKGROUNDS, ACCENT_PRESETS, POSTER_RATIOS, POSTER_THEMES, DEFAULT_BACKGROUND, DEFAULT_AUTHOR, DEFAULT_QR_CODE, DEFAULT_TYPOGRAPHY, DEFAULT_PREFS, SAMPLE_POSTER_INPUT, resolvePosterBackground
- * [POS]: curated 26-theme aesthetic system, 8 ambient backdrops, 12 solid colors, 12 gradients, 7 accent inks, and pure-text defaults inside core/
+ * [INPUT]: depends on AuthorProfile, PosterBackground, PosterInput, PosterRatio, PosterTheme, PosterThemeId, PosterTypography, QrCodeConfig, ResolvedBackground, ThemeCategory, UserPrefs from ./types, normalizeHex from ./color, and presets from ./palettes
+ * [OUTPUT]: exports THEME_CATEGORIES, FEATURED_THEME_IDS, POSTER_RATIOS, POSTER_THEMES, DEFAULT_BACKGROUND, DEFAULT_AUTHOR, DEFAULT_QR_CODE, DEFAULT_TYPOGRAPHY, DEFAULT_PREFS, SAMPLE_POSTER_INPUT, resolvePosterBackground, and re-exports AMBIENT_GRADIENTS, SOLID_BACKGROUNDS, GRADIENT_BACKGROUNDS, ACCENT_PRESETS, INK_PRESETS, ATMOSPHERE_PRESETS
+ * [POS]: curated 32-theme aesthetic system and pure-text defaults inside core/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import type {
-  AmbientGradientPreset,
   AuthorProfile,
-  GradientBackgroundPreset,
   PosterBackground,
   PosterInput,
   PosterRatio,
   PosterTheme,
+  PosterThemeId,
   PosterTypography,
   QrCodeConfig,
   ResolvedBackground,
-  SolidBackgroundPreset,
   ThemeCategory,
   UserPrefs,
 } from './types';
 import { normalizeHex } from './color';
+import {
+  AMBIENT_GRADIENTS,
+  GRADIENT_BACKGROUNDS,
+  SCENE_BACKGROUNDS,
+  SOLID_BACKGROUNDS,
+} from './palettes';
+
+export {
+  ACCENT_PRESETS,
+  AMBIENT_GRADIENTS,
+  ATMOSPHERE_PRESETS,
+  GRADIENT_BACKGROUNDS,
+  INK_PRESETS,
+  SCENE_BACKGROUNDS,
+  SOLID_BACKGROUNDS,
+} from './palettes';
 
 export const THEME_CATEGORIES: { id: ThemeCategory; label: string }[] = [
   { id: 'minimal', label: '极简画廊' },
@@ -29,86 +43,15 @@ export const THEME_CATEGORIES: { id: ThemeCategory; label: string }[] = [
   { id: 'mood', label: '暗调电影' },
 ];
 
-export const AMBIENT_GRADIENTS: AmbientGradientPreset[] = [
-  {
-    id: 'peach-aura',
-    name: '晨曦桃霞',
-    bg: '#F4EAE6',
-    meshColors: ['#F9D5C5', '#E9D8FD', '#FCE7C8'],
-  },
-  {
-    id: 'glacier-mist',
-    name: '苍蓝冰川',
-    bg: '#E8EFF7',
-    meshColors: ['#C7E0FF', '#CCFBF1', '#E0E7FF'],
-  },
-  {
-    id: 'lavender-fog',
-    name: '薰衣草雾',
-    bg: '#EFEBF8',
-    meshColors: ['#DDD6FE', '#FBCFE8', '#E0F2FE'],
-  },
-  {
-    id: 'mint-celadon',
-    name: '薄荷青瓷',
-    bg: '#EAF3EE',
-    meshColors: ['#BBF7D0', '#E0F2FE', '#FEF3C7'],
-  },
-  {
-    id: 'sunset-caramel',
-    name: '落日焦糖',
-    bg: '#F7E3D4',
-    meshColors: ['#FDBA74', '#FDA4AF', '#FDE68A'],
-  },
-  {
-    id: 'sage-stone',
-    name: '莫兰迪绿',
-    bg: '#E8ECE6',
-    meshColors: ['#D1DFD2', '#E5DEC9', '#D6E2E8'],
-  },
-  {
-    id: 'midnight-violet',
-    name: '极夜紫电',
-    bg: '#0B0D14',
-    meshColors: ['#312E81', '#1E3A5F', '#4C1D95'],
-    dark: true,
-  },
-  {
-    id: 'warm-parchment',
-    name: '温润宣白',
-    bg: '#F3EFE6',
-    meshColors: ['#EFE6D5', '#F7F4EC', '#E8DFCF'],
-  },
-];
-
-export const SOLID_BACKGROUNDS: SolidBackgroundPreset[] = [
-  { id: 'xuan-ivory', name: '宣纸米白', color: '#F7F4EC' },
-  { id: 'warm-oat', name: '暖意燕麦', color: '#EFE7D8' },
-  { id: 'mist-plaster', name: '雾灰石膏', color: '#E7E5E0' },
-  { id: 'blush-sakura', name: '浅樱桃粉', color: '#F5E4E0' },
-  { id: 'sage-leaf', name: '鼠尾草绿', color: '#E1EAE2' },
-  { id: 'sky-mist', name: '晴空雾蓝', color: '#E1ECF6' },
-  { id: 'terracotta-clay', name: '焦糖陶土', color: '#A6523B' },
-  { id: 'moss-pine', name: '沉静苔绿', color: '#3D5245' },
-  { id: 'klein-art', name: '克莱因蓝', color: '#002FA7' },
-  { id: 'palace-vermilion', name: '故宫朱砂', color: '#8C2318' },
-  { id: 'midnight-indigo', name: '午夜靛蓝', color: '#141D35' },
-  { id: 'obsidian-charcoal', name: '黑曜炭黑', color: '#121316' },
-];
-
-export const GRADIENT_BACKGROUNDS: GradientBackgroundPreset[] = [
-  { id: 'cream-dawn', name: '奶油晨曦', from: '#FFF6E8', via: '#FCE6D8', to: '#F5D5E0', angle: 135 },
-  { id: 'peach-oolong', name: '蜜桃乌龙', from: '#FDE2D4', via: '#F8C6C8', to: '#E8C5E5', angle: 135 },
-  { id: 'celadon-breeze', name: '青瓷微风', from: '#E2F3EC', via: '#DCEEF8', to: '#E4E2FA', angle: 135 },
-  { id: 'nordic-sky', name: '北欧晴空', from: '#D9ECFF', to: '#EEF6FF', angle: 180 },
-  { id: 'amber-honey', name: '琥珀蜜糖', from: '#FDE8C8', via: '#F8CF9C', to: '#F4B68C', angle: 150 },
-  { id: 'minimal-silver', name: '极简银丝', from: '#F4F4F5', via: '#EAEAE6', to: '#DCDAD3', angle: 135 },
-  { id: 'dusk-rose', name: '暮色玫瑰', from: '#5A2A48', via: '#8A3B54', to: '#C96D68', angle: 135 },
-  { id: 'deep-ocean', name: '深海幽蓝', from: '#0F2027', via: '#203A43', to: '#2C5364', angle: 135 },
-  { id: 'emerald-shadow', name: '翡翠暗影', from: '#0E241E', via: '#193D33', to: '#27594A', angle: 150 },
-  { id: 'midnight-neon', name: '极夜霓虹', from: '#1A1438', via: '#2C2364', to: '#55297A', angle: 135 },
-  { id: 'black-gold', name: '黑金流光', from: '#121215', via: '#221E18', to: '#3C3020', angle: 135 },
-  { id: 'sunset-lava', name: '落日熔岩', from: '#2D142C', via: '#801336', to: '#C72C41', angle: 135 },
+export const FEATURED_THEME_IDS: PosterThemeId[] = [
+  'gallery',
+  'magazine-cover',
+  'calendar',
+  'swiss-poster',
+  'acid-zine',
+  'receipt-memo',
+  'museum-gold',
+  'spotlight-card',
 ];
 
 export const POSTER_RATIOS: PosterRatio[] = [
@@ -601,24 +544,112 @@ export const POSTER_THEMES: PosterTheme[] = [
     dark: true,
     supportsAmbientOverride: true,
   },
-];
 
-export const ACCENT_PRESETS: { id: string; name: string; color: string }[] = [
-  { id: 'vermilion', name: '朱砂', color: '#C94A29' },
-  { id: 'amber', name: '琥珀', color: '#C88A2E' },
-  { id: 'klein', name: '克莱因', color: '#1D4ED8' },
-  { id: 'pine', name: '松烟', color: '#2D6A4F' },
-  { id: 'violet', name: '绛紫', color: '#7C3AED' },
-  { id: 'ink', name: '墨黑', color: '#18181B' },
-  { id: 'ivory', name: '象牙', color: '#F5F2EB' },
-];
-
-export const INK_PRESETS: { id: string; name: string; color: string }[] = [
-  { id: 'ink-black', name: '墨黑', color: '#181426' },
-  { id: 'warm-sepia', name: '暖褐', color: '#3B2E26' },
-  { id: 'deep-indigo', name: '深靛', color: '#1E2942' },
-  { id: 'deep-moss', name: '深苔', color: '#1F352B' },
-  { id: 'ivory-white', name: '象牙白', color: '#F6F4EE' },
+  // --- 新增 6 款高冲击力大刊 / 海报 / 典藏样式 ---
+  {
+    id: 'magazine-cover',
+    name: '大刊封面',
+    styleTag: '刊头社论',
+    category: 'social',
+    layout: 'magazine-cover',
+    description: '高反差刊头色带配极细双线编目栏，自带杂志特刊质感，适合深度观察与书评',
+    bg: '#EAE6DF',
+    surface: '#FFFFFF',
+    ink: '#121213',
+    soft: '#4B4B50',
+    muted: '#84848B',
+    accent: '#C81E2B',
+    rule: '#E3E0D8',
+    highlightBg: 'rgba(200, 30, 43, 0.14)',
+    supportsAmbientOverride: true,
+  },
+  {
+    id: 'swiss-poster',
+    name: '包豪斯海报',
+    styleTag: '几何秩序',
+    category: 'minimal',
+    layout: 'swiss-poster',
+    description: '非对称饱和色块配建筑网格结构线，冷静现代且极具设计冲击力',
+    bg: '#E7E4DC',
+    surface: '#FAF8F3',
+    ink: '#131316',
+    soft: '#49484C',
+    muted: '#82807A',
+    accent: '#0047AB',
+    rule: '#DDD8CC',
+    highlightBg: 'rgba(0, 71, 171, 0.16)',
+    supportsAmbientOverride: true,
+  },
+  {
+    id: 'acid-zine',
+    name: '酸性刊物',
+    styleTag: '街头潮流',
+    category: 'social',
+    layout: 'acid-zine',
+    description: '硬核粗边框、偏移硬阴影配电光荧光顶栏，在小红书信息流里一眼抓睛',
+    bg: '#E3E6EC',
+    surface: '#14151A',
+    ink: '#F4F4F6',
+    soft: '#C5C8D4',
+    muted: '#7B8094',
+    accent: '#C6FF3D',
+    rule: 'rgba(255, 255, 255, 0.14)',
+    highlightBg: 'rgba(198, 255, 61, 0.28)',
+    dark: true,
+    supportsAmbientOverride: true,
+  },
+  {
+    id: 'receipt-memo',
+    name: '灵感小票',
+    styleTag: '热敏票据',
+    category: 'social',
+    layout: 'receipt-memo',
+    description: '物理锯齿撕边热敏小票配底部矢量条码，随手记灵感与清单一秒成片',
+    bg: '#23252A',
+    surface: '#FBF9F2',
+    ink: '#1A1A1D',
+    soft: '#4C4C52',
+    muted: '#82828A',
+    accent: '#D94E28',
+    rule: '#DCD7CA',
+    highlightBg: 'rgba(217, 78, 40, 0.16)',
+    supportsAmbientOverride: true,
+  },
+  {
+    id: 'museum-gold',
+    name: '黑金典藏',
+    styleTag: '私藏金句',
+    category: 'mood',
+    layout: 'museum-gold',
+    description: '深邃曜石底配香槟鎏金双线框与几何菱形角徽，极具仪式感的收藏海报',
+    bg: '#101012',
+    bg2: '#171513',
+    ink: '#F5F0E6',
+    soft: '#C9C0B0',
+    muted: '#8C8170',
+    accent: '#DFB96E',
+    rule: 'rgba(223, 185, 110, 0.34)',
+    highlightBg: 'rgba(223, 185, 110, 0.25)',
+    dark: true,
+  },
+  {
+    id: 'spotlight-card',
+    name: '苹果发布会',
+    styleTag: 'Keynote 聚光',
+    category: 'mood',
+    layout: 'spotlight-card',
+    description: '顶部舞台锥形聚光灯与磨砂曜石玻璃高光细边，天生适配科技与产品宣言',
+    bg: '#08090D',
+    surface: '#131620',
+    ink: '#F8FAFC',
+    soft: '#CBD5E1',
+    muted: '#7E8BA3',
+    accent: '#8B5CF6',
+    rule: 'rgba(255, 255, 255, 0.12)',
+    highlightBg: 'rgba(139, 92, 246, 0.30)',
+    dark: true,
+    supportsAmbientOverride: true,
+  },
 ];
 
 export const DEFAULT_BACKGROUND: PosterBackground = {
@@ -705,6 +736,10 @@ export function resolvePosterBackground(
       angle: Number.isFinite(bg.gradientAngle) ? bg.gradientAngle : 135,
     };
   }
+  if (bg.mode === 'scene') {
+    const scene = SCENE_BACKGROUNDS.find((s) => s.id === bg.presetId) ?? SCENE_BACKGROUNDS[0]!;
+    return { kind: 'scene', presetId: scene.id, bg: scene.bg, dark: scene.dark };
+  }
   if (bg.mode === 'mesh') {
     const id = bg.presetId ?? typography.ambientGradientId;
     const mesh = AMBIENT_GRADIENTS.find((a) => a.id === id);
@@ -750,6 +785,8 @@ export const DEFAULT_PREFS: UserPrefs = {
   author: DEFAULT_AUTHOR,
   qrCode: DEFAULT_QR_CODE,
   showSelectionPill: true,
+  recentThemes: [],
+  slideFontOverrides: {},
 };
 
 export const SAMPLE_POSTER_INPUT: PosterInput = {

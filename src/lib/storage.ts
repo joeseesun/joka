@@ -61,7 +61,7 @@ const LEGACY_THEME_MAP: Record<string, PosterThemeId> = {
 };
 
 const VALID_THEME_IDS = new Set<string>(POSTER_THEMES.map((t) => t.id));
-const VALID_BG_MODES = new Set<BackgroundMode>(['theme', 'solid', 'gradient', 'mesh']);
+const VALID_BG_MODES = new Set<BackgroundMode>(['theme', 'solid', 'gradient', 'mesh', 'scene']);
 const VALID_AMBIENT_IDS = new Set<string>(AMBIENT_GRADIENTS.map((a) => a.id));
 const VALID_LIGHT_OVERLAYS = new Set<LightOverlayKind>([
   'none',
@@ -138,11 +138,16 @@ function sanitizeQrCode(rawQr: Partial<QrCodeConfig> | undefined): QrCodeConfig 
 
 function sanitizeAuthor(rawAuthor: Partial<AuthorProfile> | undefined): AuthorProfile {
   if (!rawAuthor) return { ...DEFAULT_AUTHOR };
+  const customDate =
+    typeof rawAuthor.customDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawAuthor.customDate.trim())
+      ? rawAuthor.customDate.trim()
+      : undefined;
   return {
     enabled: Boolean(rawAuthor.enabled),
     name: typeof rawAuthor.name === 'string' ? rawAuthor.name.slice(0, 32) : '',
     handle: typeof rawAuthor.handle === 'string' ? rawAuthor.handle.slice(0, 40) : '',
     showDate: typeof rawAuthor.showDate === 'boolean' ? rawAuthor.showDate : DEFAULT_AUTHOR.showDate,
+    ...(customDate ? { customDate } : {}),
     showReadingMeta: Boolean(rawAuthor.showReadingMeta),
     sealText: typeof rawAuthor.sealText === 'string' ? [...rawAuthor.sealText.trim()].slice(0, 4).join('') : '',
     sealStyle:
@@ -150,6 +155,34 @@ function sanitizeAuthor(rawAuthor: Partial<AuthorProfile> | undefined): AuthorPr
         ? rawAuthor.sealStyle
         : DEFAULT_AUTHOR.sealStyle,
   };
+}
+
+function sanitizeRecentThemes(raw: unknown): PosterThemeId[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<PosterThemeId>();
+  const result: PosterThemeId[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const mapped = VALID_THEME_IDS.has(item) ? (item as PosterThemeId) : LEGACY_THEME_MAP[item];
+    if (mapped && !seen.has(mapped)) {
+      seen.add(mapped);
+      result.push(mapped);
+      if (result.length >= 8) break;
+    }
+  }
+  return result;
+}
+
+function sanitizeSlideFontOverrides(raw: unknown): Record<number, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<number, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const idx = Number(k);
+    if (Number.isInteger(idx) && idx >= 0 && typeof v === 'string' && v.trim()) {
+      out[idx] = v.trim();
+    }
+  }
+  return out;
 }
 
 function sanitizeBackground(
@@ -233,6 +266,8 @@ export function mergePrefs(raw?: Partial<UserPrefs> | null): UserPrefs {
     fontId: raw.fontId ?? DEFAULT_PREFS.fontId,
     ratioId: raw.ratioId ?? DEFAULT_PREFS.ratioId,
     showSelectionPill: enabled,
+    recentThemes: sanitizeRecentThemes(raw.recentThemes),
+    slideFontOverrides: sanitizeSlideFontOverrides(raw.slideFontOverrides),
     author: sanitizeAuthor(raw.author),
     qrCode: sanitizeQrCode(raw.qrCode),
     typography: {

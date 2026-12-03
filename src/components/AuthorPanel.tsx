@@ -14,6 +14,7 @@ import type {
   QrCodeConfig,
   SealStyle,
 } from '../core/types';
+import { formatTodayIso } from '../core/dateFormat';
 import { DisclosureCard } from './ui/DisclosureCard';
 import { ToggleSwitch } from './ui/ToggleSwitch';
 import { QrCodeCard } from './QrCodeCard';
@@ -311,7 +312,7 @@ export function AuthorPanel({
               className={INPUT_CLASS}
             />
 
-            <div className="flex items-center gap-4 pt-0.5 text-[11px] text-[#57506E]">
+            <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[11px] text-[#57506E]">
               <label className="flex cursor-pointer items-center gap-2">
                 <ToggleSwitch
                   checked={author.showDate}
@@ -331,6 +332,34 @@ export function AuthorPanel({
                 <span>字数统计</span>
               </label>
             </div>
+
+            {author.showDate && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#ECE9F5] bg-[#FAF9FE] px-2.5 py-1.5 text-[11px]">
+                <span className="text-[#57506E]">卡片日期</span>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="date"
+                    value={author.customDate ?? formatTodayIso()}
+                    onChange={(e) =>
+                      onChangeAuthor({
+                        ...author,
+                        customDate: e.target.value || undefined,
+                      })
+                    }
+                    className="rounded-md border border-[#E6E3F0] bg-white px-1.5 py-0.5 text-[11px] text-[#181426] outline-none focus:border-[#7C3AED]"
+                  />
+                  {author.customDate && (
+                    <button
+                      type="button"
+                      onClick={() => onChangeAuthor({ ...author, customDate: undefined })}
+                      className="rounded-md border border-[#E6E3F0] bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-[#6D28D9] hover:border-[#C4B5FD]"
+                    >
+                      今天
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

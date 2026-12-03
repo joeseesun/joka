@@ -236,7 +236,7 @@ export function AiSlideDeckWorkspace({
           value={rawDraft}
           onChange={(e) => onChangeRawDraft(e.target.value)}
           placeholder="每张卡片之间用单独一行 === 分隔…"
-          className="min-h-[260px] flex-1 rounded-xl border border-[#E6E3F0] bg-white p-3 font-mono text-[12px] leading-relaxed text-[#181426] outline-none focus:border-[#7C3AED]"
+          className="min-h-[260px] flex-1 resize-y rounded-xl border border-[#E6E3F0] bg-white p-3 font-mono text-[12px] leading-relaxed text-[#181426] outline-none focus:border-[#7C3AED]"
         />
       )}
     </div>

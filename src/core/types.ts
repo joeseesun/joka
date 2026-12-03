@@ -11,7 +11,29 @@ export type ThemeCategory = 'minimal' | 'literary' | 'aurora' | 'social' | 'mood
 
 export type PaddingPreset = 'compact' | 'normal' | 'airy';
 
-export type BackgroundMode = 'theme' | 'solid' | 'gradient' | 'mesh';
+export type BackgroundMode = 'theme' | 'solid' | 'gradient' | 'mesh' | 'scene';
+
+export type SceneBackgroundId =
+  | 'silk-wave'
+  | 'swiss-grid'
+  | 'topography'
+  | 'sun-halo'
+  | 'risograph-duo'
+  | 'botanical-shadow'
+  | 'cyber-horizon'
+  | 'ceramic-terrazzo'
+  | 'ink-mountain'
+  | 'prism-glass';
+
+export interface SceneBackgroundPreset {
+  id: SceneBackgroundId;
+  name: string;
+  tag: string;
+  bg: string;
+  accent: string;
+  accent2?: string;
+  dark?: boolean;
+}
 
 export type LightOverlayKind =
   | 'none'
@@ -87,6 +109,7 @@ export interface AuthorProfile {
   name: string;
   handle: string;
   showDate: boolean;
+  customDate?: string;
   showReadingMeta: boolean;
   sealText: string;
   sealStyle: SealStyle;
@@ -167,7 +190,8 @@ export interface PosterBackground {
 export type ResolvedBackground =
   | { kind: 'solid'; color: string }
   | { kind: 'gradient'; from: string; via?: string; to: string; angle: number }
-  | { kind: 'mesh'; bg: string; meshColors: [string, string, string]; dark?: boolean };
+  | { kind: 'mesh'; bg: string; meshColors: [string, string, string]; dark?: boolean }
+  | { kind: 'scene'; presetId: SceneBackgroundId; bg: string; dark?: boolean };
 
 export type PosterLayoutKind =
   | 'gallery'
@@ -195,7 +219,13 @@ export type PosterLayoutKind =
   | 'placard'
   | 'vinyl'
   | 'chat'
-  | 'terminal';
+  | 'terminal'
+  | 'magazine-cover'
+  | 'swiss-poster'
+  | 'acid-zine'
+  | 'receipt-memo'
+  | 'museum-gold'
+  | 'spotlight-card';
 
 export type PosterThemeId = PosterLayoutKind;
 
@@ -307,6 +337,17 @@ export interface DraftPayload {
   createdAt: number;
 }
 
+export interface AtmospherePreset {
+  id: string;
+  name: string;
+  hint: string;
+  lightOverlay: LightOverlayKind;
+  paperTexture: PaperTextureKind;
+  cardSurface: CardSurfaceStyle;
+  highlightStyle: HighlightStyle;
+  cardElevation: CardElevation;
+}
+
 export interface UserPrefs {
   enabled: boolean;
   themeId: PosterThemeId;
@@ -316,6 +357,8 @@ export interface UserPrefs {
   author: AuthorProfile;
   qrCode: QrCodeConfig;
   showSelectionPill: boolean;
+  recentThemes?: PosterThemeId[];
+  slideFontOverrides?: Record<number, string>;
 }
 
 export interface RenderResult {

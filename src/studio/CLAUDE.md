@@ -15,6 +15,7 @@ AccessBanner.tsx: 仅在划词不可用时出现的悬浮提示条：缺辅助�
 useNativeCapture.ts: 订阅 Go 的划词结果并填入海报；在偏好与草稿加载完成后才订阅，防止旧草稿覆盖新划词；窗口获得焦点时刷新权限状态
 usePrefsHistory.ts: 样式偏好的撤销/重做栈
 useSavedLooks.ts: 收藏配方的状态与分享
+useSlideWorkspace.ts: 多图单页字体覆盖、卡片正文更新、排序、新增与可撤销删页 hook
 useStudioMedia.ts: 配图、头像与二维码图的状态与持久化
 inspirations.ts: 跨风格的精选灵感组合，供「随机灵感」轮换
 

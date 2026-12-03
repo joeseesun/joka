@@ -21,6 +21,7 @@ import {
   drawCoverImage,
   drawPaperTexture,
 } from './textures';
+import { drawSceneBackground } from './sceneBackgrounds';
 import { drawStackedPaperUnderlay } from './stageExtras';
 
 function roundedRect(
@@ -439,6 +440,8 @@ export function paintStageBackdrop(
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
       }
+    } else if (backgroundOverride.kind === 'scene') {
+      drawSceneBackground(ctx, W, H, backgroundOverride.presetId);
     } else {
       drawAuraMeshBackground(
         ctx,

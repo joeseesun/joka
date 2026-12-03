@@ -2,7 +2,7 @@
 Go 1.27 + MyGo 0.11（系统 WKWebView/WebView2 + 类型化 IPC，无 cgo）+ purego + React 19 + TypeScript 7 + Vite 8 + Tailwind CSS v4 + Canvas 2D
 
 数据流：
-1. 全局快捷键（默认 ⌥⇧P，主线程）→ goroutine 中 `internal/grab` 抓取选区 → `Studio.deliver` 暂存并发 `captured` 事件 → 页面 `Studio.take` → 海报渲染 → Go 写剪贴板或保存文件。
+1. 全局快捷键（默认 ⌥⌘P，主线程）→ goroutine 中 `internal/grab` 抓取选区 → `Studio.deliver` 暂存并发 `captured` 事件 → 页面 `Studio.take` → 海报渲染 → Go 写剪贴板或保存文件。
 2. AI 工作流：`AiStudioModal` / `ContentAiBar` → `Studio.AIComplete` → 本机 CLI Agent（`ai_agents.go` 只读空目录无工具调用）或 HTTP 大模型（`ai_llm.go` + `mygo.Secrets` 钥匙串读取 API Key）→ Markdown 卡片组图（`===` 分页）一键应用并备份历史草稿。
 3. 在线更新：`mygo.Updater` 读取 `updates.github` 签名清单，通过 `Studio.CheckUpdate` / `InstallUpdate` / `RelaunchApp` 完成增量或全量验证更新。
 
@@ -11,13 +11,13 @@ Go 1.27 + MyGo 0.11（系统 WKWebView/WebView2 + 类型化 IPC，无 cgo）+ pu
 <directory>
 internal/grab/ - 划词抓取：策略（grab.go）与 macOS purego 实现（darwin.go）分离
 src/assets/ - 工作室品牌视觉资产（logo.png、follow-qr.jpg、reward-qr.png）
-src/core/ - 海报领域类型、Markdown 与排版、26 款主题、字体加载与 Canvas 渲染器（不依赖桌面 API）
+src/core/ - 海报领域类型、Markdown 与排版、32 款主题、10 款程序化设计背景、字体加载与 Canvas 渲染器（不依赖桌面 API）
 src/lib/ - kv 持久化、偏好/草稿/历史快照/配方存储、本地字体、自定义快捷键、AI 服务商目录与小红书 Prompt 引擎、ZIP 与导出编码
 src/components/ - 悬浮预览舞台、Prism Deck 控制面板（ContentTab / ContentAiBar）、灵感画廊、设置中心（settings/）与 AI 创作台（ai/）
 src/studio/ - 工作室页面层：App 协调者、无边框可拖拽 StudioHeader、useStudioIntegrations / useStudioKeyboard / usePosterExport / useThemeActions hooks、权限提示与划词 hook
 src/native/ - 页面与 Go 的唯一接缝 bridge.ts
 tests/ - Vitest 单元测试（background / typography / features / shortcuts / aiPrompts / decorCraft）
-resources/ - 应用图标 icon.png（macOS squircle 叠卡图标）与菜单栏模板图标 tray.png（叠卡卷角剪影）
+resources/ - 应用图标 icon.png、macOS Icon Composer 矢量/图层包 AppIcon.icon（编译为 Assets.car）与菜单栏模板图标 tray.png（叠卡卷角剪影）
 site/ - Joka 纯静态官网（https://joka.qiaomu.ai/），包含多端下载入口、SEO/PWA、Umami 统计与 Agent Handoff
 docs/assets/ - README 与社交预览展示图片
 </directory>

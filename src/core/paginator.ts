@@ -184,3 +184,101 @@ export function splitTextIntoSlides(
     isCover: s.isCover,
   }));
 }
+
+/** 将多张卡片正文合并为手写 `===` 分隔的长文，确保相册操作与文本框始终双向同步。 */
+export function serializeSlidesToText(slides: { text: string }[]): string {
+  return slides
+    .map((s) => s.text.trim())
+    .filter(Boolean)
+    .join('\n\n===\n\n');
+}
+
+/** 更新指定页的正文并返回新的完整 Markdown 文本。 */
+export function updateSlideText(
+  slides: PosterSlide[],
+  slideIndex: number,
+  nextSlideText: string,
+): string {
+  const next = slides.map((s, i) => (i === slideIndex ? { ...s, text: nextSlideText } : s));
+  return serializeSlidesToText(next);
+}
+
+/** 删除指定页（至少保留 1 页），并返回新文本及建议的选中页码与重排后的字体覆盖映射。 */
+export function deleteSlideAt(
+  slides: PosterSlide[],
+  deleteIndex: number,
+  fontOverrides?: Record<number, string>,
+): { text: string; nextIndex: number; fontOverrides: Record<number, string> } {
+  if (slides.length <= 1) {
+    return {
+      text: serializeSlidesToText(slides),
+      nextIndex: 0,
+      fontOverrides: { ...(fontOverrides ?? {}) },
+    };
+  }
+  const remaining = slides.filter((_, i) => i !== deleteIndex);
+  const nextOverrides: Record<number, string> = {};
+  if (fontOverrides) {
+    for (const [rawKey, val] of Object.entries(fontOverrides)) {
+      const idx = Number(rawKey);
+      if (!Number.isInteger(idx) || idx < 0 || idx === deleteIndex || !val) continue;
+      nextOverrides[idx > deleteIndex ? idx - 1 : idx] = val;
+    }
+  }
+  return {
+    text: serializeSlidesToText(remaining),
+    nextIndex: Math.min(deleteIndex, remaining.length - 1),
+    fontOverrides: nextOverrides,
+  };
+}
+
+/** 移动卡片顺序（`delta: -1 | 1`）并同步平移单页字体覆盖。 */
+export function moveSlide(
+  slides: PosterSlide[],
+  fromIndex: number,
+  toIndex: number,
+  fontOverrides?: Record<number, string>,
+): { text: string; nextIndex: number; fontOverrides: Record<number, string> } {
+  if (
+    fromIndex === toIndex ||
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= slides.length ||
+    toIndex >= slides.length
+  ) {
+    return {
+      text: serializeSlidesToText(slides),
+      nextIndex: fromIndex,
+      fontOverrides: { ...(fontOverrides ?? {}) },
+    };
+  }
+  const next = [...slides];
+  const [moved] = next.splice(fromIndex, 1);
+  if (moved) next.splice(toIndex, 0, moved);
+
+  const fontByOldIndex = slides.map((_, idx) => fontOverrides?.[idx]);
+  const [movedFont] = fontByOldIndex.splice(fromIndex, 1);
+  fontByOldIndex.splice(toIndex, 0, movedFont);
+  const nextOverrides: Record<number, string> = {};
+  fontByOldIndex.forEach((fontId, idx) => {
+    if (fontId) nextOverrides[idx] = fontId;
+  });
+
+  return {
+    text: serializeSlidesToText(next),
+    nextIndex: toIndex,
+    fontOverrides: nextOverrides,
+  };
+}
+
+/** 在末尾追加一张空白/引导卡片并返回新文本及末页索引。 */
+export function appendNewSlide(
+  slides: PosterSlide[],
+  templateText = '# 新卡片\n\n写下一句核心洞察…',
+): { text: string; nextIndex: number } {
+  const next = [...slides, { text: templateText }];
+  return {
+    text: serializeSlidesToText(next),
+    nextIndex: next.length - 1,
+  };
+}
