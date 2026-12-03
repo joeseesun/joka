@@ -18,6 +18,7 @@ SavedLooksBar.tsx: 个人视觉配方收藏条，含真实微缩卡片预览、�
 SlideAlbumView.tsx: 舞台内 2–3 列卡片相册总览视图，支持缩略图点击定位、快速文本编辑、排序、新增及带 5 秒撤销的删页
 ThemeThumbnail.tsx: 纯结构化 SVG/CSS 微缩海报组件，零 Canvas 开销真实还原 32 款版式的视觉骨架与配色
 TypographyTab.tsx: 右侧排版参数面板（自定义滑块与开关控制的留白/字号/行距/水平与垂直对齐 + 折叠式出版级细节含多图页码样式与导出设置）
+UpdatePill.tsx: 顶栏克制型静默更新胶囊与锚定更新日志浮层（支持一键重启更新、下载进度、跳过版本与本次稍后）
 ai/CLAUDE.md: AI 创作与小红书拆多图工作台组件子模块索引
 settings/CLAUDE.md: 应用偏好、AI 模型配置与快捷键设置弹窗子模块索引
 ui/CLAUDE.md: 通用自定义浮层与渐进折叠 UI 组件子模块索引

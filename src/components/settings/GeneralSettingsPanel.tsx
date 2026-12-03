@@ -1,6 +1,6 @@
 /**
  * [INPUT]: depends on react, lucide-react, AppInfo/Settings/Status/chooseExportDirNative/openFolderNative from ../../native/bridge, ExportFormat from ../../core/types, ToggleSwitch from ../ui/ToggleSwitch
- * [OUTPUT]: exports GeneralSettingsPanel (launch at login, Accessibility permission, default export format/directory, auto-save toggle, auto-update toggle, proxy URL)
+ * [OUTPUT]: exports GeneralSettingsPanel (launch at login, macOS Dock icon visibility mode, Accessibility permission, default export format/directory, auto-save toggle, auto-update toggle, proxy URL)
  * [POS]: Settings › 通用设置 tab modeled on SubCast
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -28,6 +28,26 @@ interface GeneralSettingsPanelProps {
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
+const DOCK_MODE_OPTIONS = [
+  { value: 'auto', label: '打开窗口时' },
+  { value: 'always', label: '始终显示' },
+  { value: 'never', label: '仅菜单栏' },
+] as const;
+
+type DockModeValue = (typeof DOCK_MODE_OPTIONS)[number]['value'];
+
+const DOCK_MODE_DESC: Record<DockModeValue, string> = {
+  auto: '工作室打开时显示在程序坞并支持 ⌘+Tab 切换，关闭窗口后隐藏到菜单栏。',
+  always: '常驻程序坞与顶部菜单栏，关闭工作室窗口后图标仍保留在程序坞。',
+  never: '纯菜单栏模式，全程不在程序坞与 ⌘+Tab 切换器中显示。',
+};
+
+const DOCK_MODE_TOAST: Record<DockModeValue, string> = {
+  auto: '程序坞图标已设为仅打开窗口时显示',
+  always: '程序坞图标已设为始终显示',
+  never: '已切换为纯菜单栏模式',
+};
+
 export function GeneralSettingsPanel({
   appInfo,
   nativeStatus,
@@ -45,6 +65,20 @@ export function GeneralSettingsPanel({
   useEffect(() => {
     setProxyDraft(nativeSettings.proxy ?? '');
   }, [nativeSettings.proxy]);
+
+  const dockMode: DockModeValue =
+    nativeSettings.dockMode === 'always' || nativeSettings.dockMode === 'never'
+      ? nativeSettings.dockMode
+      : 'auto';
+
+  const handleChangeDockMode = async (mode: DockModeValue) => {
+    if (mode === dockMode) return;
+    await onSaveNativeSettings({
+      ...nativeSettings,
+      dockMode: mode,
+    });
+    onNotify(DOCK_MODE_TOAST[mode], 'success');
+  };
 
   const customExportDir = (nativeSettings.exportDir ?? '').trim();
   const effectiveExportDir = customExportDir || appInfo.defaultExportDir || '';
@@ -109,11 +143,41 @@ export function GeneralSettingsPanel({
             />
           </label>
 
+          {appInfo.platform === 'darwin' && (
+            <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold text-[#181426]">程序坞（Dock）图标</p>
+                <p className="text-[11.5px] text-[#57506E]">{DOCK_MODE_DESC[dockMode]}</p>
+              </div>
+              <div
+                role="group"
+                aria-label="程序坞（Dock）图标"
+                className="inline-flex shrink-0 rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-0.5"
+              >
+                {DOCK_MODE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={dockMode === opt.value}
+                    onClick={() => void handleChangeDockMode(opt.value)}
+                    className={`rounded-lg px-2.5 py-1 text-[11.5px] font-semibold transition ${
+                      dockMode === opt.value
+                        ? 'bg-[#7C3AED] text-white shadow-2xs'
+                        : 'text-[#57506E] hover:text-[#181426]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
             <div>
-              <p className="text-[13px] font-semibold text-[#181426]">启动时自动检查更新</p>
+              <p className="text-[13px] font-semibold text-[#181426]">自动后台检查更新</p>
               <p className="text-[11.5px] text-[#57506E]">
-                仅比对经过 Ed25519 数字签名的官方版本清单。
+                启动后与每 4 小时静默巡检经过 Ed25519 数字签名的官方版本清单。
               </p>
             </div>
             <ToggleSwitch
@@ -121,7 +185,30 @@ export function GeneralSettingsPanel({
               onChange={(v) =>
                 void onSaveNativeSettings({ ...nativeSettings, autoCheckUpdate: v })
               }
-              ariaLabel="启动时自动检查更新"
+              ariaLabel="自动后台检查更新"
+            />
+          </label>
+
+          <label
+            className={`flex items-center justify-between gap-4 px-4 py-3 ${
+              nativeSettings.autoCheckUpdate !== false
+                ? 'cursor-pointer'
+                : 'cursor-not-allowed opacity-55'
+            }`}
+          >
+            <div>
+              <p className="text-[13px] font-semibold text-[#181426]">静默自动下载更新</p>
+              <p className="text-[11.5px] text-[#57506E]">
+                发现新版本后在后台静默下载增量包，不打扰创作；下次退出或点击重启时生效。
+              </p>
+            </div>
+            <ToggleSwitch
+              checked={nativeSettings.autoDownloadUpdate !== false}
+              disabled={nativeSettings.autoCheckUpdate === false}
+              onChange={(v) =>
+                void onSaveNativeSettings({ ...nativeSettings, autoDownloadUpdate: v })
+              }
+              ariaLabel="静默自动下载更新"
             />
           </label>
 

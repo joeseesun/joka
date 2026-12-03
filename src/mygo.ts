@@ -89,6 +89,7 @@ export interface FoundAgent {
 /** Settings are the Go-side studio preferences persisted in Application Support/Joka/settings.json. */
 export interface Settings {
   shortcut: string;
+  dockMode?: string;
   activeProvider?: string;
   activeModel?: string;
   modelChosen?: boolean;
@@ -96,6 +97,9 @@ export interface Settings {
   providers?: Record<string, AIProviderConfig>;
   proxy?: string;
   autoCheckUpdate?: boolean;
+  autoDownloadUpdate?: boolean;
+  skippedVersion?: string;
+  lastSeenVersion?: string;
   exportDir?: string;
   autoSaveToDefault?: boolean;
   autoRevealExport?: boolean;
@@ -141,6 +145,22 @@ export interface UpdateProgressEvent {
   error?: string;
 }
 
+/** UpdateSnapshot mirrors the full auto-update lifecycle state for both background and manual flows. */
+export interface UpdateSnapshot {
+  enabled: boolean;
+  /** "idle" | "checking" | "latest" | "available" | "downloading" | "ready" | "error" */
+  phase: string;
+  currentVersion: string;
+  latestVersion?: string;
+  notes?: string;
+  date?: string;
+  percent?: number;
+  downloaded?: number;
+  total?: number;
+  error?: string;
+  autoDownloaded?: boolean;
+}
+
 // ---- Services ----
 
 /** Studio is the API of the poster studio page. */
@@ -161,6 +181,8 @@ export const Studio = {
   detectAgents: bind<[], FoundAgent[]>("Studio.DetectAgents", () => []),
   /** GetSettings returns the current Go-side settings. */
   getSettings: bind<[], Settings>("Studio.GetSettings", () => []),
+  /** GetUpdateStatus returns the current auto-updater snapshot for initial frontend hydration. */
+  getUpdateStatus: bind<[], UpdateSnapshot>("Studio.GetUpdateStatus", () => []),
   /**
    * GrantAccess opens System Settings at Accessibility, with Joka ready to drag
    * into the list, and waits until the user grants it.
@@ -170,7 +192,7 @@ export const Studio = {
   hasAPIKey: bind<[string], boolean>("Studio.HasAPIKey", (providerID: string) => [providerID]),
   /** HasAPIKeys checks key presence for a batch of provider IDs in one IPC call. */
   hasAPIKeys: bind<[string[]], Record<string, boolean>>("Studio.HasAPIKeys", (providerIDs: string[]) => [providerIDs]),
-  /** HideWindow hides the studio window back to the menu bar tray. */
+  /** HideWindow hides the studio window back to the menu bar tray (and updates macOS Dock policy). */
   hideWindow: bind<[], void>("Studio.HideWindow", () => []),
   /** InstallUpdate downloads, verifies, and stages the pending update for relaunch. */
   installUpdate: bind<[], void>("Studio.InstallUpdate", () => []),
@@ -197,7 +219,7 @@ export const Studio = {
    * panel. It returns the saved file path, or "" when canceled.
    */
   saveImage: bind<[string, string], string>("Studio.SaveImage", (name: string, data: string) => [name, data]),
-  /** SaveSettings persists settings, applies proxy changes, and updates the global shortcut if changed. */
+  /** SaveSettings persists settings, applies proxy/Dock/update policy changes, and updates the global shortcut if changed. */
   saveSettings: bind<[Settings], Settings>("Studio.SaveSettings", (next: Settings) => [next]),
   /** SetAPIKey stores or deletes an API key in the OS Keychain / Credential Manager. */
   setAPIKey: bind<[string, string], void>("Studio.SetAPIKey", (providerID: string, key: string) => [providerID, key]),
@@ -205,6 +227,8 @@ export const Studio = {
   setOpenAtLogin: bind<[boolean], boolean>("Studio.SetOpenAtLogin", (enabled: boolean) => [enabled]),
   /** SetShortcut replaces the global shortcut and remembers it. */
   setShortcut: bind<[string], Status>("Studio.SetShortcut", (accelerator: string) => [accelerator]),
+  /** SkipUpdateVersion persists a skipped release version so background checks stay quiet until a newer version ships. */
+  skipUpdateVersion: bind<[string], void>("Studio.SkipUpdateVersion", (version: string) => [version]),
   /** Status reports the shortcut and whether Accessibility is granted. */
   status: bind<[], Status>("Studio.Status", () => []),
   /** Take returns the capture that waits for the page, once; nil when none waits. */
@@ -219,6 +243,8 @@ export const events = {
   captured: event<number>("captured"),
   /** UpdateProgress tells the page how far the update download has progressed. */
   updateProgress: event<UpdateProgressEvent>("update-progress"),
+  /** UpdateStateEvent broadcasts live background/manual update snapshot changes to the studio UI. */
+  updateState: event<UpdateSnapshot>("update-state"),
   /** OpenSettingsEvent asks the page to open the Settings modal on a named section ("general", "ai", "shortcuts", "about"). */
   openSettings: event<string>("open-settings"),
 } as const;

@@ -1,6 +1,6 @@
 /**
- * [INPUT]: depends on mygo.App.Path, encoding/json, os, path/filepath, sync
- * [OUTPUT]: provides Settings, AIProviderConfig, loadSettings, saveSettings, DefaultShortcut
+ * [INPUT]: depends on mygo.App.Path, encoding/json, os, path/filepath, strings, sync
+ * [OUTPUT]: provides Settings, AIProviderConfig, DockMode constants, normalizeDockMode, dockVisibleFor, loadSettings, saveSettings, DefaultShortcut
  * [POS]: the Go-side settings file (settings.json in Application Support/Joka).
  *        API keys never enter settings.json; they live in mygo.Secrets (Keychain / Credential Manager).
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
@@ -21,6 +21,13 @@ import (
 // DefaultShortcut is Joka's global capture accelerator (⌥⌘P on macOS).
 const DefaultShortcut = "Alt+CmdOrCtrl+P"
 
+// macOS Dock 图标显示策略。
+const (
+	DockModeAuto   = "auto"   // 仅在工作室窗口打开时显示在程序坞
+	DockModeAlways = "always" // 始终常驻程序坞与菜单栏
+	DockModeNever  = "never"  // 仅菜单栏模式，全程不进程序坞
+)
+
 // AIProviderConfig stores one AI provider or local CLI endpoint configuration without secrets.
 type AIProviderConfig struct {
 	ID       string   `json:"id"`
@@ -36,17 +43,21 @@ type AIProviderConfig struct {
 
 // Settings are the Go-side studio preferences persisted in Application Support/Joka/settings.json.
 type Settings struct {
-	Shortcut          string                      `json:"shortcut"`
-	ActiveProvider    string                      `json:"activeProvider,omitempty"`
-	ActiveModel       string                      `json:"activeModel,omitempty"`
-	ModelChosen       bool                        `json:"modelChosen,omitempty"`
-	AutoPicked        string                      `json:"autoPicked,omitempty"`
-	Providers         map[string]AIProviderConfig `json:"providers,omitempty"`
-	Proxy             string                      `json:"proxy,omitempty"`
-	AutoCheckUpdate   *bool                       `json:"autoCheckUpdate,omitempty"`
-	ExportDir         string                      `json:"exportDir,omitempty"`
-	AutoSaveToDefault bool                        `json:"autoSaveToDefault,omitempty"`
-	AutoRevealExport  bool                        `json:"autoRevealExport,omitempty"`
+	Shortcut           string                      `json:"shortcut"`
+	DockMode           string                      `json:"dockMode,omitempty"`
+	ActiveProvider     string                      `json:"activeProvider,omitempty"`
+	ActiveModel        string                      `json:"activeModel,omitempty"`
+	ModelChosen        bool                        `json:"modelChosen,omitempty"`
+	AutoPicked         string                      `json:"autoPicked,omitempty"`
+	Providers          map[string]AIProviderConfig `json:"providers,omitempty"`
+	Proxy              string                      `json:"proxy,omitempty"`
+	AutoCheckUpdate    *bool                       `json:"autoCheckUpdate,omitempty"`
+	AutoDownloadUpdate *bool                       `json:"autoDownloadUpdate,omitempty"`
+	SkippedVersion     string                      `json:"skippedVersion,omitempty"`
+	LastSeenVersion    string                      `json:"lastSeenVersion,omitempty"`
+	ExportDir          string                      `json:"exportDir,omitempty"`
+	AutoSaveToDefault  bool                        `json:"autoSaveToDefault,omitempty"`
+	AutoRevealExport   bool                        `json:"autoRevealExport,omitempty"`
 }
 
 var settingsMu sync.Mutex
@@ -57,9 +68,33 @@ func boolPtr(v bool) *bool {
 
 func defaultSettings() Settings {
 	return Settings{
-		Shortcut:        DefaultShortcut,
-		AutoCheckUpdate: boolPtr(true),
-		Providers:       map[string]AIProviderConfig{},
+		Shortcut:           DefaultShortcut,
+		DockMode:           DockModeAuto,
+		AutoCheckUpdate:    boolPtr(true),
+		AutoDownloadUpdate: boolPtr(true),
+		Providers:          map[string]AIProviderConfig{},
+	}
+}
+
+func normalizeDockMode(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case DockModeAlways:
+		return DockModeAlways
+	case DockModeNever:
+		return DockModeNever
+	default:
+		return DockModeAuto
+	}
+}
+
+func dockVisibleFor(mode string, studioVisible bool) bool {
+	switch normalizeDockMode(mode) {
+	case DockModeAlways:
+		return true
+	case DockModeNever:
+		return false
+	default:
+		return studioVisible
 	}
 }
 
@@ -75,8 +110,12 @@ func normalizeSettings(s Settings) Settings {
 	if strings.TrimSpace(s.Shortcut) == "" {
 		s.Shortcut = DefaultShortcut
 	}
+	s.DockMode = normalizeDockMode(s.DockMode)
 	if s.AutoCheckUpdate == nil {
 		s.AutoCheckUpdate = boolPtr(true)
+	}
+	if s.AutoDownloadUpdate == nil {
+		s.AutoDownloadUpdate = boolPtr(true)
 	}
 	if s.Providers == nil {
 		s.Providers = map[string]AIProviderConfig{}
@@ -85,6 +124,8 @@ func normalizeSettings(s Settings) Settings {
 	s.ActiveProvider = strings.TrimSpace(s.ActiveProvider)
 	s.ActiveModel = strings.TrimSpace(s.ActiveModel)
 	s.AutoPicked = strings.TrimSpace(s.AutoPicked)
+	s.SkippedVersion = strings.TrimSpace(s.SkippedVersion)
+	s.LastSeenVersion = strings.TrimSpace(s.LastSeenVersion)
 	s.ExportDir = strings.TrimSpace(s.ExportDir)
 	return s
 }

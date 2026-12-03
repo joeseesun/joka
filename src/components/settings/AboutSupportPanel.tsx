@@ -1,6 +1,6 @@
 /**
- * [INPUT]: depends on lucide-react, logo.png/follow-qr.jpg/reward-qr.png from ../../assets/, AppInfo/UpdateCheckResult/UpdateProgressEvent/openExternalNative from ../../native/bridge, ToggleSwitch from ../ui/ToggleSwitch
- * [OUTPUT]: exports AboutSupportPanel (version badge, signed auto-updater UI, dual WeChat QR cards for follow & reward, creator links)
+ * [INPUT]: depends on lucide-react, logo.png/follow-qr.jpg/reward-qr.png from ../../assets/, AppInfo/openExternalNative from ../../native/bridge, UpdateState from ../../studio/useStudioIntegrations, formatBytes from ../../lib/releaseNotes, ReleaseNotesView/ToggleSwitch from ../ui/
+ * [OUTPUT]: exports AboutSupportPanel (version badge, signed silent delta updater UI with formatted release notes, dual WeChat QR cards for follow & reward, creator links)
  * [POS]: Settings › 关于与支持 tab modeled on SubCast's About section
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -16,26 +16,22 @@ import {
 import logoMark from '../../assets/logo.png';
 import followQr from '../../assets/follow-qr.jpg';
 import rewardQr from '../../assets/reward-qr.png';
-import {
-  openExternalNative,
-  type AppInfo,
-  type UpdateCheckResult,
-  type UpdateProgressEvent,
-} from '../../native/bridge';
+import { formatBytes } from '../../lib/releaseNotes';
+import { openExternalNative, type AppInfo } from '../../native/bridge';
+import type { UpdateState } from '../../studio/useStudioIntegrations';
+import { ReleaseNotesView } from '../ui/ReleaseNotesView';
 import { ToggleSwitch } from '../ui/ToggleSwitch';
 
 interface AboutSupportPanelProps {
   appInfo: AppInfo;
   autoCheckUpdate: boolean;
+  autoDownloadUpdate: boolean;
   onToggleAutoCheck: (v: boolean) => void;
-  updateState: {
-    phase: 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'error';
-    info: UpdateCheckResult | null;
-    progress: UpdateProgressEvent | null;
-    error: string | null;
-  };
+  onToggleAutoDownload: (v: boolean) => void;
+  updateState: UpdateState;
   onCheckUpdate: (manual?: boolean) => Promise<void>;
   onInstallUpdate: () => Promise<void>;
+  onSkipUpdate: (version: string) => Promise<void>;
   onRelaunch: () => void;
 }
 
@@ -50,14 +46,19 @@ const LINKS: { label: string; url: string }[] = [
 export function AboutSupportPanel({
   appInfo,
   autoCheckUpdate,
+  autoDownloadUpdate,
   onToggleAutoCheck,
+  onToggleAutoDownload,
   updateState,
   onCheckUpdate,
   onInstallUpdate,
+  onSkipUpdate,
   onRelaunch,
 }: AboutSupportPanelProps) {
   const { phase, info, progress, error } = updateState;
   const pct = progress?.percent ?? 0;
+  const downloaded = progress?.downloaded ?? 0;
+  const total = progress?.total ?? 0;
 
   return (
     <div className="space-y-4">
@@ -91,16 +92,27 @@ export function AboutSupportPanel({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {phase === 'available' && (
-              <button
-                type="button"
-                onClick={() => void onInstallUpdate()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#7C3AED] px-3 text-[12px] font-semibold text-white hover:bg-[#6D28D9]"
-              >
-                <RefreshCw size={12} />
-                <span>下载并更新到 v{info?.latestVersion}</span>
-              </button>
+              <>
+                {info?.latestVersion && (
+                  <button
+                    type="button"
+                    onClick={() => void onSkipUpdate(info.latestVersion!)}
+                    className="inline-flex h-8 items-center rounded-lg px-2.5 text-[11.5px] font-medium text-[#8C85A3] hover:bg-[#F5F4FA] hover:text-[#57506E]"
+                  >
+                    跳过此版本
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void onInstallUpdate()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#7C3AED] px-3 text-[12px] font-semibold text-white hover:bg-[#6D28D9]"
+                >
+                  <RefreshCw size={12} />
+                  <span>下载并更新到 v{info?.latestVersion}</span>
+                </button>
+              </>
             )}
             {phase === 'ready' && (
               <button
@@ -137,21 +149,34 @@ export function AboutSupportPanel({
         </div>
 
         {phase === 'downloading' && (
-          <div className="h-2 w-full overflow-hidden rounded-full bg-[#ECE9F5]">
-            <div
-              className="h-full rounded-full bg-[#7C3AED] transition-all duration-150"
-              style={{ width: `${Math.max(4, pct)}%` }}
-            />
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] text-[#57506E]">
+              <span>正在下载并校验更新包…</span>
+              <span className="font-mono">
+                {total > 0 ? `${formatBytes(downloaded)} / ${formatBytes(total)}` : `${pct}%`}
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#ECE9F5]">
+              <div
+                className="h-full rounded-full bg-[#7C3AED] transition-all duration-150"
+                style={{ width: `${Math.max(4, pct)}%` }}
+              />
+            </div>
           </div>
         )}
 
         {phase === 'latest' && (
           <p className="text-[12px] text-[#047857]">✓ 当前已是最新版本 v{appInfo.version}</p>
         )}
-        {phase === 'available' && info?.notes && (
-          <pre className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-lg bg-[#F7F6FC] p-2.5 text-[11px] leading-relaxed text-[#57506E]">
-            {info.notes}
-          </pre>
+        {phase === 'ready' && (
+          <p className="text-[12px] text-[#047857]">
+            ✓ v{info?.latestVersion} 已静默下载并完成签名校验；点击立即重启，或下次退出 Joka 时自动完成升级。
+          </p>
+        )}
+        {(phase === 'available' || phase === 'ready') && info?.notes && (
+          <div className="max-h-36 overflow-y-auto rounded-lg border border-[#ECE9F5] bg-[#F7F6FC] p-3">
+            <ReleaseNotesView notes={info.notes} />
+          </div>
         )}
         {phase === 'error' && error && (
           <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-rose-600">
@@ -166,14 +191,31 @@ export function AboutSupportPanel({
           </div>
         )}
 
-        <label className="flex cursor-pointer items-center justify-between border-t border-[#F2EFF8] pt-2.5">
-          <span className="text-[11.5px] text-[#57506E]">启动时自动检查新版本</span>
-          <ToggleSwitch
-            checked={autoCheckUpdate}
-            onChange={onToggleAutoCheck}
-            ariaLabel="启动时自动检查新版本"
-          />
-        </label>
+        <div className="space-y-2.5 border-t border-[#F2EFF8] pt-2.5">
+          <label className="flex cursor-pointer items-center justify-between gap-4">
+            <span className="text-[11.5px] text-[#57506E]">自动后台检查新版本</span>
+            <ToggleSwitch
+              checked={autoCheckUpdate}
+              onChange={onToggleAutoCheck}
+              ariaLabel="自动后台检查新版本"
+            />
+          </label>
+          <label
+            className={`flex items-center justify-between gap-4 ${
+              autoCheckUpdate ? 'cursor-pointer' : 'cursor-not-allowed opacity-55'
+            }`}
+          >
+            <span className="text-[11.5px] text-[#57506E]">
+              静默自动下载更新（退出或重启时生效）
+            </span>
+            <ToggleSwitch
+              checked={autoDownloadUpdate}
+              disabled={!autoCheckUpdate}
+              onChange={onToggleAutoDownload}
+              ariaLabel="静默自动下载更新"
+            />
+          </label>
+        </div>
       </section>
 
       {/* 常用跳转 */}

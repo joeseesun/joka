@@ -1,15 +1,17 @@
 /**
- * [INPUT]: depends on mygo (app, window, tray, dock, global shortcut), internal/grab (selection capture)
- * [OUTPUT]: provides the Joka binary: a standard Dock + menu bar desktop app whose shortcut turns any selected text into a poster
- * [POS]: composition root. It wires the shortcut → grab → studio window flow.
- *        studio.go is the page's API, settings.go the shortcut's persistence, tray.go the menu bar icon.
+ * [INPUT]: depends on context, mygo (app, window, tray, dock, global shortcut), internal/grab (selection capture), runtime, settings.go, updater.go
+ * [OUTPUT]: provides the Joka binary: a menu bar + configurable Dock desktop app whose shortcut turns any selected text into a poster
+ * [POS]: composition root. It wires the shortcut → grab → studio window flow, background updater loop, and macOS Dock activation policy sync.
+ *        studio.go is the page's API, settings.go the shortcut's & Dock mode's persistence, tray.go the menu bar icon.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 package main
 
 import (
+	"context"
 	"errors"
 	"log"
+	"runtime"
 
 	"github.com/egoist/mygo"
 
@@ -21,17 +23,23 @@ import (
 // ============================================================
 
 var (
-	studioWin *mygo.Window
-	quitting  bool // OnBeforeQuit and OnClose run on the main thread
-	studio    = &Studio{}
+	studioWin    *mygo.Window
+	quitting     bool // OnBeforeQuit and OnClose run on the main thread
+	studio       = &Studio{}
+	updateCtx    context.Context
+	updateCancel context.CancelFunc
 )
 
 func main() {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return // the running Joka shows its studio
 	}
+	updateCtx, updateCancel = context.WithCancel(context.Background())
 	mygo.Bind(studio)
-	mygo.App.OnWindowAllClosed(func() {}) // keep Joka running in Dock & menu bar when the studio window is hidden
+	if runtime.GOOS == "darwin" {
+		mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
+	}
+	mygo.App.OnWindowAllClosed(func() {}) // keep Joka running in menu bar (and Dock if configured) when the studio window is hidden
 	mygo.App.OnActivate(func(hasVisibleWindows bool) {
 		if !hasVisibleWindows {
 			showStudio()
@@ -45,7 +53,12 @@ func main() {
 		}},
 	}))
 	mygo.App.OnSecondInstance(func([]string, string) { showStudio() })
-	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { quitting = true })
+	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+		quitting = true
+		if updateCancel != nil {
+			updateCancel()
+		}
+	})
 	mygo.App.WhenReady(ready)
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
@@ -69,16 +82,46 @@ func ready() {
 	studioWin.OnClose(func(e *mygo.CloseEvent) {
 		if !quitting {
 			e.PreventDefault()
-			studioWin.Hide()
+			hideStudio()
 		}
 	})
 	setupTray()
 	initial := loadSettings()
 	syncUpdaterProxy(initial.Proxy)
 	studio.registerShortcut(initial.Shortcut)
+	startUpdateLoop(updateCtx)
 	// The first launch shows the studio, where Joka explains its shortcut.
 	if !mygo.App.WasOpenedAtLogin() {
 		showStudio()
+	} else {
+		syncDockPolicy(initial.DockMode, false)
+	}
+}
+
+func syncDockPolicy(mode string, studioVisible bool) {
+	if runtime.GOOS != "darwin" {
+		return
+	}
+	want := mygo.ActivationPolicyAccessory
+	if dockVisibleFor(mode, studioVisible) {
+		want = mygo.ActivationPolicyRegular
+	}
+	if mygo.App.ActivationPolicy() == want {
+		return
+	}
+	mygo.App.SetActivationPolicy(want)
+}
+
+func applyDockMode(mode string) {
+	if runtime.GOOS != "darwin" {
+		return
+	}
+	visible := studioWin != nil && studioWin.IsVisible()
+	syncDockPolicy(mode, visible)
+	if visible && studioWin != nil {
+		studioWin.Show()
+		studioWin.Focus()
+		mygo.App.Focus()
 	}
 }
 
@@ -86,9 +129,25 @@ func showStudio() {
 	if studioWin == nil {
 		return
 	}
+	syncDockPolicy(loadSettings().DockMode, true)
+	if runtime.GOOS == "darwin" {
+		mygo.App.Show()
+	}
 	studioWin.Show()
 	studioWin.Focus()
 	mygo.App.Focus()
+}
+
+func hideStudio() {
+	if studioWin != nil {
+		studioWin.Hide()
+	}
+	mode := loadSettings().DockMode
+	if runtime.GOOS == "darwin" && !dockVisibleFor(mode, false) {
+		// Hide the app first so macOS restores the previous foreground app's menu bar and focus cleanly before leaving the Dock.
+		mygo.App.Hide()
+	}
+	syncDockPolicy(mode, false)
 }
 
 // ============================================================

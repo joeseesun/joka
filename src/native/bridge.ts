@@ -19,6 +19,7 @@ import {
   type Status,
   type UpdateCheckResult,
   type UpdateProgressEvent,
+  type UpdateSnapshot,
 } from '../mygo';
 import { cleanPageAttribution, domFragmentToMarkdown } from '../core/selectionExtract';
 import type { PosterInput } from '../core/types';
@@ -35,6 +36,7 @@ export type {
   Status,
   UpdateCheckResult,
   UpdateProgressEvent,
+  UpdateSnapshot,
 };
 
 export function isDesktopRuntime(): boolean {
@@ -154,7 +156,7 @@ export const grantAccess = (): Promise<boolean> => Studio.grantAccess();
 
 export const getAppInfoNative = (): Promise<AppInfo> =>
   Studio.appInfo().catch(() => ({
-    version: '0.5.0',
+    version: '0.5.1',
     openAtLogin: false,
     updaterEnabled: false,
     platform: typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) ? 'windows' : 'darwin',
@@ -207,7 +209,11 @@ export function prettyShortcut(a: string): string {
 export const getNativeSettings = (): Promise<Settings> =>
   Studio.getSettings().catch(() => ({
     shortcut: 'Alt+CmdOrCtrl+P',
+    dockMode: 'auto',
     autoCheckUpdate: true,
+    autoDownloadUpdate: true,
+    skippedVersion: '',
+    lastSeenVersion: '',
     providers: {},
     exportDir: '',
     autoSaveToDefault: false,
@@ -243,7 +249,7 @@ export const checkUpdateNative = (): Promise<UpdateCheckResult> =>
   Studio.checkUpdate().catch(() => ({
     enabled: false,
     available: false,
-    currentVersion: '0.5.0',
+    currentVersion: '0.5.1',
   }));
 
 export const installUpdateNative = (): Promise<void> => Studio.installUpdate();
@@ -252,11 +258,31 @@ export const relaunchAppNative = (): void => {
   void Studio.relaunchApp().catch(() => {});
 };
 
+export const getUpdateStatusNative = (): Promise<UpdateSnapshot> =>
+  Studio.getUpdateStatus().catch(() => ({
+    enabled: false,
+    phase: 'idle',
+    currentVersion: '0.5.1',
+  }));
+
+export const skipUpdateVersionNative = (version: string): Promise<void> =>
+  Studio.skipUpdateVersion(version);
+
 export function subscribeUpdateProgress(
   onProgress: (ev: UpdateProgressEvent) => void,
 ): () => void {
   try {
     return events.updateProgress.on(onProgress);
+  } catch {
+    return () => {};
+  }
+}
+
+export function subscribeUpdateState(
+  onState: (snap: UpdateSnapshot) => void,
+): () => void {
+  try {
+    return events.updateState.on(onState);
   } catch {
     return () => {};
   }

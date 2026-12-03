@@ -1,6 +1,6 @@
 /**
  * [INPUT]: depends on defineConfig from mygo-cli
- * [OUTPUT]: exports the MyGo app config: name, identifier, dev/build commands, Developer ID signing, and notarization profile
+ * [OUTPUT]: exports the MyGo app config: name, identifier, dev/build commands, macOS Info.plist, Developer ID signing, and notarization profile
  * [POS]: the app's packaging contract. `mygo dev` and `mygo build` read it; main.go never does.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -9,7 +9,7 @@ import { defineConfig } from "mygo-cli";
 export default defineConfig({
   name: "Joka",
   identifier: "ai.qiaomu.joka",
-  version: "0.5.0",
+  version: "0.5.1",
   updates: {
     publicKey: "43Csuc8DqsWHsWd9W28+bDR49SRWXwG1Dt2+XteiMBQ=",
     github: "joeseesun/joka",
@@ -27,6 +27,11 @@ export default defineConfig({
     signingIdentity: "Developer ID Application: xiangyang qiao (BRCU3DPFH4)",
     notarize: {
       keychainProfile: "notary",
+    },
+    infoPlist: {
+      // Launch as a menu bar agent so background login startup and menu-bar-only mode never flash a Dock icon;
+      // main.go promotes to Regular dynamically according to Settings.DockMode.
+      LSUIElement: true,
     },
   },
 });

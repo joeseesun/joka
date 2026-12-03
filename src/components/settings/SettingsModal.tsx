@@ -12,9 +12,8 @@ import type {
   FoundAgent,
   Settings,
   Status,
-  UpdateCheckResult,
-  UpdateProgressEvent,
 } from '../../native/bridge';
+import type { UpdateState } from '../../studio/useStudioIntegrations';
 import type { ShortcutMap } from '../../lib/shortcuts';
 import { AiModelSettings } from './AiModelSettings';
 import { ShortcutSettingsPanel } from './ShortcutSettingsPanel';
@@ -56,14 +55,10 @@ interface SettingsModalProps {
   onToggleOpenAtLogin: (enabled: boolean) => Promise<void>;
   prefs: UserPrefs;
   onChangeDefaultExportFormat: (fmt: ExportFormat) => void;
-  updateState: {
-    phase: 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'error';
-    info: UpdateCheckResult | null;
-    progress: UpdateProgressEvent | null;
-    error: string | null;
-  };
+  updateState: UpdateState;
   onCheckUpdate: (manual?: boolean) => Promise<void>;
   onInstallUpdate: () => Promise<void>;
+  onSkipUpdate: (version: string) => Promise<void>;
   onRelaunch: () => void;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
@@ -219,15 +214,23 @@ export function SettingsModal(props: SettingsModalProps) {
               <AboutSupportPanel
                 appInfo={props.appInfo}
                 autoCheckUpdate={props.nativeSettings.autoCheckUpdate !== false}
+                autoDownloadUpdate={props.nativeSettings.autoDownloadUpdate !== false}
                 onToggleAutoCheck={(v) =>
                   void props.onSaveNativeSettings({
                     ...props.nativeSettings,
                     autoCheckUpdate: v,
                   })
                 }
+                onToggleAutoDownload={(v) =>
+                  void props.onSaveNativeSettings({
+                    ...props.nativeSettings,
+                    autoDownloadUpdate: v,
+                  })
+                }
                 updateState={props.updateState}
                 onCheckUpdate={props.onCheckUpdate}
                 onInstallUpdate={props.onInstallUpdate}
+                onSkipUpdate={props.onSkipUpdate}
                 onRelaunch={props.onRelaunch}
               />
             )}

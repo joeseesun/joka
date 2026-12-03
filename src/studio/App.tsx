@@ -194,8 +194,11 @@ export default function App() {
     appInfo,
     toggleOpenAtLogin,
     updateState,
+    dismissedUpdateKey,
+    dismissUpdatePill,
     checkForUpdate,
     installUpdate,
+    skipUpdate,
     relaunchApp,
   } = useStudioIntegrations({
     ready,
@@ -554,8 +557,6 @@ export default function App() {
     [handleUploadQrImage, setPrefs],
   );
 
-  const hasUpdate =
-    updateState.phase === 'available' || updateState.phase === 'ready';
   const exportDirLabel =
     nativeSettings.exportDir?.trim() || appInfo.defaultExportDir || '系统下载目录';
   const autoSaveToDefault = Boolean(nativeSettings.autoSaveToDefault);
@@ -566,6 +567,7 @@ export default function App() {
         themeName={activeTheme.name}
         ratioName={activeRatio.name}
         shortcut={nativeStatus?.shortcut ?? ''}
+        dockMode={nativeSettings.dockMode ?? 'auto'}
         customShortcuts={customShortcuts}
         exportReady={exportReady}
         exportingSingle={exportingSingle}
@@ -574,7 +576,12 @@ export default function App() {
         exportFormat={prefs.typography.exportFormat}
         canUndo={canUndo}
         canRedo={canRedo}
-        hasUpdate={hasUpdate}
+        updateState={updateState}
+        dismissedUpdateKey={dismissedUpdateKey}
+        onDismissUpdatePill={dismissUpdatePill}
+        onInstallUpdate={installUpdate}
+        onRelaunch={relaunchApp}
+        onSkipUpdate={skipUpdate}
         onUndo={undo}
         onRedo={redo}
         onOpenAiStudio={() => openAiStudio('writeXhs')}
@@ -754,6 +761,7 @@ export default function App() {
         updateState={updateState}
         onCheckUpdate={checkForUpdate}
         onInstallUpdate={installUpdate}
+        onSkipUpdate={skipUpdate}
         onRelaunch={relaunchApp}
         onNotify={showToast}
       />

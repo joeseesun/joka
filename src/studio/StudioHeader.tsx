@@ -1,6 +1,6 @@
 /**
- * [INPUT]: depends on lucide-react icons, logoMark from ../assets/logo.png, ExportFormat from ../core/types, Tooltip/Popover/ShortcutList from ../components/ui/, prettyShortcut/hideWindowNative from ../native/bridge, IS_MAC/prettyCombo/resolveShortcutMap/ShortcutMap/StudioActionId from ../lib/shortcuts
- * [OUTPUT]: exports StudioHeader frameless draggable toolbar: brand logo, clickable capture shortcut pill, undo/redo, AI Studio trigger, Lookbook, More popover, Settings gear button, export controls with busy states & dynamic shortcuts, and far-right close button
+ * [INPUT]: depends on lucide-react icons, logoMark from ../assets/logo.png, ExportFormat from ../core/types, Tooltip/Popover/ShortcutList from ../components/ui/, UpdatePill from ../components/UpdatePill, prettyShortcut/hideWindowNative from ../native/bridge, IS_MAC/prettyCombo/resolveShortcutMap/ShortcutMap/StudioActionId from ../lib/shortcuts, UpdateState from ./useStudioIntegrations
+ * [OUTPUT]: exports StudioHeader frameless draggable toolbar: brand logo, clickable capture shortcut pill, undo/redo, AI Studio trigger, Lookbook, non-intrusive UpdatePill, More popover, Settings gear button, export controls with busy states & dynamic shortcuts, and far-right close button
  * [POS]: top action bar of src/studio/App.tsx replacing the native window titlebar. Header uses joka-drag-region while interactive button clusters use joka-no-drag.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -33,13 +33,16 @@ import {
 import { Tooltip } from '../components/ui/Tooltip';
 import { Popover } from '../components/ui/Popover';
 import { ShortcutList } from '../components/ui/ShortcutList';
+import { UpdatePill } from '../components/UpdatePill';
 import { hideWindowNative, prettyShortcut } from '../native/bridge';
 import type { SettingsTabId } from '../components/settings/SettingsModal';
+import type { UpdateState } from './useStudioIntegrations';
 
 interface StudioHeaderProps {
   themeName: string;
   ratioName: string;
   shortcut: string;
+  dockMode?: string;
   customShortcuts: ShortcutMap;
   exportReady: boolean;
   exportingSingle: boolean;
@@ -48,7 +51,12 @@ interface StudioHeaderProps {
   exportFormat: ExportFormat;
   canUndo: boolean;
   canRedo: boolean;
-  hasUpdate: boolean;
+  updateState: UpdateState;
+  dismissedUpdateKey: string | null;
+  onDismissUpdatePill: (key: string) => void;
+  onInstallUpdate: () => Promise<void>;
+  onRelaunch: () => void;
+  onSkipUpdate: (version: string) => Promise<void>;
   onUndo: () => void;
   onRedo: () => void;
   onOpenAiStudio: () => void;
@@ -68,6 +76,7 @@ export function StudioHeader({
   themeName,
   ratioName,
   shortcut,
+  dockMode,
   customShortcuts,
   exportReady,
   exportingSingle,
@@ -76,7 +85,12 @@ export function StudioHeader({
   exportFormat,
   canUndo,
   canRedo,
-  hasUpdate,
+  updateState,
+  dismissedUpdateKey,
+  onDismissUpdatePill,
+  onInstallUpdate,
+  onRelaunch,
+  onSkipUpdate,
   onUndo,
   onRedo,
   onOpenAiStudio,
@@ -88,6 +102,8 @@ export function StudioHeader({
   onDownloadAll,
   onDownload,
 }: StudioHeaderProps) {
+  const hasUpdate =
+    updateState.phase === 'available' || updateState.phase === 'ready';
   const shortcutMap = resolveShortcutMap(customShortcuts);
   const tipKey = (id: StudioActionId): string | undefined => {
     const combo = shortcutMap[id]?.[0];
@@ -194,6 +210,15 @@ export function StudioHeader({
             <Dices size={14} />
           </button>
         </Tooltip>
+
+        <UpdatePill
+          updateState={updateState}
+          dismissedUpdateKey={dismissedUpdateKey}
+          onDismissForSession={onDismissUpdatePill}
+          onInstallUpdate={onInstallUpdate}
+          onRelaunch={onRelaunch}
+          onSkipVersion={onSkipUpdate}
+        />
 
         <Popover label="更多" trigger={<MoreHorizontal size={14} />}>
           {(close) => (
@@ -323,7 +348,12 @@ export function StudioHeader({
           </button>
         </Tooltip>
 
-        <Tooltip content="隐藏到菜单栏" shortcut={IS_MAC ? '⌘W' : 'Ctrl+W'} side="bottom" align="right">
+        <Tooltip
+          content={IS_MAC && dockMode === 'always' ? '隐藏窗口' : '隐藏到菜单栏'}
+          shortcut={IS_MAC ? '⌘W' : 'Ctrl+W'}
+          side="bottom"
+          align="right"
+        >
           <button
             type="button"
             aria-label="隐藏窗口"

@@ -392,22 +392,16 @@ func (s *Studio) Reveal(path string) {
 	mygo.Shell.ShowItemInFolder(path)
 }
 
-// HideWindow hides the studio window back to the menu bar tray.
+// HideWindow hides the studio window back to the menu bar tray (and updates macOS Dock policy).
 func (s *Studio) HideWindow() {
-	if studioWin != nil {
-		studioWin.Hide()
-	}
+	hideStudio()
 }
 
 // AppInfo reports version, login item, updater capability, OS platform, and default downloads dir.
 func (s *Studio) AppInfo() AppInfo {
-	ver := strings.TrimSpace(mygo.App.Version())
-	if ver == "" {
-		ver = "0.4.0"
-	}
 	downloadsDir, _ := mygo.App.Path(mygo.PathDownloads)
 	return AppInfo{
-		Version:          ver,
+		Version:          currentAppVersion(),
 		OpenAtLogin:      mygo.App.OpenAtLogin(),
 		UpdaterEnabled:   mygo.Updater.Enabled(),
 		Platform:         runtime.GOOS,
@@ -444,7 +438,14 @@ func (s *Studio) GetSettings() Settings {
 	return loadSettings()
 }
 
-// SaveSettings persists settings, applies proxy changes, and updates the global shortcut if changed.
+func boolVal(v *bool, fallback bool) bool {
+	if v == nil {
+		return fallback
+	}
+	return *v
+}
+
+// SaveSettings persists settings, applies proxy/Dock/update policy changes, and updates the global shortcut if changed.
 func (s *Studio) SaveSettings(next Settings) (Settings, error) {
 	prev := loadSettings()
 	next = normalizeSettings(next)
@@ -457,6 +458,14 @@ func (s *Studio) SaveSettings(next Settings) (Settings, error) {
 		return prev, err
 	}
 	syncUpdaterProxy(next.Proxy)
+	if next.DockMode != prev.DockMode {
+		applyDockMode(next.DockMode)
+	}
+	if boolVal(next.AutoCheckUpdate, true) &&
+		(!boolVal(prev.AutoCheckUpdate, true) ||
+			(boolVal(next.AutoDownloadUpdate, true) && !boolVal(prev.AutoDownloadUpdate, true))) {
+		notifyUpdateSettingsChanged()
+	}
 	return next, nil
 }
 

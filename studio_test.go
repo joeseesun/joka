@@ -1,6 +1,6 @@
 /**
- * [INPUT]: depends on testing, os, path/filepath, and studio.go helpers (sanitizeEntryName, writeFolderFiles, FolderFile)
- * [OUTPUT]: Go unit tests for batch folder export sanitization, collision-free folder creation, and file writing
+ * [INPUT]: depends on testing, os, path/filepath, studio.go helpers (sanitizeEntryName, writeFolderFiles, FolderFile), settings.go helpers (DockMode*, normalizeDockMode, dockVisibleFor, normalizeSettings, defaultSettings), and updater.go helpers (shouldSkipBackgroundUpdate)
+ * [OUTPUT]: Go unit tests for batch folder export sanitization, collision-free folder creation, file writing, macOS Dock mode policy normalization, and background updater skip/staging rules
  * [POS]: root test suite alongside ai_test.go
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -125,5 +125,113 @@ func TestNormalizeExportSettings(t *testing.T) {
 	def := defaultSettings()
 	if def.AutoSaveToDefault || def.AutoRevealExport {
 		t.Fatal("expected default AutoSaveToDefault and AutoRevealExport to be false")
+	}
+}
+
+func TestNormalizeDockModeAndVisibility(t *testing.T) {
+	if def := defaultSettings(); def.DockMode != DockModeAuto {
+		t.Fatalf("expected default DockMode %q, got %q", DockModeAuto, def.DockMode)
+	}
+
+	normCases := []struct {
+		raw  string
+		want string
+	}{
+		{"", DockModeAuto},
+		{"  auto ", DockModeAuto},
+		{"AUTO", DockModeAuto},
+		{"always", DockModeAlways},
+		{"  Always ", DockModeAlways},
+		{"never", DockModeNever},
+		{" NEVER\t", DockModeNever},
+		{"unknown", DockModeAuto},
+	}
+	for _, tc := range normCases {
+		if got := normalizeDockMode(tc.raw); got != tc.want {
+			t.Errorf("normalizeDockMode(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
+	}
+
+	visCases := []struct {
+		mode          string
+		studioVisible bool
+		want          bool
+	}{
+		{DockModeAuto, false, false},
+		{DockModeAuto, true, true},
+		{DockModeAlways, false, true},
+		{DockModeAlways, true, true},
+		{DockModeNever, false, false},
+		{DockModeNever, true, false},
+	}
+	for _, tc := range visCases {
+		if got := dockVisibleFor(tc.mode, tc.studioVisible); got != tc.want {
+			t.Errorf("dockVisibleFor(%q, %v) = %v, want %v", tc.mode, tc.studioVisible, got, tc.want)
+		}
+	}
+
+	if got := normalizeSettings(Settings{DockMode: "  ALWAYS "}).DockMode; got != DockModeAlways {
+		t.Fatalf("expected normalizeSettings to preserve explicit DockMode, got %q", got)
+	}
+	if got := normalizeSettings(Settings{DockMode: "bogus"}).DockMode; got != DockModeAuto {
+		t.Fatalf("expected normalizeSettings to default invalid DockMode to %q, got %q", DockModeAuto, got)
+	}
+}
+
+func TestNormalizeUpdateSettings(t *testing.T) {
+	def := defaultSettings()
+	if def.AutoCheckUpdate == nil || !*def.AutoCheckUpdate {
+		t.Fatal("expected default AutoCheckUpdate to be true")
+	}
+	if def.AutoDownloadUpdate == nil || !*def.AutoDownloadUpdate {
+		t.Fatal("expected default AutoDownloadUpdate to be true")
+	}
+
+	s := normalizeSettings(Settings{
+		AutoCheckUpdate:    boolPtr(false),
+		AutoDownloadUpdate: boolPtr(false),
+		SkippedVersion:     "  0.5.1  ",
+		LastSeenVersion:    "  0.5.0\n",
+	})
+	if s.AutoCheckUpdate == nil || *s.AutoCheckUpdate {
+		t.Fatal("expected explicit false AutoCheckUpdate to be preserved")
+	}
+	if s.AutoDownloadUpdate == nil || *s.AutoDownloadUpdate {
+		t.Fatal("expected explicit false AutoDownloadUpdate to be preserved")
+	}
+	if s.SkippedVersion != "0.5.1" || s.LastSeenVersion != "0.5.0" {
+		t.Fatalf("expected trimmed versions, got skipped=%q lastSeen=%q", s.SkippedVersion, s.LastSeenVersion)
+	}
+
+	empty := normalizeSettings(Settings{})
+	if empty.AutoCheckUpdate == nil || !*empty.AutoCheckUpdate {
+		t.Fatal("expected nil AutoCheckUpdate to normalize to true")
+	}
+	if empty.AutoDownloadUpdate == nil || !*empty.AutoDownloadUpdate {
+		t.Fatal("expected nil AutoDownloadUpdate to normalize to true")
+	}
+}
+
+func TestShouldSkipBackgroundUpdate(t *testing.T) {
+	cases := []struct {
+		latest      string
+		skipped     string
+		staged      string
+		wantSkip    bool
+		wantStaged  bool
+	}{
+		{"0.6.0", "", "", false, false},
+		{"0.6.0", "0.6.0", "", true, false},
+		{" 0.6.0 ", "0.6.0", "0.6.0", true, true},
+		{"0.6.1", "0.6.0", "", false, false},
+		{"0.6.1", "", "0.6.0", false, false},
+		{"", "0.6.0", "0.6.0", false, false},
+	}
+	for _, tc := range cases {
+		skip, staged := shouldSkipBackgroundUpdate(tc.latest, tc.skipped, tc.staged)
+		if skip != tc.wantSkip || staged != tc.wantStaged {
+			t.Errorf("shouldSkipBackgroundUpdate(%q, %q, %q) = (%v, %v), want (%v, %v)",
+				tc.latest, tc.skipped, tc.staged, skip, staged, tc.wantSkip, tc.wantStaged)
+		}
 	}
 }
