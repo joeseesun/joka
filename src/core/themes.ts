@@ -6,9 +6,11 @@
  */
 import type {
   AuthorProfile,
+  CustomCanvasSize,
   PosterBackground,
   PosterInput,
   PosterRatio,
+  PosterRatioId,
   PosterTheme,
   PosterThemeId,
   PosterTypography,
@@ -45,6 +47,7 @@ export const THEME_CATEGORIES: { id: ThemeCategory; label: string }[] = [
 ];
 
 export const FEATURED_THEME_IDS: PosterThemeId[] = [
+  'pure-canvas',
   'gallery',
   'magazine-cover',
   'calendar',
@@ -52,7 +55,6 @@ export const FEATURED_THEME_IDS: PosterThemeId[] = [
   'acid-zine',
   'receipt-memo',
   'museum-gold',
-  'spotlight-card',
 ];
 
 export const POSTER_RATIOS: PosterRatio[] = [
@@ -98,8 +100,71 @@ export const POSTER_RATIOS: PosterRatio[] = [
   },
 ];
 
+export const CUSTOM_RATIO_PRESETS: Array<{
+  id: string;
+  label: string;
+  hint: string;
+  width: number;
+  height: number;
+}> = [
+  { id: '9:16', label: '9:16', hint: '竖屏/抖音', width: 1080, height: 1920 },
+  { id: '2.35:1', label: '2.35:1', hint: '公众号头图', width: 1800, height: 766 },
+  { id: '5:2', label: '5:2', hint: '概念宽幅', width: 1600, height: 640 },
+  { id: '3:2', label: '3:2', hint: '相机横图', width: 1500, height: 1000 },
+  { id: '4:3', label: '4:3', hint: '幻灯片', width: 1440, height: 1080 },
+  { id: 'og', label: '1.91:1', hint: 'OG 分享卡', width: 1200, height: 630 },
+];
+
+export const DEFAULT_CUSTOM_CANVAS_SIZE: CustomCanvasSize = {
+  width: 1200,
+  height: 900,
+};
+
+export function clampCustomCanvasSize(size?: Partial<CustomCanvasSize>): CustomCanvasSize {
+  const rawW = typeof size?.width === 'number' && Number.isFinite(size.width) ? size.width : DEFAULT_CUSTOM_CANVAS_SIZE.width;
+  const rawH = typeof size?.height === 'number' && Number.isFinite(size.height) ? size.height : DEFAULT_CUSTOM_CANVAS_SIZE.height;
+  return {
+    width: Math.round(Math.max(480, Math.min(2400, rawW))),
+    height: Math.round(Math.max(320, Math.min(2400, rawH))),
+  };
+}
+
+export function resolvePosterRatio(
+  ratioId: PosterRatioId,
+  customSize?: CustomCanvasSize,
+): PosterRatio {
+  if (ratioId === 'custom') {
+    const safe = clampCustomCanvasSize(customSize);
+    return {
+      id: 'custom',
+      name: `自定义 ${safe.width}×${safe.height}`,
+      platformHint: `${safe.width}×${safe.height}`,
+      width: safe.width,
+      height: safe.height,
+      minHeight: safe.height,
+    };
+  }
+  return POSTER_RATIOS.find((r) => r.id === ratioId) ?? POSTER_RATIOS[0]!;
+}
+
 export const POSTER_THEMES: PosterTheme[] = [
   // --- 极简画廊 (Minimal & Editorial Grid) ---
+  {
+    id: 'pure-canvas',
+    name: '纯净画布',
+    styleTag: '无框自由',
+    category: 'minimal',
+    layout: 'pure-canvas',
+    description: '零边框、零装饰的纯净通栏画布，适合自由拖放浮动图片、文字框、艺术字与贴纸做海报',
+    bg: '#FFFFFF',
+    ink: '#181426',
+    soft: '#57506E',
+    muted: '#948EA8',
+    accent: '#7C3AED',
+    rule: '#ECE9F5',
+    highlightBg: 'rgba(124, 58, 237, 0.16)',
+    supportsAmbientOverride: true,
+  },
   {
     id: 'gallery',
     name: '美术馆',
@@ -694,6 +759,11 @@ export const DEFAULT_TYPOGRAPHY: PosterTypography = {
   stampBadge: '',
   sketchStyle: false,
   photoFilter: 'none',
+  photoAspectRatio: undefined,
+  inlineImageAspectRatio: undefined,
+  photoFocalX: 0.5,
+  photoFocalY: 0.5,
+  imageRowMode: 'adaptive',
   paperTexture: 'auto',
   cardRadius: 'theme',
   framePresentation: 'flat',

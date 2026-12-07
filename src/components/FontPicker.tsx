@@ -276,8 +276,14 @@ export function FontPicker({
                 </div>
                 <div className="mt-1 flex items-center justify-between gap-1">
                   <span className="truncate text-[11px] text-[#8C85A3]">{f.tag}</span>
-                  <span className="rounded bg-[#F5F4FA] px-1.5 py-0.5 text-[10px] font-medium text-[#57506E]">
-                    {f.isCustom ? '本地' : '开源'}
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                      f.bundledOffline
+                        ? 'bg-[#EDE9FE] text-[#6D28D9]'
+                        : 'bg-[#F5F4FA] text-[#57506E]'
+                    }`}
+                  >
+                    {f.isCustom ? '本地' : f.bundledOffline ? '离线内置' : '开源'}
                   </span>
                 </div>
               </button>

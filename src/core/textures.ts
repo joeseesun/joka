@@ -566,7 +566,7 @@ export function drawLightOverlay(
   ctx.restore();
 }
 
-/** Draws an image cover-cropped inside a rounded rectangle. */
+/** Draws an image cover-cropped inside a rounded rectangle with normalized focal point (0..1). */
 export function drawCoverImage(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | HTMLCanvasElement,
@@ -575,14 +575,18 @@ export function drawCoverImage(
   w: number,
   h: number,
   radius = 0,
+  focalX = 0.5,
+  focalY = 0.5,
 ): void {
   const iw = ('naturalWidth' in img ? img.naturalWidth : img.width) || img.width || 1;
   const ih = ('naturalHeight' in img ? img.naturalHeight : img.height) || img.height || 1;
   const scale = Math.max(w / iw, h / ih);
   const drawW = iw * scale;
   const drawH = ih * scale;
-  const dx = x + (w - drawW) / 2;
-  const dy = y + (h - drawH) / 2;
+  const fx = Math.max(0, Math.min(1, Number.isFinite(focalX) ? focalX : 0.5));
+  const fy = Math.max(0, Math.min(1, Number.isFinite(focalY) ? focalY : 0.5));
+  const dx = x + (w - drawW) * fx;
+  const dy = y + (h - drawH) * fy;
 
   ctx.save();
   ctx.beginPath();

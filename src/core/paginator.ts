@@ -12,6 +12,7 @@ const RATIO_CHAR_BUDGET: Record<PosterRatioId, number> = {
   '4:5': 185,
   '3:4': 200,
   auto: 200,
+  custom: 190,
 };
 
 function visibleLength(text: string): number {
@@ -211,12 +212,15 @@ export function serializeSlidesToText(slides: { text: string }[]): string {
     .join('\n\n===\n\n');
 }
 
-/** 更新指定页的正文并返回新的完整 Markdown 文本。 */
+/** 更新指定页的正文并返回新的完整 Markdown 文本。单页保留首尾换行与空格，避免输入法回车被吞。 */
 export function updateSlideText(
   slides: PosterSlide[],
   slideIndex: number,
   nextSlideText: string,
 ): string {
+  if (slides.length <= 1) {
+    return nextSlideText;
+  }
   const next = slides.map((s, i) => (i === slideIndex ? { ...s, text: nextSlideText } : s));
   return serializeSlidesToText(next);
 }

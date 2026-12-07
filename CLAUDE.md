@@ -17,6 +17,7 @@ src/components/ - 悬浮预览舞台、Prism Deck 控制面板（ContentTab / Co
 src/studio/ - 工作室页面层：App 协调者、无边框可拖拽 StudioHeader、useStudioIntegrations / useStudioKeyboard / usePosterExport / useThemeActions hooks、权限提示与划词 hook
 src/native/ - 页面与 Go 的唯一接缝 bridge.ts
 tests/ - Vitest 单元测试（background / typography / features / shortcuts / aiPrompts / decorCraft / fusion / wave3 / releaseNotes / exportNaming）
+public/fonts/ - 内置 4 款核心开源离线字体 WOFF2（霞鹜文楷/思源宋体/思源黑体常用 8,281 汉字子集 + 得意黑完整体，共约 7.2 MB）
 resources/ - 应用图标 icon.png、macOS Icon Composer 矢量/图层包 AppIcon.icon（编译为 Assets.car）与菜单栏模板图标 tray.png（叠卡卷角剪影）
 site/ - Joka 纯静态官网（https://joka.qiaomu.ai/），包含多端下载入口、SEO/PWA、Umami 统计与 Agent Handoff
 docs/assets/ - README 与社交预览展示图片
@@ -27,13 +28,15 @@ main.go - 组合根：单实例、菜单栏托盘与可配置 macOS Dock 显隐�
 studio.go - 绑定给页面的 Studio 服务：划词与选图/静默复制反馈/区域截屏离线 OCR/SHA-256 去重多段摘录篮/安全图片代理拉取（FetchImage）/单图与文件夹导出/选择与打开导出目录/窗口隐藏/设置读写/Keychain/AI 推理与测试/系统信息与外链跳转
 studio_test.go - Go 单元测试（导出文件/目录名清洗、重名自动编号与批量文件夹导出、导出设置规范化）
 studio_basket_test.go - Go 单元测试（Multi-Grab 摘录篮去重、移除、清空与合成多图投递）
-settings.go - Go 侧设置文件 settings.json（全局快捷键、macOS Dock 显隐模式 auto/always/never、后台自动检查/静默下载/跳过版本与已见版本记录、默认 AI 引擎、默认导出目录、直接保存与自动访达显示开关、代理），位于 Application Support/Joka
+settings.go - Go 侧设置文件 settings.json（全局快捷键、快捷抓图入画布模式 floating/hero/backdrop、macOS Dock 显隐模式 auto/always/never、后台自动检查/静默下载/跳过版本与已见版本记录、默认 AI 引擎、默认导出目录、直接保存与自动访达显示开关、代理），位于 Application Support/Joka
+font_cache.go - Go 侧在线字体持久化磁盘缓存服务（FetchCachedFont），将远端 CSS 与 WOFF2/TTF 分片落盘至 UserCacheDir/Joka/fonts 实现断网永久离线复用
 ai_llm.go - `mygo.Secrets` 系统钥匙串存取、代理 HTTP 客户端、OpenAI/Anthropic 兼容拉取模型与对话完成
 ai_agents.go - 本机 AI CLI（Claude Code / Codex / Antigravity CLI / Gemini / Qwen / Kimi / OpenCode）发现、登录态探测与只读执行（含 Windows/POSIX 构建适配 `ai_agents_*.go`）
+unsplash.go - Unsplash 免费高清图库检索、1080px 下载与官方 download_location 统计回传（Access Key 存系统钥匙串，复用网络代理，无浏览器 CORS 限制）
 updater.go - Ed25519 签名后台定时巡检与静默增量更新引擎（startUpdateLoop / GetUpdateStatus / SkipUpdateVersion / CheckUpdate / InstallUpdate / RelaunchApp 与 UpdateProgress / UpdateStateEvent / OpenSettingsEvent 事件）
 ai_test.go - Go 单元测试（Settings 规范化、URL 拼接、OpenAI/Anthropic HTTP mock、各 CLI 输出解析）
 tray.go - 菜单栏图标与菜单（划词、打开工作室、打开导出文件夹、偏好设置、动态更新状态与一键重启更新、辅助功能、退出）
-mygo.config.ts - 应用名、标识符 ai.qiaomu.joka、0.7.0 版本、macOS `LSUIElement: true`（由 main.go 按 DockMode 动态切换 Regular/Accessory）、Ed25519 更新公钥与 GitHub feed、Developer ID 签名与公证配置
+mygo.config.ts - 应用名、标识符 ai.qiaomu.joka、0.8.0 版本、macOS `LSUIElement: true`（由 main.go 按 DockMode 动态切换 Regular/Accessory）、Ed25519 更新公钥与 GitHub feed、Developer ID 签名与公证配置
 CHANGELOG.md - 版本更新日志（供 `mygo build` 写入在线更新 Manifest）
 src/mygo.ts - `mygo generate` 从 studio.go 生成的 TypeScript 客户端，勿手改
 index.html - 页面入口，挂载 src/studio/main.tsx

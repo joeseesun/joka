@@ -5,15 +5,19 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useEffect, useState } from 'react';
-import { CheckCircle2, FolderOpen, KeyRound, RotateCcw } from 'lucide-react';
+import { CheckCircle2, ExternalLink, FolderOpen, KeyRound, RotateCcw } from 'lucide-react';
 import type { ExportFormat } from '../../core/types';
 import {
   chooseExportDirNative,
+  getUnsplashStatusNative,
   grantScreenRecordingNative,
+  openExternalNative,
   openFolderNative,
+  saveUnsplashConfigNative,
   type AppInfo,
   type Settings,
   type Status,
+  type UnsplashStatus,
 } from '../../native/bridge';
 import { ToggleSwitch } from '../ui/ToggleSwitch';
 
@@ -49,6 +53,26 @@ const DOCK_MODE_TOAST: Record<DockModeValue, string> = {
   never: '已切换为纯菜单栏模式',
 };
 
+const CAPTURED_IMAGE_MODE_OPTIONS = [
+  { value: 'floating', label: '自由浮动图' },
+  { value: 'hero', label: '顶部配图' },
+  { value: 'backdrop', label: '画布背景' },
+] as const;
+
+type CapturedImageModeValue = (typeof CAPTURED_IMAGE_MODE_OPTIONS)[number]['value'];
+
+const CAPTURED_IMAGE_MODE_DESC: Record<CapturedImageModeValue, string> = {
+  floating: '默认不覆盖现有文字与配图，直接作为可自由拖放/缩放/旋转/抠底的浮动图入画布。',
+  hero: '经典图文卡片模式，将抓取的图片设为顶部主配图（替换原有主配图）。',
+  backdrop: '直接铺作全幅画布背景，垫在已有文字编辑框背后。',
+};
+
+const CAPTURED_IMAGE_MODE_TOAST: Record<CapturedImageModeValue, string> = {
+  floating: '快捷抓图已设为默认以自由浮动图入画布',
+  hero: '快捷抓图已设为默认插入为顶部配图',
+  backdrop: '快捷抓图已设为默认铺为全幅画布背景',
+};
+
 export function GeneralSettingsPanel({
   appInfo,
   nativeStatus,
@@ -63,10 +87,38 @@ export function GeneralSettingsPanel({
   const [proxyDraft, setProxyDraft] = useState(nativeSettings.proxy ?? '');
   const [granting, setGranting] = useState(false);
   const [grantingScreen, setGrantingScreen] = useState(false);
+  const [unsplashStatus, setUnsplashStatus] = useState<UnsplashStatus | null>(null);
+  const [unsplashKeyDraft, setUnsplashKeyDraft] = useState('');
+  const [unsplashProxyDraft, setUnsplashProxyDraft] = useState(nativeSettings.unsplashProxy ?? '');
+  const [savingUnsplash, setSavingUnsplash] = useState(false);
 
   useEffect(() => {
     setProxyDraft(nativeSettings.proxy ?? '');
   }, [nativeSettings.proxy]);
+
+  useEffect(() => {
+    void getUnsplashStatusNative().then((st) => {
+      setUnsplashStatus(st);
+      setUnsplashProxyDraft(st.proxy ?? '');
+    });
+  }, []);
+
+  const handleSaveUnsplash = async (clearKey = false) => {
+    setSavingUnsplash(true);
+    try {
+      const next = await saveUnsplashConfigNative(unsplashKeyDraft, clearKey, unsplashProxyDraft);
+      setUnsplashStatus(next);
+      setUnsplashKeyDraft('');
+      onNotify(
+        clearKey ? '已清除 Unsplash Access Key' : '已保存 Unsplash 图库配置',
+        'success',
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : '保存 Unsplash 配置失败', 'error');
+    } finally {
+      setSavingUnsplash(false);
+    }
+  };
 
   const dockMode: DockModeValue =
     nativeSettings.dockMode === 'always' || nativeSettings.dockMode === 'never'
@@ -80,6 +132,20 @@ export function GeneralSettingsPanel({
       dockMode: mode,
     });
     onNotify(DOCK_MODE_TOAST[mode], 'success');
+  };
+
+  const capturedImageMode: CapturedImageModeValue =
+    nativeSettings.capturedImageMode === 'hero' || nativeSettings.capturedImageMode === 'backdrop'
+      ? nativeSettings.capturedImageMode
+      : 'floating';
+
+  const handleChangeCapturedImageMode = async (mode: CapturedImageModeValue) => {
+    if (mode === capturedImageMode) return;
+    await onSaveNativeSettings({
+      ...nativeSettings,
+      capturedImageMode: mode,
+    });
+    onNotify(CAPTURED_IMAGE_MODE_TOAST[mode], 'success');
   };
 
   const customExportDir = (nativeSettings.exportDir ?? '').trim();
@@ -174,6 +240,36 @@ export function GeneralSettingsPanel({
               </div>
             </div>
           )}
+
+          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-semibold text-[#181426]">快捷抓图入画布方式</p>
+              <p className="text-[11.5px] text-[#57506E]">
+                {CAPTURED_IMAGE_MODE_DESC[capturedImageMode]}
+              </p>
+            </div>
+            <div
+              role="group"
+              aria-label="快捷抓图入画布方式"
+              className="inline-flex shrink-0 rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-0.5"
+            >
+              {CAPTURED_IMAGE_MODE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={capturedImageMode === opt.value}
+                  onClick={() => void handleChangeCapturedImageMode(opt.value)}
+                  className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+                    capturedImageMode === opt.value
+                      ? 'bg-[#7C3AED] text-white shadow-2xs'
+                      : 'text-[#57506E] hover:text-[#181426]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
             <div>
@@ -414,6 +510,78 @@ export function GeneralSettingsPanel({
               >
                 保存
               </button>
+            </div>
+          </div>
+
+          <div className="space-y-2 px-4 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[13px] font-semibold text-[#181426]">
+                  Unsplash 免费高清图库（可选）
+                </p>
+                <p className="text-[11.5px] text-[#57506E]">
+                  配置免费的 Access Key（加密存系统钥匙串）或代理地址后，可在画布「素材与图库」直接搜图插卡。
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openExternalNative('https://unsplash.com/developers')}
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11.5px] font-medium text-[#6D28D9] hover:underline"
+              >
+                <span>申请免费 Key</span>
+                <ExternalLink size={11} />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input
+                type="password"
+                value={unsplashKeyDraft}
+                onChange={(e) => setUnsplashKeyDraft(e.target.value)}
+                placeholder={
+                  unsplashStatus?.hasKey
+                    ? '已配置 Key（留空不变，输入新 Key 覆盖）'
+                    : '粘贴 Unsplash Access Key'
+                }
+                spellCheck={false}
+                className="h-9 rounded-lg border border-[#E6E3F0] bg-[#F7F6FC] px-3 text-[12.5px] text-[#181426] outline-none focus:border-[#7C3AED] focus:bg-white"
+              />
+              <input
+                type="text"
+                value={unsplashProxyDraft}
+                onChange={(e) => setUnsplashProxyDraft(e.target.value)}
+                placeholder="自建 Unsplash 代理地址（可选，免填 Key）"
+                spellCheck={false}
+                className="h-9 rounded-lg border border-[#E6E3F0] bg-[#F7F6FC] px-3 text-[12.5px] text-[#181426] outline-none focus:border-[#7C3AED] focus:bg-white"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-[#8C85A3]">
+                {unsplashStatus?.configured
+                  ? unsplashStatus.hasKey
+                    ? '状态：已就绪（使用钥匙串 Key）'
+                    : '状态：已就绪（使用自定义代理）'
+                  : '状态：未配置'}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {unsplashStatus?.hasKey && (
+                  <button
+                    type="button"
+                    disabled={savingUnsplash}
+                    onClick={() => void handleSaveUnsplash(true)}
+                    className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg border border-[#E6E3F0] bg-white px-3 text-[11.5px] font-medium text-rose-600 hover:bg-rose-50"
+                  >
+                    清除 Key
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={savingUnsplash}
+                  onClick={() => void handleSaveUnsplash(false)}
+                  className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg bg-[#181426] px-3.5 text-[11.5px] font-semibold text-white transition hover:bg-[#2E2744] disabled:opacity-50"
+                >
+                  {savingUnsplash ? '保存中…' : '保存'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -73,13 +73,21 @@ export function drawPosterBackground(
   backgroundOverride?: ResolvedBackground | null,
   stageOptions?: StagePaintOptions,
 ): ContentFrame {
-  const isWide = ratio.id === '16:9';
+  const isWide = ratio.id === '16:9' || W > H * 1.15;
   const layout = theme.layout;
   const photoImage = stageOptions?.photoImage ?? null;
   const photoMode = stageOptions?.photoMode ?? 'none';
 
   if (photoImage && photoMode === 'cinema-sub' && !theme.isVertical) {
-    const cinemaFrame = drawCinemaSubtitleStage(ctx, W, H, photoImage, isWide);
+    const cinemaFrame = drawCinemaSubtitleStage(
+      ctx,
+      W,
+      H,
+      photoImage,
+      isWide,
+      stageOptions?.photoFocalX,
+      stageOptions?.photoFocalY,
+    );
     return applyPaddingScale(cinemaFrame, W, H, paddingPreset);
   }
 
@@ -112,6 +120,8 @@ export function drawPosterBackground(
     photoImage,
     backdropIsDark,
     paperTexture,
+    focalX: stageOptions?.photoFocalX,
+    focalY: stageOptions?.photoFocalY,
   });
 
   if (isTiltShowcase) {
@@ -122,7 +132,21 @@ export function drawPosterBackground(
   let frame: ContentFrame;
 
   // 2. Layout-Specific Stage Architecture
-  if (layout === 'gallery') {
+  if (layout === 'pure-canvas') {
+    const padX = isWide ? 72 : 64;
+    const padY = isWide ? 56 : 68;
+    frame = {
+      left: padX,
+      right: W - padX,
+      top: padY,
+      bottom: H - padY,
+      width: W - padX * 2,
+      defaultCenter: false,
+      quoteStyle: 'none',
+      kickerY: padY - 12,
+      footerRuleYOffset: 22,
+    };
+  } else if (layout === 'gallery') {
     const inset = isWide ? 46 : 56;
     const radius = resolveCardRadius(18, radiusPreset);
     if (stageOptions?.paperStack) {
@@ -753,7 +777,17 @@ export function drawPosterBackground(
   let scaled = applyPaddingScale(frame, W, H, paddingPreset);
 
   if (photoImage && !theme.isVertical) {
-    scaled = drawPhotoBanner(ctx, scaled, H, photoImage, photoMode);
+    scaled = drawPhotoBanner(
+      ctx,
+      scaled,
+      H,
+      photoImage,
+      photoMode,
+      stageOptions?.photoAspectRatio,
+      stageOptions?.photoFocalX,
+      stageOptions?.photoFocalY,
+      stageOptions?.emptyBody,
+    );
   }
 
   if (isTiltShowcase) {

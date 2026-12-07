@@ -1,7 +1,7 @@
 /**
  * [INPUT]: depends on the System interface, which darwin.go implements with purego and other.go stubs
- * [OUTPUT]: exports Capture, CapturedImage, Source, System, Grab, ErrPrivate, ErrNoAccess, CleanTitle
- * [POS]: the capture policy of internal/grab. It decides when to read Accessibility and when to send ⌘C for text, HTML, and images.
+ * [OUTPUT]: exports Capture, CapturedImage, Source, System, Grab, ReadClipboardImages, ClipboardChangeCount, ErrPrivate, ErrNoAccess, CleanTitle
+ * [POS]: the capture policy of internal/grab. It decides when to read Accessibility, when to send ⌘C for text/HTML/images, and when to read pre-copied clipboard images.
  *        It holds no platform code, so grab_test.go drives it with a fake System.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -172,6 +172,28 @@ func Grab(sys System) (Capture, error) {
 		c.Text, c.HTML = ax, ""
 	}
 	return c, nil
+}
+
+// ReadClipboardImages reads any image currently on the system clipboard without sending ⌘C.
+// Callers use it as a fallback when the user copied an image beforehand and pressed the global
+// shortcut with no active text selection. Returns the images and the pasteboard change count.
+func ReadClipboardImages(sys System) ([]CapturedImage, int) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	defer sys.Begin()()
+
+	count := sys.ChangeCount()
+	_, _, images := sys.ReadClipboard()
+	return images, count
+}
+
+// ClipboardChangeCount returns the current OS pasteboard change count without reading payloads.
+func ClipboardChangeCount(sys System) int {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	defer sys.Begin()()
+
+	return sys.ChangeCount()
 }
 
 func waitChange(sys System, before int) bool {

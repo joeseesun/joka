@@ -21,6 +21,8 @@ import {
   type FoundAgent,
   type Settings,
   type Status,
+  type UnsplashPhoto,
+  type UnsplashStatus,
   type UpdateCheckResult,
   type UpdateProgressEvent,
   type UpdateSnapshot,
@@ -47,6 +49,8 @@ export type {
   FoundAgent,
   Settings,
   Status,
+  UnsplashPhoto,
+  UnsplashStatus,
   UpdateCheckResult,
   UpdateProgressEvent,
   UpdateSnapshot,
@@ -155,6 +159,34 @@ export interface CapturedPayload {
 
 export function fetchImageNative(rawURL: string, referer = ''): Promise<CapturedImage> {
   return Studio.fetchImage(rawURL, referer);
+}
+
+function base64ToUint8Array(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i);
+  }
+  return out;
+}
+
+/** Fetches a remote font CSS/WOFF2/TTF via Go's durable ~/Library/Caches/Joka/fonts disk cache. */
+export async function fetchCachedFontBytesNative(rawURL: string): Promise<ArrayBuffer | null> {
+  if (!isDesktopRuntime()) return null;
+  try {
+    const res = await Studio.fetchCachedFont(rawURL);
+    if (!res?.data) return null;
+    return base64ToUint8Array(res.data).buffer as ArrayBuffer;
+  } catch {
+    return null;
+  }
+}
+
+/** Fetches a remote font CSS stylesheet as UTF-8 text via Go's durable disk cache. */
+export async function fetchCachedFontTextNative(rawURL: string): Promise<string | null> {
+  const buf = await fetchCachedFontBytesNative(rawURL);
+  if (!buf) return null;
+  return new TextDecoder('utf-8').decode(buf);
 }
 
 export function htmlToMarkdownResult(html: string, baseUrl?: string) {
@@ -354,6 +386,32 @@ export const aiCompleteNative = (req: AICompleteRequest): Promise<AICompleteResu
 
 export const aiTestNative = (cfg: AIProviderConfig): Promise<AITestResult> =>
   Studio.aiTest(cfg);
+
+/* ============================================================
+ * Unsplash 免费图库搜索、下载与配置
+ * ============================================================ */
+
+export const getUnsplashStatusNative = (): Promise<UnsplashStatus> =>
+  Studio.getUnsplashStatus().catch(() => ({
+    configured: false,
+    hasKey: false,
+    proxy: '',
+  }));
+
+export const saveUnsplashConfigNative = (
+  key: string,
+  clearKey: boolean,
+  proxy: string,
+): Promise<UnsplashStatus> => Studio.saveUnsplashConfig(key, clearKey, proxy);
+
+export const searchUnsplashNative = (
+  query: string,
+  page = 1,
+): Promise<UnsplashPhoto[]> => Studio.searchUnsplash(query, page);
+
+export const downloadUnsplashPhotoNative = (
+  photo: UnsplashPhoto,
+): Promise<CapturedImage> => Studio.downloadUnsplashPhoto(photo);
 
 /* ============================================================
  * 签名在线更新与菜单事件

@@ -332,14 +332,15 @@ describe('pure defaults, themes, and fonts invariants', () => {
     expect(SAMPLE_POSTER_INPUT.text).not.toMatch(/inkcard|http|\.com/i);
   });
 
-  it('provides 32 unique themes, 8 featured themes, 5 atmospheres, 8 ambient gradients, 5 categories, and 5 ratios', () => {
-    expect(POSTER_THEMES).toHaveLength(32);
-    expect(new Set(POSTER_THEMES.map((t) => t.id)).size).toBe(32);
+  it('provides 33 unique themes (including pure-canvas), 8 featured themes, 5 atmospheres, 8 ambient gradients, 5 categories, and 5 ratios', () => {
+    expect(POSTER_THEMES).toHaveLength(33);
+    expect(new Set(POSTER_THEMES.map((t) => t.id)).size).toBe(33);
     expect(FEATURED_THEME_IDS).toHaveLength(8);
     for (const fid of FEATURED_THEME_IDS) {
       expect(POSTER_THEMES.some((t) => t.id === fid)).toBe(true);
     }
     for (const id of [
+      'pure-canvas',
       'magazine-cover',
       'swiss-poster',
       'acid-zine',

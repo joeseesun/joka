@@ -9,13 +9,13 @@
 
 [官网首页](https://joka.qiaomu.ai/) · [下载安装包](https://github.com/joeseesun/joka/releases/latest) · [Agent 安装说明](https://joka.qiaomu.ai/llms.txt) · [MIT License](LICENSE)
 
-**已验证：** `bun run typecheck` · `bun run test`（104 项 Vitest + `go test ./...`）· `go vet ./...` · Apple Developer ID 签名与公证 · Ed25519 签名在线自动更新
+**已验证：** `bun run typecheck` · `bun run test`（118 项 Vitest + `go test ./...`）· `go vet ./...` · Apple Developer ID 签名与公证 · Ed25519 签名在线自动更新
 
 ---
 
 ## 这是什么
 
-Joka 是一个轻量、零云端依赖的桌面文字海报工作室（基于 [MyGo](https://github.com/egoist/mygo) 与系统 WebView 构建，安装包仅约 4–5 MB）。
+Joka 是一个轻量、零云端依赖的桌面文字海报与自由画布工作室（基于 [MyGo](https://github.com/egoist/mygo) 与系统 WebView 构建，内置 4 款核心开源离线字体，安装包仅约 12–15 MB）。
 
 在 macOS 上，它常驻菜单栏：在浏览器、微信读书、备忘录、PDF 或编辑器里选中一段话，按下 **⌥⌘P**，工作室立即带着文本和出处弹出；挑一款版式与开源字体，微调留白或高光笔触，双击画布即可复制高清图，或导出 2× PNG / WebP / 多图 ZIP。
 
@@ -31,9 +31,11 @@ Joka 是一个轻量、零云端依赖的桌面文字海报工作室（基于 [M
 | **AI 创作 & 小红书拆多图** | 内置「写小红书多图」「长文拆多图」「润色高亮」「配文与标签」，自动按 `===` 分页并备份历史草稿 |
 | **本机 AI 免 Key + 大模型** | 自动识别已登录的 Claude Code / Codex / Antigravity CLI 等免 Key 直连，并支持 DeepSeek / 豆包等 18+ API（Key 存系统钥匙串） |
 | **无痕剪贴板 & 隐私打码** | 自动拦截密码管理器 `ConcealedType` 剪贴板；支持 `||#/@/~/*||` 四种不绘明文隐私打码与一键离线正则脱敏 |
-| **32 款版式 × 丝绸流场底板** | 覆盖 32 款精选版式、10 款设计背景与 4 款有机丝绸流场底板，支持从配图提取 70° 互补丝绸底板 |
-| **Visual DNA 中西文配对** | 12 款开源中文字体 × 6 套西文/数字字体栈混排增强，支持多图封面/内页 DNA 锁定与本地 TTF/OTF/WOFF2 导入 |
-| **8 宫格灵感画廊** | 按 `G` 键用你当前的文字同屏渲染动态美学配方，点选套用或直接复制 2× 高清图 |
+| **33 款版式 × 纯净画布 × 自定义尺寸** | 覆盖 33 款精选版式（含零边框「纯净画布」与自定义画布像素尺寸/6 款社媒预设）、10 款设计背景与 4 款有机丝绸流场底板，支持从配图提取 70° 互补丝绸底板 |
+| **Figma/Keynote 级自由画布交互** | 支持自由浮动图片（浮于/衬于文字、圆角/浮影/拍立得/圆形/拱窗/无框、一键本地纯色抠底）、自由浮动文本框、自由手绘涂鸦、完整 Markdown 自由文字（`T` 键直出）、50 步统一全画布撤销重做、Shift/拉框多选与 6 向对齐均分、等距智能参考线、四角对角锚点缩放、水平翻转、图层锁定与 `35%–300%` 布局级无损缩放 |
+| **快捷抓图模式可配置** | 选中图片按全局快捷键默认以「自由浮动图」入画布（不覆盖原有排版，支持一键改作背景），可在通用设置自由切换「自由浮动图 / 顶部配图 / 画布背景」 |
+| **4 款核心离线字体 + 磁盘永久缓存** | 随包离线内置霞鹜文楷、思源宋体、思源黑体（8,281 常用汉字 WOFF2 子集）与得意黑完整体，断网秒出；其余 8 款开源字体首次联网后自动持久化缓存至本机磁盘，后续断网永久复用；叠加 6 套 Visual DNA 西文配对与本地字体导入 |
+| **8 宫格灵感画廊** | 按 `G` 键用你当前的文字同屏渲染动态美学配方，点选套用或直接复制 2× 高清图（`⇧G` 切换相册总览） |
 | **Markdown、流程图、表格与徽章** | 完整保留单换行，支持纯矢量 `mermaid` 流程图、4 种有序编号、代码语法高亮（行号 + Diff `+/-`）、GFM 表格、正文单图/双列插图与矢量贴纸徽章 |
 | **手绘纸感、复古滤镜与 PNG 自还原** | 一键手绘纸感笔触、初代 Mac / 复古版画 / 孔版双色 3 种复古抖动滤镜、原生区域截屏直出丝绸卡；导出 PNG 自动嵌入 `iTXt` 配方，拖回即恢复可编辑工程 |
 | **零断行长图切片与出版级排版** | 盘古之白、全角标点挤压、首字下沉、多图文件夹直出，以及自适应长图零断行智能切分为 `3:4`/`4:5`/`1:1` 卡片组 |
@@ -45,9 +47,9 @@ Joka 是一个轻量、零云端依赖的桌面文字海报工作室（基于 [M
 
 | 平台 | 状态 | 签名 / 公证 | 下载地址 | 能力边界 |
 | --- | --- | --- | --- | --- |
-| **macOS (Apple Silicon)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.7.0-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.7.0-arm64.dmg) | 完整能力，支持全局划词、静默复制、离线 OCR、截屏丝绸卡与在线更新 |
-| **macOS (Intel x86_64)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.7.0-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.7.0-amd64.dmg) | 完整能力，支持全局划词、静默复制、离线 OCR、截屏丝绸卡与在线更新 |
-| **Windows x64** | 预览版 | 未签名（SmartScreen 需点「仍要运行」） | [Joka-0.7.0-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.7.0-windows-amd64.zip) | 完整工作室、手绘纸感、流程图、PNG 配方自还原、复古滤镜与导出；暂不支持全局划词 |
+| **macOS (Apple Silicon)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.8.0-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.0-arm64.dmg) | 完整能力，支持全局划词/抓图、静默复制、离线 OCR、截屏丝绸卡、自由画布与离线字体 |
+| **macOS (Intel x86_64)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.8.0-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.0-amd64.dmg) | 完整能力，支持全局划词/抓图、静默复制、离线 OCR、截屏丝绸卡、自由画布与离线字体 |
+| **Windows x64** | 预览版 | 未签名（SmartScreen 需点「仍要运行」） | [Joka-0.8.0-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.8.0-windows-amd64.zip) | 完整自由画布工作室、Markdown 自由文字、离线核心字体、手绘纸感、流程图与导出；暂不支持全局划词 |
 | **Android（移动版）** | 预览版 | 直接安装 APK | [Joka-Mobile-0.1.0-android.apk](https://joka.qiaomu.ai/downloads/Joka-Mobile-0.1.0-android.apk) | 触屏海报工作室、相册批量保存与 BYOK AI |
 | **iOS（TestFlight）** | 内测版 | Apple TestFlight（iOS 17+） | [加入 TestFlight 内测](https://testflight.apple.com/join/TqDYubzP) | 触屏海报工作室、相册批量保存与 BYOK AI |
 
@@ -96,10 +98,14 @@ JOKA_E2E=1 go test ./internal/grab
 | 区域截屏离线 Apple Vision OCR 识别（全局） | `⌥⇧⌘S` |
 | 加入多段摘录篮（全局，自动去重） | `⌥⌘A` |
 | 复制高清海报 / 保存文件 | `⇧⌘C` / `⌘S`（也可双击画布复制） |
-| 撤销 / 重做样式 | `⌘Z` / `⇧⌘Z` |
-| 灵感画廊 / 随机灵感 | `G` / `R` |
-| 切换上下款版式 / 组图翻页 | `[` `]` / `←` `→` |
-| 粘贴剪贴板图片为海报配图 | `⌘V` |
+| 撤销 / 重做（全局画布含样式与元素） | `⌘Z` / `⇧⌘Z` |
+| 插入自由文字 / 涂鸦 / 图层面板 | `T` / `D` / `L` |
+| 复制对象 / 拷贝粘贴样式 / 水平翻转 / 锁定 | `⌘D`（`⌥拖`） / `⌥⌘C` `⌥⌘V` / `⇧H` / `⌘L` |
+| 多选对齐均分 / 框选 | `Shift+点选` / 空白画布拉框 / `⌘A` |
+| 画布无损缩放 / 复位 / 拖拽平移 | `⌘±` / `⌘0` / `Space+拖` |
+| 灵感画廊 / 随机灵感 / 相册总览 | `G` / `R` / `⇧G` |
+| 切换版式或调整图层 Z 序 / 组图翻页 | `[` `]` / `←` `→` |
+| 粘贴剪贴板图片入画布（按设置模式） | `⌘V` |
 
 关闭工作室窗口仅隐藏界面，Joka 会继续留在菜单栏待命；退出请点击菜单栏图标中的「退出 Joka」。
 
@@ -135,10 +141,10 @@ JOKA_E2E=1 go test ./internal/grab
 - **32 Curated Themes, 10 Scene Backdrops & 8 Decor Mark Styles**: Includes custom 2D HSV color pickers for accent & body ink colors, 10 procedural scene backgrounds, 8 switchable or hideable decor marks, 3 card shadow levels, vertical text alignment, album grid overview, in-font size scaling, custom font import (`.ttf`/`.otf`/`.woff2`), 5 highlight brushes, bilingual `::` blocks, CJK punctuation optical kerning, pangu spacing, seals, local UTF-8 QR codes, and uncompressed multi-slide folder export with smart content-first naming.
 - **Privacy First**: Zero cloud accounts, zero telemetry on your text, and automatic exclusion of password managers and secure fields.
 
-### Downloads (`v0.7.0`)
-- **macOS (Apple Silicon, Developer ID signed & Apple notarized)**: [Joka-0.7.0-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.7.0-arm64.dmg)
-- **macOS (Intel x86_64, Developer ID signed & Apple notarized)**: [Joka-0.7.0-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.7.0-amd64.dmg)
-- **Windows x64 (Preview, unsigned executable)**: [Joka-0.7.0-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.7.0-windows-amd64.zip) *(Supports the full local poster studio & AI Xiaohongshu carousel tools via paste/typing; global cross-app shortcut capture is macOS-only.)*
+### Downloads (`v0.8.0`)
+- **macOS (Apple Silicon, Developer ID signed & Apple notarized)**: [Joka-0.8.0-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.0-arm64.dmg)
+- **macOS (Intel x86_64, Developer ID signed & Apple notarized)**: [Joka-0.8.0-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.0-amd64.dmg)
+- **Windows x64 (Preview, unsigned executable)**: [Joka-0.8.0-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.8.0-windows-amd64.zip) *(Supports the full local freeform canvas studio, Markdown text boxes, 4 bundled offline CJK fonts & AI Xiaohongshu carousel tools via paste/typing; global cross-app shortcut capture is macOS-only.)*
 - **Android Mobile (Preview APK)**: [Joka-Mobile-0.1.0-android.apk](https://joka.qiaomu.ai/downloads/Joka-Mobile-0.1.0-android.apk)
 - **iOS Mobile (TestFlight Beta)**: [Join TestFlight Beta](https://testflight.apple.com/join/TqDYubzP)
 - **All Releases & Checksums**: [GitHub Releases](https://github.com/joeseesun/joka/releases) · [SHA256SUMS.txt](https://joka.qiaomu.ai/downloads/SHA256SUMS.txt)

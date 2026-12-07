@@ -33,14 +33,20 @@ import {
   type Status,
 } from '../native/bridge';
 
+export type CapturedImageMode = 'floating' | 'hero' | 'backdrop';
+
 interface Options {
   ready: boolean;
+  capturedImageMode?: CapturedImageMode;
   setInput: Dispatch<SetStateAction<PosterInput>>;
   onCaptured: () => void;
   onEnableCarousel?: () => void;
   onSetQrUrl?: (url: string) => void;
   onSilentRenderAndCopy?: (silentInput: PosterInput) => Promise<boolean>;
   onApplyCapturedPhoto: (dataUrl: string, notifyText?: string) => Promise<boolean>;
+  onApplyBackdropPhoto?: (dataUrl: string) => Promise<boolean>;
+  onInsertFloatingImageDataUrl?: (dataUrl: string, label?: string) => Promise<string | null>;
+  onRemoveFloatingElement?: (id: string) => void;
   onApplyScreenshotSilkCard?: (dataUrl: string) => Promise<void>;
   onRegisterInlineImageDataUrl: (dataUrl: string) => Promise<string | null>;
   showToast: (
@@ -76,12 +82,16 @@ async function resolveRemoteOrDataImage(
 
 export function useNativeCapture({
   ready,
+  capturedImageMode = 'floating',
   setInput,
   onCaptured,
   onEnableCarousel,
   onSetQrUrl,
   onSilentRenderAndCopy,
   onApplyCapturedPhoto,
+  onApplyBackdropPhoto,
+  onInsertFloatingImageDataUrl,
+  onRemoveFloatingElement,
   onApplyScreenshotSilkCard,
   onRegisterInlineImageDataUrl,
   showToast,
@@ -89,21 +99,29 @@ export function useNativeCapture({
   const [nativeStatus, setNativeStatus] = useState<Status | null>(null);
   const [basket, setBasket] = useState<BasketSnapshot>({ count: 0, items: [] });
   const callbacks = useRef({
+    capturedImageMode,
     onCaptured,
     onEnableCarousel,
     onSetQrUrl,
     onSilentRenderAndCopy,
     onApplyCapturedPhoto,
+    onApplyBackdropPhoto,
+    onInsertFloatingImageDataUrl,
+    onRemoveFloatingElement,
     onApplyScreenshotSilkCard,
     onRegisterInlineImageDataUrl,
     showToast,
   });
   callbacks.current = {
+    capturedImageMode,
     onCaptured,
     onEnableCarousel,
     onSetQrUrl,
     onSilentRenderAndCopy,
     onApplyCapturedPhoto,
+    onApplyBackdropPhoto,
+    onInsertFloatingImageDataUrl,
+    onRemoveFloatingElement,
     onApplyScreenshotSilkCard,
     onRegisterInlineImageDataUrl,
     showToast,
@@ -414,18 +432,62 @@ export function useNativeCapture({
             }
           }
 
-          if (dataUrls.length === 1) {
-            const ok = await callbacks.current.onApplyCapturedPhoto(
-              dataUrls[0]!.url,
-              '已将选中的图片加入海报配图（可在「内容 → 配图与氛围取色」切换样式）',
-            );
-            if (!ok) {
-              callbacks.current.showToast('读取选中图片失败，请尝试直接拖入画布', 'error');
+          if (dataUrls.length >= 1) {
+            const mode = callbacks.current.capturedImageMode;
+            // Default: Word-style floating image(s) — preserves existing text & layout!
+            if (mode === 'floating' && callbacks.current.onInsertFloatingImageDataUrl) {
+              const insertedIds: string[] = [];
+              for (const item of dataUrls) {
+                const newId = await callbacks.current.onInsertFloatingImageDataUrl(
+                  item.url,
+                  item.alt || '抓图',
+                );
+                if (newId) insertedIds.push(newId);
+              }
+              if (insertedIds.length === 1 && callbacks.current.onApplyBackdropPhoto) {
+                const onlyId = insertedIds[0]!;
+                const onlyUrl = dataUrls[0]!.url;
+                callbacks.current.showToast('已以自由浮动图插入画布', 'success', {
+                  label: '改作背景',
+                  onAction: () => {
+                    callbacks.current.onRemoveFloatingElement?.(onlyId);
+                    void callbacks.current.onApplyBackdropPhoto?.(onlyUrl);
+                  },
+                });
+              } else if (insertedIds.length > 1) {
+                callbacks.current.showToast(
+                  `已以自由浮动图插入 ${insertedIds.length} 张图片`,
+                  'success',
+                );
+              } else {
+                callbacks.current.showToast('读取选中图片失败，请尝试直接拖入画布', 'error');
+              }
+              return;
             }
-            return;
-          }
 
-          if (dataUrls.length > 1) {
+            // Backdrop mode: place behind existing text editing box
+            if (mode === 'backdrop' && callbacks.current.onApplyBackdropPhoto) {
+              const ok = await callbacks.current.onApplyBackdropPhoto(dataUrls[0]!.url);
+              if (ok) {
+                callbacks.current.showToast('已将图片铺为全幅画布背景', 'success');
+              } else {
+                callbacks.current.showToast('读取选中图片失败，请尝试直接拖入画布', 'error');
+              }
+              return;
+            }
+
+            // Classic Hero mode: single -> top hero photo, multiple -> inline cards
+            if (dataUrls.length === 1) {
+              const ok = await callbacks.current.onApplyCapturedPhoto(
+                dataUrls[0]!.url,
+                '已将图片设为顶部配图',
+              );
+              if (!ok) {
+                callbacks.current.showToast('读取选中图片失败，请尝试直接拖入画布', 'error');
+              }
+              return;
+            }
+
             const mdLines: string[] = [];
             for (const item of dataUrls) {
               const ref = await callbacks.current.onRegisterInlineImageDataUrl(item.url);

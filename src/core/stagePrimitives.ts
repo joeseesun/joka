@@ -20,6 +20,10 @@ export interface StagePaintOptions {
   transparentCard?: boolean;
   photoImage?: HTMLImageElement | HTMLCanvasElement | null;
   photoMode?: PhotoMode;
+  photoAspectRatio?: number;
+  photoFocalX?: number;
+  photoFocalY?: number;
+  emptyBody?: boolean;
   sealText?: string;
   sealStyle?: SealStyle;
   fontStack?: string;

@@ -120,7 +120,6 @@ export function useStudioMedia(
           saveMediaDataUrl('photo', dataUrl),
           savePhotoMode(nextMode),
         ]);
-        onNotify('已加载配图，可在「内容 → 配图与氛围取色」切换样式', 'success');
       } catch (err) {
         onNotify(err instanceof Error ? err.message : '加载配图失败', 'error');
       }
@@ -198,7 +197,7 @@ export function useStudioMedia(
     async (ref: string) => {
       const url = inlineUrlsRef.current[ref];
       if (!url) return;
-      await applyPhotoDataUrl(url, '已转为海报顶图，可在「配图与氛围取色」切换拍立得/氛围底');
+      await applyPhotoDataUrl(url);
     },
     [applyPhotoDataUrl],
   );
@@ -212,7 +211,6 @@ export function useStudioMedia(
         setAvatarDataUrl(dataUrl);
         setAvatarImage(img);
         await saveMediaDataUrl('avatar', dataUrl);
-        onNotify('已更新个人头像', 'success');
       } catch (err) {
         onNotify(err instanceof Error ? err.message : '上传头像失败', 'error');
       }
@@ -235,7 +233,6 @@ export function useStudioMedia(
         setQrDataUrl(dataUrl);
         setQrImage(img);
         await saveMediaDataUrl('qr', dataUrl);
-        onNotify('已加载二维码图片，现已嵌入海报底部', 'success');
       } catch (err) {
         onNotify(err instanceof Error ? err.message : '上传二维码图片失败', 'error');
       }

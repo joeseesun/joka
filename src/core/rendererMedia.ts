@@ -652,6 +652,7 @@ export function drawInlineImageBlock(
   fontStack: string,
   layout: InlineImageLayout = 'contain',
   photoFilter: PhotoFilterKind = 'none',
+  forceCover = false,
 ): void {
   const radius = 12;
   const isDark = Boolean(theme.dark);
@@ -674,7 +675,7 @@ export function drawInlineImageBlock(
     ctx.fill();
     ctx.restore();
 
-    if (layout === 'wide' || layout === 'card' || layout === 'grid') {
+    if (forceCover || layout === 'wide' || layout === 'card' || layout === 'grid') {
       drawCoverImage(ctx, paintSrc, x, y, drawW, drawH, radius);
     } else {
       ctx.save();
@@ -715,46 +716,36 @@ export function drawInlineImageBlock(
 
 export function drawInlineImageRow(
   ctx: CanvasRenderingContext2D,
-  leftImg: HTMLImageElement | null | undefined,
-  rightImg: HTMLImageElement | null | undefined,
+  imgs: Array<HTMLImageElement | null | undefined>,
   x: number,
   y: number,
-  totalWidth: number,
+  cellWidths: number[],
   cellH: number,
   gap: number,
-  captions: [string, string],
+  captions: string[],
   captionFontSize: number,
   theme: PosterTheme,
   fontStack: string,
   photoFilter: PhotoFilterKind = 'none',
 ): void {
-  const cellW = Math.floor((totalWidth - gap) / 2);
-  drawInlineImageBlock(
-    ctx,
-    leftImg,
-    x,
-    y,
-    cellW,
-    cellH,
-    captions[0],
-    captionFontSize,
-    theme,
-    fontStack,
-    'grid',
-    photoFilter,
-  );
-  drawInlineImageBlock(
-    ctx,
-    rightImg,
-    x + cellW + gap,
-    y,
-    cellW,
-    cellH,
-    captions[1],
-    captionFontSize,
-    theme,
-    fontStack,
-    'grid',
-    photoFilter,
-  );
+  let cursorX = x;
+  for (let i = 0; i < imgs.length; i++) {
+    const cellW = cellWidths[i] ?? 120;
+    drawInlineImageBlock(
+      ctx,
+      imgs[i],
+      cursorX,
+      y,
+      cellW,
+      cellH,
+      captions[i] ?? '',
+      captionFontSize,
+      theme,
+      fontStack,
+      'grid',
+      photoFilter,
+      true,
+    );
+    cursorX += cellW + gap;
+  }
 }

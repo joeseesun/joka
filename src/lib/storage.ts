@@ -13,6 +13,8 @@ import type {
   DecorMarkStyle,
   DraftPayload,
   ExportFormat,
+  FloatingTextBox,
+  FloatingTextBoxBg,
   FramePresentation,
   HighlightStyle,
   LatinFontId,
@@ -36,6 +38,7 @@ import { normalizeHex } from '../core/color';
 import { kvGet, kvKeys, kvRemove, kvSet } from './kv';
 import {
   AMBIENT_GRADIENTS,
+  clampCustomCanvasSize,
   DEFAULT_AUTHOR,
   DEFAULT_BACKGROUND,
   DEFAULT_PREFS,
@@ -110,6 +113,38 @@ const VALID_DECOR_MARK_STYLES = new Set<DecorMarkStyle>([
   'bracket',
 ]);
 const VALID_VERTICAL_ALIGNS = new Set<VerticalAlign>(['top', 'center', 'bottom']);
+const VALID_TEXT_BOX_BGS = new Set<FloatingTextBoxBg>(['none', 'glass', 'card', 'dark']);
+
+function sanitizeTextBox(raw: unknown): FloatingTextBox | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Partial<FloatingTextBox>;
+  if (
+    typeof obj.x !== 'number' ||
+    !Number.isFinite(obj.x) ||
+    typeof obj.y !== 'number' ||
+    !Number.isFinite(obj.y) ||
+    typeof obj.w !== 'number' ||
+    !Number.isFinite(obj.w) ||
+    typeof obj.h !== 'number' ||
+    !Number.isFinite(obj.h)
+  ) {
+    return undefined;
+  }
+  const scale =
+    typeof obj.scale === 'number' && Number.isFinite(obj.scale)
+      ? Math.max(0.45, Math.min(2.4, obj.scale))
+      : undefined;
+  const bgStyle =
+    obj.bgStyle && VALID_TEXT_BOX_BGS.has(obj.bgStyle) ? obj.bgStyle : undefined;
+  return {
+    x: Math.max(0.08, Math.min(0.92, obj.x)),
+    y: Math.max(0.06, Math.min(0.94, obj.y)),
+    w: Math.max(0.22, Math.min(0.94, obj.w)),
+    h: Math.max(0.1, Math.min(0.92, obj.h)),
+    ...(scale !== undefined ? { scale } : {}),
+    ...(bgStyle ? { bgStyle } : {}),
+  };
+}
 const VALID_SLIDE_NUMBER_STYLES = new Set<SlideNumberStyle>([
   'padded',
   'compact',
@@ -299,6 +334,10 @@ export function mergePrefs(raw?: Partial<UserPrefs> | null): UserPrefs {
       paddingPreset: raw.typography?.paddingPreset ?? DEFAULT_TYPOGRAPHY.paddingPreset,
       ambientGradientId,
       background,
+      textBox: sanitizeTextBox(raw.typography?.textBox),
+      customSize: raw.typography?.customSize
+        ? clampCustomCanvasSize(raw.typography.customSize)
+        : undefined,
       lightOverlay:
         raw.typography?.lightOverlay && VALID_LIGHT_OVERLAYS.has(raw.typography.lightOverlay)
           ? raw.typography.lightOverlay
@@ -362,6 +401,32 @@ export function mergePrefs(raw?: Partial<UserPrefs> | null): UserPrefs {
         raw.typography?.photoFilter && VALID_PHOTO_FILTERS.has(raw.typography.photoFilter)
           ? raw.typography.photoFilter
           : DEFAULT_TYPOGRAPHY.photoFilter,
+      photoAspectRatio:
+        typeof raw.typography?.photoAspectRatio === 'number' &&
+        Number.isFinite(raw.typography.photoAspectRatio) &&
+        raw.typography.photoAspectRatio >= 0.55 &&
+        raw.typography.photoAspectRatio <= 3.0
+          ? Number(raw.typography.photoAspectRatio.toFixed(3))
+          : undefined,
+      inlineImageAspectRatio:
+        typeof raw.typography?.inlineImageAspectRatio === 'number' &&
+        Number.isFinite(raw.typography.inlineImageAspectRatio) &&
+        raw.typography.inlineImageAspectRatio >= 0.55 &&
+        raw.typography.inlineImageAspectRatio <= 3.0
+          ? Number(raw.typography.inlineImageAspectRatio.toFixed(3))
+          : undefined,
+      photoFocalX:
+        typeof raw.typography?.photoFocalX === 'number' &&
+        Number.isFinite(raw.typography.photoFocalX)
+          ? Math.max(0, Math.min(1, Number(raw.typography.photoFocalX.toFixed(3))))
+          : 0.5,
+      photoFocalY:
+        typeof raw.typography?.photoFocalY === 'number' &&
+        Number.isFinite(raw.typography.photoFocalY)
+          ? Math.max(0, Math.min(1, Number(raw.typography.photoFocalY.toFixed(3))))
+          : 0.5,
+      imageRowMode:
+        raw.typography?.imageRowMode === 'equal' ? 'equal' : 'adaptive',
       paperTexture:
         raw.typography?.paperTexture &&
         VALID_PAPER_TEXTURES.has(raw.typography.paperTexture)

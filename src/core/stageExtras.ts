@@ -381,15 +381,39 @@ export function drawPhotoBanner(
   H: number,
   photoImage: HTMLImageElement | HTMLCanvasElement,
   photoMode: PhotoMode,
+  photoAspectRatio?: number,
+  focalX = 0.5,
+  focalY = 0.5,
+  emptyBody = false,
 ): ContentFrame {
   if (photoMode !== 'top' && photoMode !== 'polaroid') return scaled;
   const isPolaroidPhoto = photoMode === 'polaroid';
   const photoX = scaled.left;
   const photoW = scaled.width;
-  const photoH = Math.round(
-    Math.min(H * (isPolaroidPhoto ? 0.36 : 0.32), photoW * (isPolaroidPhoto ? 0.66 : 0.56)),
-  );
-  const photoY = scaled.top;
+  const availH = Math.max(220, scaled.bottom - scaled.top - (isPolaroidPhoto ? 34 : 12));
+  const hasCustomAspect =
+    typeof photoAspectRatio === 'number' &&
+    Number.isFinite(photoAspectRatio) &&
+    photoAspectRatio >= 0.55 &&
+    photoAspectRatio <= 3.0;
+  const maxBannerH = emptyBody
+    ? Math.round(availH)
+    : Math.round(Math.min(H * (isPolaroidPhoto ? 0.58 : 0.62), photoW * 1.55));
+  const minBannerH = Math.max(120, Math.round(photoW * 0.25));
+  const iw =
+    ('naturalWidth' in photoImage ? photoImage.naturalWidth : photoImage.width) || photoImage.width || 16;
+  const ih =
+    ('naturalHeight' in photoImage ? photoImage.naturalHeight : photoImage.height) || photoImage.height || 9;
+  const photoH = hasCustomAspect
+    ? Math.max(minBannerH, Math.min(maxBannerH, Math.round(photoW / photoAspectRatio!)))
+    : emptyBody
+      ? Math.max(minBannerH, Math.min(maxBannerH, Math.round(photoW * (ih / iw))))
+      : Math.round(
+          Math.min(H * (isPolaroidPhoto ? 0.36 : 0.32), photoW * (isPolaroidPhoto ? 0.66 : 0.56)),
+        );
+  const photoY = emptyBody
+    ? Math.round(scaled.top + Math.max(0, (availH - photoH) * 0.42))
+    : scaled.top;
   const photoRadius = isPolaroidPhoto ? 6 : 12;
 
   if (isPolaroidPhoto) {
@@ -411,7 +435,7 @@ export function drawPhotoBanner(
     ctx.restore();
   }
 
-  drawCoverImage(ctx, photoImage, photoX, photoY, photoW, photoH, photoRadius);
+  drawCoverImage(ctx, photoImage, photoX, photoY, photoW, photoH, photoRadius, focalX, focalY);
   return {
     ...scaled,
     photoRect: { x: photoX, y: photoY, w: photoW, h: photoH, radius: photoRadius },

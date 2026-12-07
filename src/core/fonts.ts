@@ -5,6 +5,11 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import type { FontCategory, LatinFontId, PosterFont, PosterFontSource } from './types';
+import {
+  canUseDesktopFontCache,
+  loadCachedCssFontSlices,
+  loadCachedFontFile,
+} from './fontCache';
 
 export interface LatinFontPreset {
   id: LatinFontId;
@@ -93,7 +98,9 @@ export const POSTER_FONTS: PosterFont[] = [
     family: 'LXGW WenKai',
     category: 'lxgw',
     weight: 400,
+    bundledOffline: true,
     sources: [
+      { fontUrl: './fonts/lxgw-wenkai-subset.woff2' },
       ...npmCssSources('@chinese-fonts/lxgwwenkai@3.0.0/dist/LXGWWenKai-Regular/result.css'),
       zeoSource(292),
     ],
@@ -147,7 +154,9 @@ export const POSTER_FONTS: PosterFont[] = [
     category: 'sourcehan',
     weight: 500,
     boldWeight: 700,
+    bundledOffline: true,
     sources: [
+      { fontUrl: './fonts/noto-serif-sc-subset.woff2' },
       ...npmCssSources('@fontsource/noto-serif-sc@5.3.1/500.css', '@fontsource/noto-serif-sc@5.3.1/700.css'),
       { cssUrls: ['https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700&display=swap'] },
     ],
@@ -163,7 +172,9 @@ export const POSTER_FONTS: PosterFont[] = [
     weight: 500,
     boldWeight: 700,
     sans: true,
+    bundledOffline: true,
     sources: [
+      { fontUrl: './fonts/noto-sans-sc-subset.woff2' },
       ...npmCssSources('@fontsource/noto-sans-sc@5.3.1/500.css', '@fontsource/noto-sans-sc@5.3.1/700.css'),
       { cssUrls: ['https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700&display=swap'] },
     ],
@@ -246,7 +257,9 @@ export const POSTER_FONTS: PosterFont[] = [
     category: 'modern',
     weight: 400,
     sans: true,
+    bundledOffline: true,
     sources: [
+      { fontUrl: './fonts/smiley-sans.woff2' },
       ...npmCssSources('@chinese-fonts/dyh@3.0.0/dist/SmileySans-Oblique/result.css'),
       zeoSource(92),
     ],
@@ -329,6 +342,7 @@ const FONT_PROBE_TEXT = '墨卡海报ABC';
 interface ActiveFontSource {
   source: PosterFontSource;
   family: string;
+  cachedCss?: boolean;
   dispose: () => void;
 }
 
@@ -371,13 +385,56 @@ async function trySource(
   sample: string,
 ): Promise<ActiveFontSource | null> {
   const family = source.family ?? font.family;
+  const weights = new Set([font.weight, font.boldWeight ?? font.weight]);
+
   if ('fontUrl' in source) {
+    const isRemote = /^https?:\/\//i.test(source.fontUrl);
+    if (isRemote && canUseDesktopFontCache()) {
+      const cachedFace = await withinDeadline(
+        loadCachedFontFile(family, source.fontUrl, '100 900'),
+        FONT_FILE_TIMEOUT_MS * 3,
+      );
+      if (cachedFace) {
+        return {
+          source,
+          family,
+          dispose: () => {
+            document.fonts.delete(cachedFace);
+          },
+        };
+      }
+    }
+    // Local bundled offline WOFF2 or direct URL: register covering full weight range so bold works offline too
     const face = new FontFace(family, `url("${source.fontUrl}")`, {
-      weight: String(font.weight),
+      weight: '100 900',
     });
     if (!(await withinDeadline(face.load(), FONT_FILE_TIMEOUT_MS))) return null;
     document.fonts.add(face);
-    return { source, family, dispose: () => { document.fonts.delete(face); } };
+    return {
+      source,
+      family,
+      dispose: () => {
+        document.fonts.delete(face);
+      },
+    };
+  }
+
+  // Desktop durable disk cache for remote CSS webfont slices (~/Library/Caches/Joka/fonts)
+  if (canUseDesktopFontCache()) {
+    const cachedRes = await withinDeadline(
+      loadCachedCssFontSlices(source.cssUrls, family, sample + FONT_PROBE_TEXT, weights),
+      (source.timeoutMs ?? FONT_SOURCE_TIMEOUT_MS) * 2.5,
+    );
+    if (cachedRes) {
+      return {
+        source,
+        family: cachedRes.family,
+        cachedCss: true,
+        dispose: () => {
+          for (const f of cachedRes.addedFaces) document.fonts.delete(f);
+        },
+      };
+    }
   }
 
   const links = source.cssUrls.map((href) => {
@@ -413,11 +470,21 @@ async function loadFromSources(
   if (signal?.aborted) return null;
   const active = state.active;
   if (active) {
-    const loaded = 'fontUrl' in active.source ||
-      await withinDeadline(
-        loadCssFaces(font, active.family, sample),
-        active.source.timeoutMs ?? FONT_SOURCE_TIMEOUT_MS,
+    if ('fontUrl' in active.source) {
+      return active.family;
+    }
+    if (active.cachedCss && 'cssUrls' in active.source) {
+      const weights = new Set([font.weight, font.boldWeight ?? font.weight]);
+      const extra = await withinDeadline(
+        loadCachedCssFontSlices(active.source.cssUrls, active.family, sample, weights),
+        (active.source.timeoutMs ?? FONT_SOURCE_TIMEOUT_MS) * 2,
       );
+      if (extra) return active.family;
+    }
+    const loaded = await withinDeadline(
+      loadCssFaces(font, active.family, sample),
+      active.source.timeoutMs ?? FONT_SOURCE_TIMEOUT_MS,
+    );
     if (loaded) return active.family;
     active.dispose();
     state.active = undefined;

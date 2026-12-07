@@ -5,7 +5,12 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 
-export type PosterRatioId = '3:4' | '4:5' | '1:1' | '16:9' | 'auto';
+export type PosterRatioId = '3:4' | '4:5' | '1:1' | '16:9' | 'auto' | 'custom';
+
+export interface CustomCanvasSize {
+  width: number;
+  height: number;
+}
 
 export type ThemeCategory = 'minimal' | 'literary' | 'aurora' | 'social' | 'mood';
 
@@ -175,6 +180,8 @@ export interface SavedLook {
   stampBadge?: string;
   sketchStyle?: boolean;
   photoFilter?: PhotoFilterKind;
+  photoAspectRatio?: number;
+  inlineImageAspectRatio?: number;
   paperStack?: boolean;
   bookmarkRibbon?: boolean;
   watermarkGlyph?: boolean;
@@ -201,6 +208,9 @@ export interface PosterRenderOptions {
   qrImage?: HTMLImageElement | null;
   slideMeta?: { index: number; total: number; isCover?: boolean };
   transparentCard?: boolean;
+  skipElementId?: string | null;
+  /** Available fonts list for resolving per-element fontId overrides */
+  fonts?: PosterFont[];
 }
 
 export interface SolidBackgroundPreset {
@@ -243,6 +253,7 @@ export type ResolvedBackground =
     };
 
 export type PosterLayoutKind =
+  | 'pure-canvas'
   | 'gallery'
   | 'swiss'
   | 'obsidian'
@@ -305,6 +316,8 @@ export interface PosterFont {
   tag: string;
   description: string;
   isCustom?: boolean;
+  /** True when a local offline subset/full WOFF2 is bundled inside Joka.app */
+  bundledOffline?: boolean;
 }
 
 export interface PosterRatio {
@@ -339,11 +352,89 @@ export interface PosterTheme {
   meshColors?: [string, string, string];
 }
 
+export type CanvasElementKind = 'sticker' | 'icon' | 'shape' | 'decor' | 'text' | 'drawing' | 'image';
+export type CanvasElementColorMode = 'theme-accent' | 'theme-ink' | 'custom';
+export type CanvasElementLayer = 'front' | 'behind';
+export type FloatingImageFrameStyle = 'rounded' | 'shadow' | 'polaroid' | 'circle' | 'arch' | 'clean';
+export type FloatingTextBoxBg = 'none' | 'glass' | 'card' | 'dark';
+
+export interface FloatingTextBox {
+  /** Normalized center X (0.1..0.9) on logical canvas */
+  x: number;
+  /** Normalized center Y (0.08..0.92) on logical canvas */
+  y: number;
+  /** Normalized width (0.22..0.94) of logical canvas width */
+  w: number;
+  /** Normalized height (0.1..0.92) of logical canvas height */
+  h: number;
+  /** Per-box font scale multiplier (0.45..2.4, default 1) */
+  scale?: number;
+  /** Optional floating card backdrop behind text */
+  bgStyle?: FloatingTextBoxBg;
+}
+
+export interface CanvasElement {
+  id: string;
+  kind: CanvasElementKind;
+  assetId: string;
+  label: string;
+  svgBody: string;
+  viewBox: string;
+  /** Optional editable text content for kind === 'text' (freeform or artistic floating text) */
+  textContent?: string;
+  textPresetId?: string;
+  /** Per-element font ID override (from POSTER_FONTS / customFonts) for freeform text */
+  fontId?: string;
+  /** Font size in logical canvas px (16..180) for freeform text */
+  fontSize?: number;
+  /** Font weight for freeform text */
+  fontWeight?: 'normal' | 'bold';
+  /** Italic toggle for freeform text */
+  fontItalic?: boolean;
+  /** Horizontal alignment inside freeform text box */
+  textAlign?: 'left' | 'center' | 'right';
+  /** Line height multiplier (1.1..2.0) for freeform text */
+  lineHeight?: number;
+  /** Optional em letter-spacing for freeform text (matches PosterTypography.letterSpacing) */
+  letterSpacing?: number;
+  /** Optional explicit normalized card height (0.08..0.92 of canvas height) for freeform text cards */
+  boxHeight?: number;
+  /** Optional subtle card/pill background behind freeform text */
+  textBgStyle?: 'none' | 'glass' | 'light' | 'dark' | 'accent';
+  /** Optional image source (inline image ref or data URL) for kind === 'image' (Word-style floating photo) */
+  imageSrc?: string;
+  /** Natural aspect ratio (w/h) of floating image for '原图' snapping */
+  naturalAspect?: number;
+  /** Visual framing style for floating images */
+  frameStyle?: FloatingImageFrameStyle;
+  /** Z-order relative to body text: 'front' (浮于文字上方) or 'behind' (衬于文字下方) */
+  layer?: CanvasElementLayer;
+  /** Keynote-style object lock: prevents accidental drags/deletes on canvas until unlocked in Layers */
+  locked?: boolean;
+  /** Horizontal mirror flip for images, stickers, icons, shapes, decor, and drawings */
+  flipX?: boolean;
+  /** Normalized center X (0..1) on logical canvas */
+  x: number;
+  /** Normalized center Y (0..1) on logical canvas */
+  y: number;
+  /** Normalized width relative to logical canvas width (0.04..0.85) */
+  size: number;
+  /** Width / height aspect ratio */
+  aspect: number;
+  /** Rotation in degrees (-180..180) */
+  rotation: number;
+  /** Opacity (0.1..1) */
+  opacity: number;
+  colorMode: CanvasElementColorMode;
+  customColor?: string;
+}
+
 export interface PosterInput {
   text: string;
   attribution: string;
   kicker: string;
   sourceUrl?: string;
+  elements?: CanvasElement[];
 }
 
 export interface PosterTypography {
@@ -369,6 +460,15 @@ export interface PosterTypography {
   stampBadge: string;
   sketchStyle: boolean;
   photoFilter: PhotoFilterKind;
+  photoAspectRatio?: number;
+  inlineImageAspectRatio?: number;
+  photoFocalX?: number;
+  photoFocalY?: number;
+  imageRowMode?: 'adaptive' | 'equal';
+  /** Optional Word/Canva-style floating text box override (undefined = classic template layout) */
+  textBox?: FloatingTextBox;
+  /** Optional custom logical canvas dimensions when ratioId === 'custom' */
+  customSize?: CustomCanvasSize;
   paperTexture: PaperTextureKind;
   cardRadius: CardRadiusPreset;
   framePresentation: FramePresentation;
@@ -422,6 +522,35 @@ export interface LayoutBlockRect {
   type: string;
 }
 
+export interface CanvasRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface InteractiveInlineImageRect extends CanvasRect {
+  src: string;
+  index: number;
+  rowGroup?: number;
+  rowLength?: number;
+  rowIndex?: number;
+  rowRect?: CanvasRect;
+}
+
+export interface InteractiveOverlayRects {
+  logicalWidth: number;
+  logicalHeight: number;
+  photoRect?: CanvasRect;
+  inlineImages: InteractiveInlineImageRect[];
+  textRect: CanvasRect;
+  effectiveFontSize: number;
+  centerAlign: boolean;
+  isDarkSurface: boolean;
+  surfaceBg: string;
+  inkColor: string;
+}
+
 export interface RenderResult {
   canvas: HTMLCanvasElement;
   logicalWidth: number;
@@ -431,4 +560,5 @@ export interface RenderResult {
   truncated: boolean;
   effectiveFontSize: number;
   layoutBlocks?: LayoutBlockRect[];
+  interactiveRects?: InteractiveOverlayRects;
 }

@@ -141,6 +141,17 @@ export function ThemeThumbnail({
             theme.layout === 'acid-zine' ? '2px 2px 0px #0E0E11' : undefined,
         }}
       >
+        {theme.layout === 'pure-canvas' && (
+          <div className="flex h-full w-full flex-col items-center justify-center">
+            <span
+              className="flex h-[74%] w-[78%] flex-col items-center justify-center gap-1 rounded-[3px] border border-dashed"
+              style={{ borderColor: `${accent}70` }}
+            >
+              <span className="h-[2px] w-4 rounded-full" style={{ background: line, opacity: 0.55 }} />
+              <span className="h-[2px] w-3 rounded-full" style={{ background: accent, opacity: 0.7 }} />
+            </span>
+          </div>
+        )}
         {theme.layout === 'calendar' && (
           <div className="space-y-0.5">
             <div className="flex items-baseline justify-between">
@@ -235,7 +246,7 @@ export function ThemeThumbnail({
           </>
         )}
 
-        {theme.isVertical ? (
+        {theme.layout === 'pure-canvas' ? null : theme.isVertical ? (
           <div className="my-auto flex h-[62%] justify-center gap-1 py-0.5">
             <span className="h-full w-[1.5px] rounded-full opacity-75" style={{ backgroundColor: accent }} />
             <span className="h-[88%] w-[1.5px] rounded-full opacity-65" style={{ backgroundColor: line }} />

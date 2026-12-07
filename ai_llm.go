@@ -40,6 +40,7 @@ var stdEnvByProvider = map[string]string{
 	"xai":           "XAI_API_KEY",
 	"minimax-cn":    "MINIMAX_API_KEY",
 	"stepfun":       "STEPFUN_API_KEY",
+	"unsplash":      "UNSPLASH_ACCESS_KEY",
 }
 
 func envAPIKeyFor(providerID string) string {

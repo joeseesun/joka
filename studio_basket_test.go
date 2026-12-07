@@ -64,3 +64,26 @@ func TestStudioBasket_DedupRemoveClearAndFlush(t *testing.T) {
 		t.Fatalf("expected empty basket after ClearBasket, got %d", cleared.Count)
 	}
 }
+
+func TestStudioClipboardImageFreshnessDedupe(t *testing.T) {
+	s := &Studio{}
+
+	// First copy with changeCount=10 should be consumed once.
+	if !s.consumeFreshClipboard(10) {
+		t.Fatalf("expected first clipboard changeCount=10 to be fresh")
+	}
+	if s.consumeFreshClipboard(10) {
+		t.Fatalf("expected repeated changeCount=10 not to re-consume stale clipboard image")
+	}
+
+	// Self-authored CopyImage marking changeCount=11 must not be re-imported on next shortcut press.
+	s.markClipboardCountConsumed(11)
+	if s.consumeFreshClipboard(11) {
+		t.Fatalf("expected self-copied changeCount=11 to be ignored")
+	}
+
+	// User copies a new external image (changeCount=12): should be consumed cleanly.
+	if !s.consumeFreshClipboard(12) {
+		t.Fatalf("expected new external changeCount=12 to be fresh")
+	}
+}

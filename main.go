@@ -164,6 +164,14 @@ func hideStudio() {
 func captureSelection() {
 	go func() {
 		c, err := grab.Grab(grab.Default())
+		// Smart fallback: if the user copied an image beforehand (e.g. "Copy Image" or screenshot
+		// to clipboard) and pressed the shortcut with no active selection, import that fresh image.
+		if err == nil && strings.TrimSpace(c.Text) == "" && strings.TrimSpace(c.HTML) == "" && len(c.Images) == 0 {
+			if imgs, count := grab.ReadClipboardImages(grab.Default()); len(imgs) > 0 && studio.consumeFreshClipboard(count) {
+				c.Images = imgs
+				c.Source.Own = false
+			}
+		}
 		d := Delivery{Capture: c}
 		switch {
 		case errors.Is(err, grab.ErrNoAccess):
@@ -178,8 +186,10 @@ func captureSelection() {
 		case c.Text == "" && c.HTML == "" && len(c.Images) == 0:
 			d.Notice = NoticeEmpty
 		}
-		studio.deliver(d)
+		seq := studio.queueDelivery(d)
 		showStudio()
+		time.Sleep(60 * time.Millisecond)
+		studio.notifyCaptured(seq)
 	}()
 }
 
@@ -201,6 +211,12 @@ func captureSilentSelection() {
 func collectSelectionToBasket() {
 	go func() {
 		c, err := grab.Grab(grab.Default())
+		if err == nil && strings.TrimSpace(c.Text) == "" && strings.TrimSpace(c.HTML) == "" && len(c.Images) == 0 {
+			if imgs, count := grab.ReadClipboardImages(grab.Default()); len(imgs) > 0 && studio.consumeFreshClipboard(count) {
+				c.Images = imgs
+				c.Source.Own = false
+			}
+		}
 		if err != nil || c.Source.Own || (c.Text == "" && c.HTML == "" && len(c.Images) == 0) {
 			return
 		}

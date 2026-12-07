@@ -6,3 +6,4 @@ mygo_windows_*.syso
 .DS_Store
 *.log
 /.worktrees/
+/.bench/

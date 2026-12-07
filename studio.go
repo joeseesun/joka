@@ -113,13 +113,15 @@ var Captured = mygo.NewEvent[int]("captured")
 
 // Studio is the API of the poster studio page.
 type Studio struct {
-	mu           sync.Mutex
-	seq          int
-	pending      *Delivery
-	shortcut     string
-	shortcutErr  string
-	auxShortcuts []string
-	basket       []basketEntry
+	mu               sync.Mutex
+	seq              int
+	pending          *Delivery
+	shortcut         string
+	shortcutErr      string
+	auxShortcuts     []string
+	basket           []basketEntry
+	lastClipImgCount int
+	hasClipImgCount  bool
 }
 
 type basketEntry struct {
@@ -406,9 +408,34 @@ func (s *Studio) GrantAccess(ctx context.Context) (bool, error) {
 	return st == permissionflow.Granted, err
 }
 
-// CopyImage puts a PNG poster on the clipboard.
+// CopyImage puts a PNG poster on the clipboard and marks its pasteboard changeCount
+// as self-authored so pressing the global capture shortcut never re-imports Joka's own export.
 func (s *Studio) CopyImage(png []byte) error {
-	return mygo.Clipboard.WriteImage(png)
+	if err := mygo.Clipboard.WriteImage(png); err != nil {
+		return err
+	}
+	s.markClipboardCountConsumed(grab.ClipboardChangeCount(grab.Default()))
+	return nil
+}
+
+func (s *Studio) markClipboardCountConsumed(count int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lastClipImgCount = count
+	s.hasClipImgCount = true
+}
+
+// consumeFreshClipboard returns true once per distinct pasteboard changeCount so a
+// freshly copied clipboard image is auto-inserted on shortcut press without repeating stale images.
+func (s *Studio) consumeFreshClipboard(count int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.hasClipImgCount && s.lastClipImgCount == count {
+		return false
+	}
+	s.lastClipImgCount = count
+	s.hasClipImgCount = true
+	return true
 }
 
 // FolderFile is one rendered image written into a batch-exported folder.

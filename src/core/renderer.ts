@@ -5,6 +5,7 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import type {
+  FloatingTextBox,
   PosterFont,
   PosterInput,
   PosterRatio,
@@ -14,7 +15,54 @@ import type {
   RenderResult,
   ResolvedBackground,
 } from './types';
+
+export interface ResolvedTextBoxRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  padX: number;
+  padY: number;
+  innerLeft: number;
+  innerTop: number;
+  innerWidth: number;
+  innerHeight: number;
+  innerCenterX: number;
+}
+
+/** Pure geometry resolver for Word/Canva-style floating text boxes */
+export function resolveFloatingTextBoxRect(
+  tb: FloatingTextBox,
+  canvasW: number,
+  canvasH: number,
+): ResolvedTextBoxRect {
+  const hasCard = Boolean(tb.bgStyle && tb.bgStyle !== 'none');
+  const padX = hasCard ? 28 : 10;
+  const padY = hasCard ? 24 : 8;
+  const w = Math.max(180, Math.round(canvasW * Math.max(0.22, Math.min(0.94, tb.w))));
+  const h = Math.max(96, Math.round(canvasH * Math.max(0.1, Math.min(0.92, tb.h))));
+  const x = Math.round(Math.max(12, Math.min(canvasW - w - 12, tb.x * canvasW - w / 2)));
+  const y = Math.round(Math.max(12, Math.min(canvasH - h - 12, tb.y * canvasH - h / 2)));
+  const innerLeft = x + padX;
+  const innerTop = y + padY;
+  const innerWidth = Math.max(120, w - padX * 2);
+  const innerHeight = Math.max(48, h - padY * 2);
+  return {
+    x,
+    y,
+    w,
+    h,
+    padX,
+    padY,
+    innerLeft,
+    innerTop,
+    innerWidth,
+    innerHeight,
+    innerCenterX: innerLeft + innerWidth / 2,
+  };
+}
 import { resolveCardSurfaceTheme, resolveEffectiveTheme } from './color';
+import { drawCanvasElements } from './canvasElements';
 import { resolvePosterBackground } from './themes';
 import {
   FALLBACK_LATIN_STACK,
@@ -95,7 +143,8 @@ export function renderPosterCanvas(
   const qrState = resolveQrRenderState(options.qrCode, options.qrImage, options.slideMeta);
   const W = ratio.width;
   const fontStack = getFontStack(font, typography.latinFontId);
-  const rawBody = input.text.trim() || '请选中网页文字，或在此输入你喜欢的句子。';
+  const rawBody = input.text.trim();
+  const hasBodyText = rawBody.length > 0;
   const plainCharCount = [...rawBody.replace(/[#>*=\-:\s]/g, '')].length;
 
   const isCinemaSub = Boolean(
@@ -149,6 +198,10 @@ export function renderPosterCanvas(
     transparentCard: options.transparentCard ?? typography.transparentCard,
     photoImage: filteredPhotoImage,
     photoMode: options.photoMode,
+    photoAspectRatio: typography.photoAspectRatio,
+    photoFocalX: typography.photoFocalX,
+    photoFocalY: typography.photoFocalY,
+    emptyBody: !hasBodyText,
     sealText: options.author?.sealText,
     sealStyle: options.author?.sealStyle,
     fontStack,
@@ -209,6 +262,17 @@ export function renderPosterCanvas(
       Boolean(effectiveTheme.dark),
       options.author?.customDate,
     );
+    if (input.elements && input.elements.length > 0) {
+      drawCanvasElements(ctx, input.elements, W, H, effectiveTheme, {
+        fontStack,
+        fonts: options.fonts,
+        latinFontId: typography.latinFontId,
+        skipElementId: options.skipElementId,
+        inlineImages: options.inlineImages,
+        photoFilter: typography.photoFilter,
+      });
+    }
+
     return {
       canvas,
       logicalWidth: W,
@@ -217,11 +281,22 @@ export function renderPosterCanvas(
       pixelHeight: canvas.height,
       truncated: vMetrics.truncated,
       effectiveFontSize: vMetrics.effectiveFontSize,
+      interactiveRects: {
+        logicalWidth: W,
+        logicalHeight: H,
+        inlineImages: [],
+        textRect: { x: frame.left, y: frame.top, w: frame.width, h: Math.max(120, frame.bottom - frame.top) },
+        effectiveFontSize: vMetrics.effectiveFontSize,
+        centerAlign: false,
+        isDarkSurface: Boolean(effectiveTheme.dark),
+        surfaceBg: effectiveTheme.surface ?? effectiveTheme.bg,
+        inkColor: effectiveTheme.ink,
+      },
     };
   }
 
-  // Horizontal editorial Markdown layout path
-  const blocks = parseMarkdownBlocks(rawBody, typography.panguSpacing);
+  // Horizontal editorial Markdown layout path (empty body renders cleanly as pure visual canvas)
+  const blocks = hasBodyText ? parseMarkdownBlocks(rawBody, typography.panguSpacing) : [];
   const kickerText = typography.showKicker ? input.kicker.trim() : '';
   const attrText = typography.showAttribution ? input.attribution.trim() : '';
   const authorActive = Boolean(
@@ -257,12 +332,20 @@ export function renderPosterCanvas(
   );
 
   const hasHeadingFirst = blocks[0]?.type === 'heading';
-  const decorPlan = resolveEffectiveDecorMark(
+  const rawDecorPlan = resolveEffectiveDecorMark(
     typography.decorMarkStyle,
     typography.showDecorMark,
     probeFrame.quoteStyle,
     hasHeadingFirst,
   );
+  const decorPlan = hasBodyText
+    ? rawDecorPlan
+    : {
+        stageTopMark: rawDecorPlan.stageTopMark,
+        openingMark: 'none' as const,
+        reserveHeight: 0,
+        needsTopChrome: rawDecorPlan.stageTopMark !== 'none',
+      };
   const showSlideBadge = Boolean(
     options.slideMeta &&
       options.slideMeta.total > 1 &&
@@ -276,14 +359,25 @@ export function renderPosterCanvas(
     : baseFooterReserve;
   const quoteReserve = decorPlan.reserveHeight;
 
+  const activeTextBox = hasBodyText ? typography.textBox : undefined;
+  const probeH = ratio.height ?? ratio.minHeight;
+  const probeTextBox = activeTextBox ? resolveFloatingTextBoxRect(activeTextBox, W, probeH) : null;
+  const boxScale =
+    activeTextBox?.scale && Number.isFinite(activeTextBox.scale)
+      ? Math.max(0.45, Math.min(2.4, activeTextBox.scale))
+      : 1;
+
   const baseSize = computeAutoFontSize(rawBody, ratio.id, effectiveTheme.layout);
-  let fontSize = Math.round(baseSize * typography.fontScale);
-  const minAdaptiveSize = ratio.height ? 23 : fontSize;
+  let fontSize = Math.round(baseSize * typography.fontScale * boxScale);
+  const minAdaptiveSize = activeTextBox ? 14 : ratio.height ? 23 : fontSize;
   const boldWeight = font.boldWeight ?? Math.max(font.weight, 700);
 
-  const fixedAvailH = ratio.height
-    ? probeFrame.bottom - probeFrame.top - kickerReserve - footerReserve - quoteReserve
-    : undefined;
+  const layoutWidth = probeTextBox ? probeTextBox.innerWidth : probeFrame.width;
+  const fixedAvailH = probeTextBox
+    ? Math.max(48, probeTextBox.innerHeight - quoteReserve)
+    : ratio.height
+      ? probeFrame.bottom - probeFrame.top - kickerReserve - footerReserve - quoteReserve
+      : undefined;
 
   let laidOut = layoutMarkdownBlocks(
     pctx,
@@ -291,7 +385,7 @@ export function renderPosterCanvas(
     fontSize,
     typography.lineHeight,
     typography.letterSpacing,
-    probeFrame.width,
+    layoutWidth,
     fontStack,
     font.weight,
     boldWeight,
@@ -301,11 +395,13 @@ export function renderPosterCanvas(
       isCover: options.slideMeta?.isCover,
       inlineImages: options.inlineImages,
       orderedListStyle: typography.orderedListStyle,
+      inlineImageAspectRatio: typography.inlineImageAspectRatio,
+      imageRowMode: typography.imageRowMode,
     },
   );
 
   while (
-    ratio.height &&
+    (ratio.height || probeTextBox) &&
     fixedAvailH &&
     (laidOut.truncated || laidOut.totalHeight > fixedAvailH) &&
     fontSize > minAdaptiveSize
@@ -317,7 +413,7 @@ export function renderPosterCanvas(
       fontSize,
       typography.lineHeight,
       typography.letterSpacing,
-      probeFrame.width,
+      layoutWidth,
       fontStack,
       font.weight,
       boldWeight,
@@ -327,6 +423,8 @@ export function renderPosterCanvas(
         isCover: options.slideMeta?.isCover,
         inlineImages: options.inlineImages,
         orderedListStyle: typography.orderedListStyle,
+        inlineImageAspectRatio: typography.inlineImageAspectRatio,
+        imageRowMode: typography.imageRowMode,
       },
     );
   }
@@ -384,6 +482,24 @@ export function renderPosterCanvas(
     );
   }
 
+  // Pass 1: Elements placed "衬于文字下方" (behind text)
+  if (input.elements && input.elements.length > 0) {
+    drawCanvasElements(ctx, input.elements, W, H, effectiveTheme, {
+      fontStack,
+      activeFontId: font.id,
+      activeFontWeight: font.weight,
+      fonts: options.fonts,
+      latinFontId: typography.latinFontId,
+      skipElementId: options.skipElementId,
+      layer: 'behind',
+      inlineImages: options.inlineImages,
+      photoFilter: typography.photoFilter,
+      highlightStyle: typography.highlightStyle,
+      orderedListStyle: typography.orderedListStyle,
+      sketchStyle: typography.sketchStyle,
+    });
+  }
+
   const effectiveCenterAlign = isCinemaSub ? true : centerAlign;
   const suppressStageTopDots =
     effectiveTheme.layout === 'calendar' || effectiveTheme.layout === 'terminal';
@@ -433,36 +549,101 @@ export function renderPosterCanvas(
     );
   }
 
-  const contentTop = frame.top + kickerReserve;
-  const contentBottom = frame.bottom - footerReserve;
+  const finalTextBox = activeTextBox ? resolveFloatingTextBoxRect(activeTextBox, W, H) : null;
+  const textLeft = finalTextBox ? finalTextBox.innerLeft : frame.left;
+  const textWidth = finalTextBox ? finalTextBox.innerWidth : frame.width;
+  const textCenterX = finalTextBox ? finalTextBox.innerCenterX : W / 2;
+
+  const textTheme: PosterTheme =
+    activeTextBox?.bgStyle === 'card'
+      ? {
+          ...effectiveTheme,
+          dark: false,
+          surface: '#FFFDF8',
+          ink: '#181426',
+          soft: '#4B4563',
+          muted: '#7A7390',
+          rule: 'rgba(24, 20, 38, 0.14)',
+        }
+      : activeTextBox?.bgStyle === 'dark'
+        ? {
+            ...effectiveTheme,
+            dark: true,
+            surface: '#141120',
+            ink: '#F8F7FC',
+            soft: '#D4CFE6',
+            muted: '#9F97BC',
+            rule: 'rgba(255, 255, 255, 0.16)',
+          }
+        : effectiveTheme;
+
+  const contentTop = finalTextBox ? finalTextBox.innerTop : frame.top + kickerReserve;
+  const contentBottom = finalTextBox
+    ? finalTextBox.innerTop + finalTextBox.innerHeight
+    : frame.bottom - footerReserve;
   const usableHeight = Math.max(0, contentBottom - contentTop);
   const blockH = quoteReserve + laidOut.totalHeight;
-  const verticalFactor =
-    isCinemaSub || typography.verticalAlign === 'bottom'
+  const verticalFactor = finalTextBox
+    ? 0.5
+    : isCinemaSub || typography.verticalAlign === 'bottom'
       ? 1
       : typography.verticalAlign === 'top'
         ? 0
         : 0.45;
   const verticalOffset =
-    typography.verticalAlign === 'top' && !isCinemaSub
+    !finalTextBox && typography.verticalAlign === 'top' && !isCinemaSub
       ? 8
       : Math.max(
           0,
           (usableHeight - blockH) * verticalFactor -
-            (typography.verticalAlign === 'bottom' && !isCinemaSub ? 8 : 0),
+            (!finalTextBox && typography.verticalAlign === 'bottom' && !isCinemaSub ? 8 : 0),
         );
   const blockStart = contentTop + verticalOffset;
   const quoteStartY = blockStart + quoteReserve;
 
+  // Optional Word/Canva-style floating text box card backdrop + rounded clip
+  if (finalTextBox && activeTextBox?.bgStyle && activeTextBox.bgStyle !== 'none') {
+    ctx.save();
+    const bgMode = activeTextBox.bgStyle;
+    const isDarkTheme = Boolean(effectiveTheme.dark || typography.cardSurface === 'obsidian');
+    ctx.shadowColor = bgMode === 'dark' ? 'rgba(0, 0, 0, 0.32)' : 'rgba(24, 20, 38, 0.14)';
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 10;
+    ctx.fillStyle =
+      bgMode === 'card'
+        ? 'rgba(255, 253, 248, 0.94)'
+        : bgMode === 'dark'
+          ? 'rgba(20, 17, 32, 0.88)'
+          : isDarkTheme
+            ? 'rgba(20, 17, 32, 0.54)'
+            : 'rgba(255, 255, 255, 0.72)';
+    drawRoundedRect(ctx, finalTextBox.x, finalTextBox.y, finalTextBox.w, finalTextBox.h, 22);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle =
+      bgMode === 'dark' || (bgMode === 'glass' && isDarkTheme)
+        ? 'rgba(255, 255, 255, 0.18)'
+        : 'rgba(24, 20, 38, 0.09)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (finalTextBox) {
+    ctx.save();
+    drawRoundedRect(ctx, finalTextBox.x, finalTextBox.y, finalTextBox.w, finalTextBox.h, 22);
+    ctx.clip();
+  }
+
   drawOpeningDecorMark(
     ctx,
     decorPlan.openingMark,
-    effectiveTheme,
-    frame.left,
-    W / 2,
+    textTheme,
+    textLeft,
+    textCenterX,
     effectiveCenterAlign,
     quoteStartY,
-    ratio.id === '16:9',
+    ratio.id === '16:9' || W > H * 1.15,
   );
 
   // Precompute centered block-rail origin for each contiguous list group when centerAlign is active
@@ -477,8 +658,8 @@ export function renderPosterCanvas(
       if (rowW > prev) groupMaxRowW.set(item.listGroupId, rowW);
     }
     for (const [gid, maxRowW] of groupMaxRowW.entries()) {
-      const clampedW = Math.min(frame.width, maxRowW);
-      centeredListOriginX.set(gid, frame.left + Math.max(0, Math.round((frame.width - clampedW) / 2)));
+      const clampedW = Math.min(textWidth, maxRowW);
+      centeredListOriginX.set(gid, textLeft + Math.max(0, Math.round((textWidth - clampedW) / 2)));
     }
   }
 
@@ -508,6 +689,20 @@ export function renderPosterCanvas(
   }
 
   const layoutBlocks: { y: number; height: number; type: string }[] = [];
+  const interactiveInlineImages: Array<{
+    src: string;
+    index: number;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    rowGroup?: number;
+    rowLength?: number;
+    rowIndex?: number;
+    rowRect?: { x: number; y: number; w: number; h: number };
+  }> = [];
+  let inlineImageIndex = 0;
+  let inlineRowGroupIndex = 0;
   let y = quoteStartY;
   for (const item of laidOut.positioned) {
     const blockStartY = y;
@@ -540,15 +735,16 @@ export function renderPosterCanvas(
       imageDrawH,
       imageCaption,
       imageCaptions,
+      imageCellWidths,
       imageRowGap = 14,
       imageCaptionSize = 16,
     } = item;
 
     if (block.type === 'divider') {
       const midY = y + lineH / 2;
-      const lineW = Math.min(220, frame.width * 0.36);
-      const cx = effectiveCenterAlign ? W / 2 : frame.left + lineW / 2;
-      drawEditorialDivider(ctx, cx, midY, lineW, effectiveTheme, typography.sketchStyle);
+      const lineW = Math.min(220, textWidth * 0.36);
+      const cx = effectiveCenterAlign ? textCenterX : textLeft + lineW / 2;
+      drawEditorialDivider(ctx, cx, midY, lineW, textTheme, typography.sketchStyle);
       layoutBlocks.push({ y: blockStartY, height, type: block.type });
       y += height + gapAfter;
       continue;
@@ -558,11 +754,11 @@ export function renderPosterCanvas(
       drawDiagramBlock(
         ctx,
         block.diagram,
-        frame.left,
+        textLeft,
         y,
-        frame.width,
+        textWidth,
         bSize,
-        effectiveTheme,
+        textTheme,
         typography.sketchStyle,
       );
       layoutBlocks.push({ y: blockStartY, height, type: block.type });
@@ -573,9 +769,9 @@ export function renderPosterCanvas(
     if (block.type === 'table' && tableHeaders && tableRows && tableColWidths) {
       drawTableBlock(
         ctx,
-        frame.left,
+        textLeft,
         y,
-        frame.width,
+        textWidth,
         height,
         tableHeaders,
         tableRows,
@@ -583,7 +779,7 @@ export function renderPosterCanvas(
         tableColWidths,
         tableRowH,
         bSize,
-        effectiveTheme,
+        textTheme,
         fontStack,
         font.weight,
         boldWeight,
@@ -597,9 +793,9 @@ export function renderPosterCanvas(
     if (block.type === 'codeblock' && codeLines) {
       drawCodeBlockBox(
         ctx,
-        frame.left,
+        textLeft,
         y,
-        frame.width,
+        textWidth,
         height,
         block.lang,
         codeLines,
@@ -608,7 +804,7 @@ export function renderPosterCanvas(
         codePadX,
         codePadY,
         codeHeaderH,
-        effectiveTheme,
+        textTheme,
         codeGutterW,
       );
       layoutBlocks.push({ y: blockStartY, height, type: block.type });
@@ -617,7 +813,10 @@ export function renderPosterCanvas(
     }
 
     if (block.type === 'image' && imageDrawW && imageDrawH) {
-      const imgX = frame.left + Math.round((frame.width - imageDrawW) / 2);
+      const imgX = textLeft + Math.round((textWidth - imageDrawW) / 2);
+      const hasCustomInlineAspect =
+        typeof typography.inlineImageAspectRatio === 'number' &&
+        Number.isFinite(typography.inlineImageAspectRatio);
       drawInlineImageBlock(
         ctx,
         options.inlineImages?.[block.src],
@@ -627,32 +826,65 @@ export function renderPosterCanvas(
         imageDrawH,
         imageCaption ?? '',
         imageCaptionSize,
-        effectiveTheme,
+        textTheme,
         fontStack,
         block.layout,
         typography.photoFilter,
+        hasCustomInlineAspect,
       );
+      interactiveInlineImages.push({
+        src: block.src,
+        index: inlineImageIndex++,
+        x: imgX,
+        y,
+        w: imageDrawW,
+        h: imageDrawH,
+      });
       layoutBlocks.push({ y: blockStartY, height, type: block.type });
       y += height + gapAfter;
       continue;
     }
 
     if (block.type === 'image-row' && imageDrawW && imageDrawH) {
+      const cellWidths =
+        imageCellWidths && imageCellWidths.length === block.items.length
+          ? imageCellWidths
+          : block.items.map(() =>
+              Math.floor((imageDrawW - imageRowGap * (block.items.length - 1)) / block.items.length),
+            );
       drawInlineImageRow(
         ctx,
-        options.inlineImages?.[block.items[0].src],
-        options.inlineImages?.[block.items[1].src],
-        frame.left,
+        block.items.map((it) => options.inlineImages?.[it.src]),
+        textLeft,
         y,
-        imageDrawW,
+        cellWidths,
         imageDrawH,
         imageRowGap,
-        imageCaptions ?? ['', ''],
+        imageCaptions ?? block.items.map(() => ''),
         imageCaptionSize,
-        effectiveTheme,
+        textTheme,
         fontStack,
         typography.photoFilter,
       );
+      const rowGroup = inlineRowGroupIndex++;
+      const rowRect = { x: textLeft, y, w: imageDrawW, h: imageDrawH };
+      let cellX = textLeft;
+      block.items.forEach((it, cellIdx) => {
+        const cw = cellWidths[cellIdx] ?? 120;
+        interactiveInlineImages.push({
+          src: it.src,
+          index: inlineImageIndex++,
+          x: cellX,
+          y,
+          w: cw,
+          h: imageDrawH,
+          rowGroup,
+          rowLength: block.items.length,
+          rowIndex: cellIdx,
+          rowRect,
+        });
+        cellX += cw + imageRowGap;
+      });
       layoutBlocks.push({ y: blockStartY, height, type: block.type });
       y += height + gapAfter;
       continue;
@@ -661,14 +893,14 @@ export function renderPosterCanvas(
     if (block.type === 'callout') {
       drawCalloutBox(
         ctx,
-        frame.left,
+        textLeft,
         y,
-        frame.width,
+        textWidth,
         height,
         block.kind,
         block.title,
         bSize,
-        effectiveTheme,
+        textTheme,
         typography.sketchStyle,
       );
       y += calloutPadY + calloutHeaderH;
@@ -682,28 +914,28 @@ export function renderPosterCanvas(
     const regularSpec = `${italicPrefix}${isHeading ? boldWeight : font.weight} ${bSize}px ${activeStack}`;
     const boldSpec = `${italicPrefix}${boldWeight} ${bSize}px ${activeStack}`;
     const textColor = isCompletedTask
-      ? effectiveTheme.muted
+      ? textTheme.muted
       : isQuote || isBilingual
-        ? effectiveTheme.soft
-        : effectiveTheme.ink;
+        ? textTheme.soft
+        : textTheme.ink;
 
     if (isQuote && !effectiveCenterAlign) {
       ctx.save();
-      ctx.fillStyle = effectiveTheme.accent;
-      drawRoundedRect(ctx, frame.left + 2, y + 6, 4.5, Math.max(20, height - 14), 2.5);
+      ctx.fillStyle = textTheme.accent;
+      drawRoundedRect(ctx, textLeft + 2, y + 6, 4.5, Math.max(20, height - 14), 2.5);
       ctx.fill();
       ctx.restore();
     }
 
     const listOriginX =
       block.type === 'list' && effectiveCenterAlign && listGroupId !== undefined
-        ? (centeredListOriginX.get(listGroupId) ?? frame.left)
-        : frame.left;
+        ? (centeredListOriginX.get(listGroupId) ?? textLeft)
+        : textLeft;
 
     if (block.type === 'list') {
       const markerX = listOriginX + markerOffsetX;
       if (block.checked !== undefined) {
-        drawTaskCheckbox(ctx, block.checked, markerX, y, bSize, lineH, effectiveTheme, markerSlotW);
+        drawTaskCheckbox(ctx, block.checked, markerX, y, bSize, lineH, textTheme, markerSlotW);
       } else if (block.ordered) {
         drawOrderedBadge(
           ctx,
@@ -712,7 +944,7 @@ export function renderPosterCanvas(
           y,
           bSize,
           lineH,
-          effectiveTheme,
+          textTheme,
           block.depth,
           markerSlotW,
           typography.orderedListStyle,
@@ -725,7 +957,7 @@ export function renderPosterCanvas(
           y,
           bSize,
           lineH,
-          effectiveTheme,
+          textTheme,
           block.depth,
           markerSlotW,
         );
@@ -735,9 +967,9 @@ export function renderPosterCanvas(
     if (dropCap) {
       ctx.save();
       ctx.font = `${boldWeight} ${dropCap.size}px ${fontStack}`;
-      ctx.fillStyle = effectiveTheme.accent;
+      ctx.fillStyle = textTheme.accent;
       ctx.textBaseline = 'top';
-      ctx.fillText(dropCap.char, frame.left, y + Math.round(lineH * 0.14));
+      ctx.fillText(dropCap.char, textLeft, y + Math.round(lineH * 0.14));
       ctx.restore();
     }
 
@@ -755,8 +987,8 @@ export function renderPosterCanvas(
       const baselineY = y - lineH * 0.28;
       const dropOffset = dropCap && lineIdx < 2 ? dropCap.width : 0;
       const lx = lineCenterAlign
-        ? (W - ln.width) / 2
-        : (block.type === 'list' ? listOriginX : frame.left) +
+        ? textCenterX - ln.width / 2
+        : (block.type === 'list' ? listOriginX : textLeft) +
           calloutPadX +
           indentX +
           dropOffset;
@@ -767,7 +999,7 @@ export function renderPosterCanvas(
         baselineY,
         bSize,
         typography.letterSpacing,
-        effectiveTheme,
+        textTheme,
         typography.highlightStyle,
         regularSpec,
         boldSpec,
@@ -788,6 +1020,10 @@ export function renderPosterCanvas(
 
     layoutBlocks.push({ y: blockStartY, height, type: block.type });
     y += calloutPadY + gapAfter;
+  }
+
+  if (finalTextBox) {
+    ctx.restore();
   }
 
   if (activeCornerBadge && !isCinemaSub) {
@@ -838,6 +1074,24 @@ export function renderPosterCanvas(
     );
   }
 
+  // Pass 2: Elements placed "浮于文字上方" (front, default)
+  if (input.elements && input.elements.length > 0) {
+    drawCanvasElements(ctx, input.elements, W, H, effectiveTheme, {
+      fontStack,
+      activeFontId: font.id,
+      activeFontWeight: font.weight,
+      fonts: options.fonts,
+      latinFontId: typography.latinFontId,
+      skipElementId: options.skipElementId,
+      layer: 'front',
+      inlineImages: options.inlineImages,
+      photoFilter: typography.photoFilter,
+      highlightStyle: typography.highlightStyle,
+      orderedListStyle: typography.orderedListStyle,
+      sketchStyle: typography.sketchStyle,
+    });
+  }
+
   if (typography.lightOverlay !== 'none' && !isCinemaSub) {
     ctx.save();
     if ((stageOptions.transparentCard || isTiltShowcase) && frame.cardRect) {
@@ -866,6 +1120,9 @@ export function renderPosterCanvas(
     ctx.restore();
   }
 
+  const textRectTop = Math.max(0, Math.min(contentTop, blockStart));
+  const textRectH = Math.max(120, contentBottom - textRectTop);
+
   return {
     canvas,
     logicalWidth: W,
@@ -875,5 +1132,44 @@ export function renderPosterCanvas(
     truncated: laidOut.truncated,
     effectiveFontSize: fontSize,
     layoutBlocks,
+    interactiveRects: {
+      logicalWidth: W,
+      logicalHeight: H,
+      photoRect: frame.photoRect
+        ? {
+            x: frame.photoRect.x,
+            y: frame.photoRect.y,
+            w: frame.photoRect.w,
+            h: frame.photoRect.h,
+          }
+        : undefined,
+      inlineImages: interactiveInlineImages,
+      textRect: finalTextBox
+        ? {
+            x: finalTextBox.x,
+            y: finalTextBox.y,
+            w: finalTextBox.w,
+            h: finalTextBox.h,
+          }
+        : {
+            x: frame.left,
+            y: textRectTop,
+            w: frame.width,
+            h: textRectH,
+          },
+      effectiveFontSize: fontSize,
+      centerAlign: effectiveCenterAlign,
+      isDarkSurface: Boolean(
+        textTheme.dark || (activeTextBox?.bgStyle !== 'card' && typography.cardSurface === 'obsidian'),
+      ),
+      surfaceBg:
+        textTheme.surface ??
+        (resolvedBg?.kind === 'solid'
+          ? resolvedBg.color
+          : resolvedBg?.kind === 'gradient'
+            ? resolvedBg.from
+            : textTheme.bg),
+      inkColor: textTheme.ink,
+    },
   };
 }

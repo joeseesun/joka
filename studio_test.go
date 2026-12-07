@@ -274,3 +274,40 @@ func TestStudioFetchImage(t *testing.T) {
 		t.Fatal("expected file:// scheme to be rejected")
 	}
 }
+
+func TestStudioFetchCachedFontAndCapturedImageMode(t *testing.T) {
+	if got := normalizeCapturedImageMode(""); got != CapturedImageModeFloating {
+		t.Fatalf("expected default floating mode, got %q", got)
+	}
+	if got := normalizeCapturedImageMode("backdrop"); got != CapturedImageModeBackdrop {
+		t.Fatalf("expected backdrop mode, got %q", got)
+	}
+	if got := normalizeCapturedImageMode("hero"); got != CapturedImageModeHero {
+		t.Fatalf("expected hero mode, got %q", got)
+	}
+
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		_, _ = w.Write([]byte("@font-face{font-family:'Test';src:url('./a.woff2');}"))
+	}))
+	defer srv.Close()
+
+	s := &Studio{}
+	first, err := s.FetchCachedFont(context.Background(), srv.URL+"/test-cache.css")
+	if err != nil {
+		t.Fatalf("first FetchCachedFont failed: %v", err)
+	}
+	if first.FromCache || first.Data == "" || hits != 1 {
+		t.Fatalf("expected network fetch on miss, got fromCache=%v hits=%d", first.FromCache, hits)
+	}
+
+	second, err := s.FetchCachedFont(context.Background(), srv.URL+"/test-cache.css")
+	if err != nil {
+		t.Fatalf("second FetchCachedFont failed: %v", err)
+	}
+	if !second.FromCache || second.Data != first.Data || hits != 1 {
+		t.Fatalf("expected disk cache hit without network call, got fromCache=%v hits=%d", second.FromCache, hits)
+	}
+}

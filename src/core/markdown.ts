@@ -97,7 +97,7 @@ export type MarkdownBlock =
       rows: InlineRun[][][];
     }
   | { type: 'image'; alt: string; src: string; layout: InlineImageLayout }
-  | { type: 'image-row'; items: [InlineImageItem, InlineImageItem] }
+  | { type: 'image-row'; items: InlineImageItem[] }
   | { type: 'corner-badge'; badge: StampBadgeSpec }
   | { type: 'divider' }
   | { type: 'paragraph'; runs: InlineRun[] };
@@ -404,7 +404,20 @@ export function parseMarkdownBlocks(
         layout: parsed.layout,
       };
       const prev = blocks[blocks.length - 1];
-      if (item.layout === 'grid' && prev?.type === 'image' && prev.layout === 'grid') {
+      const prevLineWasBlank = i > 0 && !lines[i - 1]!.trim();
+      const canPairExplicit = item.layout === 'grid';
+      const canPairAdjacent = !prevLineWasBlank && item.layout === 'contain';
+      if (
+        prev?.type === 'image-row' &&
+        prev.items.length < 4 &&
+        (canPairExplicit || (canPairAdjacent && prev.items[0]?.layout !== 'wide' && prev.items[0]?.layout !== 'card'))
+      ) {
+        prev.items.push(item);
+      } else if (
+        prev?.type === 'image' &&
+        ((canPairExplicit && prev.layout === 'grid') ||
+          (canPairAdjacent && (prev.layout === 'contain' || prev.layout === 'grid')))
+      ) {
         blocks[blocks.length - 1] = {
           type: 'image-row',
           items: [

@@ -44,17 +44,8 @@ export function useSlideWorkspace({
         fontId,
         slideFontOverrides: {},
       }));
-      const ft = allFonts.find((f) => f.id === fontId);
-      if (ft) {
-        showToast(
-          slides.length > 1
-            ? `已为全部 ${slides.length} 张卡片应用「${ft.name}」`
-            : `已切换字体为「${ft.name}」`,
-          'info',
-        );
-      }
     },
-    [allFonts, setPrefs, showToast, slides.length],
+    [setPrefs],
   );
 
   const handleSelectSlideFont = useCallback(
@@ -84,9 +75,8 @@ export function useSlideWorkspace({
         delete next[targetIndex];
         return { ...prev, slideFontOverrides: next };
       });
-      showToast(`第 ${targetIndex + 1} 张已恢复使用全局字体`, 'info');
     },
-    [setPrefs, showToast],
+    [setPrefs],
   );
 
   const handleEditSlideText = useCallback(
@@ -95,9 +85,8 @@ export function useSlideWorkspace({
         ...prev,
         text: updateSlideText(slides, targetIndex, nextText),
       }));
-      showToast(`已更新第 ${targetIndex + 1} 张卡片内容`, 'success');
     },
-    [slides, setInput, showToast],
+    [slides, setInput],
   );
 
   const handleDeleteSlide = useCallback(
@@ -135,8 +124,7 @@ export function useSlideWorkspace({
     const result = appendNewSlide(slides);
     setInput((prev) => ({ ...prev, text: result.text }));
     setSlideIndex(result.nextIndex);
-    showToast(`已新增第 ${result.nextIndex + 1} 张卡片`, 'success');
-  }, [slides, setInput, setSlideIndex, showToast]);
+  }, [slides, setInput, setSlideIndex]);
 
   return {
     handleSelectAllFonts,

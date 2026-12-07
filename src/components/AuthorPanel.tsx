@@ -222,6 +222,46 @@ export function AuthorPanel({
               })}
             </div>
 
+            {(photoMode === 'top' || photoMode === 'polaroid') && (
+              <div className="space-y-1">
+                <span className="text-[10.5px] font-medium text-[#8C85A3]">
+                  配图宽高比（也可在左侧画布拖拽图片底边实时调整）
+                </span>
+                <div className="grid grid-cols-6 gap-1">
+                  {(
+                    [
+                      { id: 'auto', label: '自动', ratio: undefined },
+                      { id: '16:9', label: '16:9', ratio: Number((16 / 9).toFixed(3)) },
+                      { id: '3:2', label: '3:2', ratio: 1.5 },
+                      { id: '4:3', label: '4:3', ratio: Number((4 / 3).toFixed(3)) },
+                      { id: '1:1', label: '1:1', ratio: 1 },
+                      { id: '3:4', label: '3:4', ratio: 0.75 },
+                    ] as const
+                  ).map((opt) => {
+                    const cur = typography.photoAspectRatio;
+                    const active =
+                      opt.ratio === undefined
+                        ? cur === undefined
+                        : cur !== undefined && Math.abs(cur - opt.ratio) <= 0.025;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onChangeTypography('photoAspectRatio', opt.ratio)}
+                        className={`whitespace-nowrap rounded-lg border py-1 text-[10px] font-medium transition ${
+                          active
+                            ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
+                            : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-1">
               <span className="text-[10.5px] font-medium text-[#8C85A3]">
                 复古像素抖动滤镜（Ditherpunk / 孔版印刷）

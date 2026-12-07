@@ -33,6 +33,13 @@ const (
 	DockModeNever  = "never"  // 仅菜单栏模式，全程不进程序坞
 )
 
+// 快捷抓图（选中图片按全局快捷键）进入画布时的默认放置方式。
+const (
+	CapturedImageModeFloating = "floating" // 默认：自由浮动图（不覆盖现有排版）
+	CapturedImageModeHero     = "hero"     // 设为顶部配图
+	CapturedImageModeBackdrop = "backdrop" // 铺为全幅画布背景（置于编辑框背后）
+)
+
 // AIProviderConfig stores one AI provider or local CLI endpoint configuration without secrets.
 type AIProviderConfig struct {
 	ID       string   `json:"id"`
@@ -66,6 +73,8 @@ type Settings struct {
 	ExportDir          string                      `json:"exportDir,omitempty"`
 	AutoSaveToDefault  bool                        `json:"autoSaveToDefault,omitempty"`
 	AutoRevealExport   bool                        `json:"autoRevealExport,omitempty"`
+	UnsplashProxy      string                      `json:"unsplashProxy,omitempty"`
+	CapturedImageMode  string                      `json:"capturedImageMode,omitempty"`
 }
 
 var settingsMu sync.Mutex
@@ -81,6 +90,7 @@ func defaultSettings() Settings {
 		OCRShortcut:        DefaultOCRShortcut,
 		BasketShortcut:     DefaultBasketShortcut,
 		DockMode:           DockModeAuto,
+		CapturedImageMode:  CapturedImageModeFloating,
 		AutoCheckUpdate:    boolPtr(true),
 		AutoDownloadUpdate: boolPtr(true),
 		Providers:          map[string]AIProviderConfig{},
@@ -95,6 +105,17 @@ func normalizeDockMode(mode string) string {
 		return DockModeNever
 	default:
 		return DockModeAuto
+	}
+}
+
+func normalizeCapturedImageMode(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case CapturedImageModeHero:
+		return CapturedImageModeHero
+	case CapturedImageModeBackdrop:
+		return CapturedImageModeBackdrop
+	default:
+		return CapturedImageModeFloating
 	}
 }
 
@@ -131,6 +152,7 @@ func normalizeSettings(s Settings) Settings {
 		s.BasketShortcut = DefaultBasketShortcut
 	}
 	s.DockMode = normalizeDockMode(s.DockMode)
+	s.CapturedImageMode = normalizeCapturedImageMode(s.CapturedImageMode)
 	if s.AutoCheckUpdate == nil {
 		s.AutoCheckUpdate = boolPtr(true)
 	}

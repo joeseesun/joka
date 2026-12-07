@@ -53,12 +53,7 @@ export function useThemeActions({
         },
       },
     }));
-    const th = POSTER_THEMES.find((t) => t.id === pick.themeId);
-    const ft = POSTER_FONTS.find((f) => f.id === pick.fontId);
-    if (th && ft) {
-      showToast(`已切换灵感搭配：${th.name} × ${ft.name}`, 'info');
-    }
-  }, [setActiveLookId, setPrefs, showToast]);
+  }, [setActiveLookId, setPrefs]);
 
   const cycleTheme = useCallback(
     (delta: 1 | -1) => {
@@ -81,9 +76,8 @@ export function useThemeActions({
           },
         },
       }));
-      showToast(`已切换版式：${nextTheme.name}`, 'info');
     },
-    [themeId, setActiveLookId, setPrefs, showToast],
+    [themeId, setActiveLookId, setPrefs],
   );
 
   const handleApplyRecipe = useCallback(
@@ -115,9 +109,8 @@ export function useThemeActions({
           accentOverride: '',
         },
       }));
-      showToast(`已应用方案「${recipe.title}」`, 'success');
     },
-    [setActiveLookId, setPrefs, showToast],
+    [setActiveLookId, setPrefs],
   );
 
   const handleExtractPaletteFromPhoto = useCallback(
@@ -140,9 +133,8 @@ export function useThemeActions({
           },
         },
       }));
-      showToast('已从配图提取氛围渐变配色', 'success');
     },
-    [setPrefs, showToast],
+    [setPrefs],
   );
 
   const handleExtractSilkFromPhoto = useCallback(
@@ -166,9 +158,8 @@ export function useThemeActions({
           },
         },
       }));
-      showToast('已提取配图互补色并生成有机丝绸流场底板', 'success');
     },
-    [setPrefs, showToast],
+    [setPrefs],
   );
 
   return {

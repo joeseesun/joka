@@ -4,9 +4,19 @@
  * [POS]: right-hand floating studio inspector panel inside components/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  BookmarkPlus, CalendarDays, Check, Download, FileText, Palette, Sliders, Sun, Type as TypeIcon,
+  ArrowLeftRight,
+  BookmarkPlus,
+  CalendarDays,
+  Check,
+  Download,
+  FileText,
+  Palette,
+  Sliders,
+  SlidersHorizontal,
+  Sun,
+  Type as TypeIcon,
 } from 'lucide-react';
 import type {
   AtmospherePreset,
@@ -27,6 +37,9 @@ import type {
 } from '../core/types';
 import {
   ATMOSPHERE_PRESETS,
+  CUSTOM_RATIO_PRESETS,
+  clampCustomCanvasSize,
+  DEFAULT_CUSTOM_CANVAS_SIZE,
   DEFAULT_TYPOGRAPHY,
   FEATURED_THEME_IDS,
   POSTER_RATIOS,
@@ -172,6 +185,14 @@ export function ControlPanel({
   const [styleTab, setStyleTab] = useState<StyleFilterTab>('featured');
   const [savingLookOpen, setSavingLookOpen] = useState(false);
   const [importingLookOpen, setImportingLookOpen] = useState(false);
+  const resolvedCustomSize = clampCustomCanvasSize(prefs.typography.customSize);
+  const [customWText, setCustomWText] = useState(String(resolvedCustomSize.width));
+  const [customHText, setCustomHText] = useState(String(resolvedCustomSize.height));
+
+  useEffect(() => {
+    setCustomWText(String(resolvedCustomSize.width));
+    setCustomHText(String(resolvedCustomSize.height));
+  }, [resolvedCustomSize.width, resolvedCustomSize.height]);
 
   const featuredThemes = useMemo(
     () =>
@@ -299,9 +320,39 @@ export function ControlPanel({
         {tab === 'style' && (
           <>
             <section className="space-y-2">
-              <h3 className="text-[12px] font-semibold tracking-wide text-[#57506E]">
-                画布比例
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[12px] font-semibold tracking-wide text-[#57506E]">
+                  画布比例
+                </h3>
+                <button
+                  type="button"
+                  aria-pressed={prefs.ratioId === 'custom'}
+                  onClick={() =>
+                    onChangePrefs((p) => ({
+                      ...p,
+                      ratioId: 'custom',
+                      typography: {
+                        ...p.typography,
+                        customSize: clampCustomCanvasSize(
+                          p.typography.customSize ?? DEFAULT_CUSTOM_CANVAS_SIZE,
+                        ),
+                      },
+                    }))
+                  }
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors ${
+                    prefs.ratioId === 'custom'
+                      ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
+                      : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC] hover:text-[#181426]'
+                  }`}
+                >
+                  <SlidersHorizontal size={10} />
+                  <span>
+                    {prefs.ratioId === 'custom'
+                      ? `自定义 ${clampCustomCanvasSize(prefs.typography.customSize).width}×${clampCustomCanvasSize(prefs.typography.customSize).height}`
+                      : '自定义尺寸'}
+                  </span>
+                </button>
+              </div>
               <div className="grid grid-cols-5 gap-1.5">
                 {POSTER_RATIOS.map((r) => {
                   const active = prefs.ratioId === r.id;
@@ -342,6 +393,139 @@ export function ControlPanel({
                   );
                 })}
               </div>
+
+              {prefs.ratioId === 'custom' &&
+                (() => {
+                  const curSize = clampCustomCanvasSize(prefs.typography.customSize);
+                  const applyCustomSize = (nextW: number, nextH: number) => {
+                    const safe = clampCustomCanvasSize({ width: nextW, height: nextH });
+                    onChangePrefs((p) => ({
+                      ...p,
+                      ratioId: 'custom',
+                      typography: { ...p.typography, customSize: safe },
+                    }));
+                  };
+                  const ratioFloat = curSize.width / Math.max(1, curSize.height);
+                  const ratioDisplay =
+                    ratioFloat >= 1
+                      ? `${Number(ratioFloat.toFixed(2))}:1`
+                      : `1:${Number((1 / ratioFloat).toFixed(2))}`;
+
+                  return (
+                    <div className="space-y-2 rounded-xl border border-[#DDD6FE] bg-[#FAF8FF] p-2.5">
+                      <div className="grid grid-cols-3 gap-1">
+                        {CUSTOM_RATIO_PRESETS.map((preset) => {
+                          const matched =
+                            curSize.width === preset.width && curSize.height === preset.height;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => applyCustomSize(preset.width, preset.height)}
+                              className={`flex flex-col items-center rounded-lg border px-1.5 py-1 text-center transition-colors ${
+                                matched
+                                  ? 'border-[#7C3AED] bg-white text-[#6D28D9]'
+                                  : 'border-[#ECE9F5] bg-white/80 text-[#57506E] hover:bg-white hover:text-[#181426]'
+                              }`}
+                            >
+                              <span className="whitespace-nowrap font-mono text-[10.5px] font-semibold">
+                                {preset.label}
+                              </span>
+                              <span className="whitespace-nowrap text-[9.5px] text-[#8C85A3]">
+                                {preset.hint}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <label className="flex flex-1 items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] text-[#57506E] focus-within:border-[#7C3AED]">
+                          <span className="shrink-0 font-medium text-[#8C85A3]">宽</span>
+                          <input
+                            type="number"
+                            min={480}
+                            max={2400}
+                            step={20}
+                            value={customWText}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setCustomWText(raw);
+                              const n = Number(raw);
+                              if (Number.isFinite(n) && n >= 480 && n <= 2400) {
+                                applyCustomSize(n, curSize.height);
+                              }
+                            }}
+                            onBlur={() => {
+                              const n = Number(customWText);
+                              const safe = clampCustomCanvasSize({
+                                width: Number.isFinite(n) ? n : curSize.width,
+                                height: curSize.height,
+                              });
+                              applyCustomSize(safe.width, safe.height);
+                              setCustomWText(String(safe.width));
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                (e.currentTarget as HTMLInputElement).blur();
+                              }
+                            }}
+                            className="w-full min-w-0 bg-transparent font-mono text-[11.5px] font-semibold text-[#181426] outline-none"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          aria-label="互换宽高方向"
+                          onClick={() => applyCustomSize(curSize.height, curSize.width)}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#E6E3F0] bg-white text-[#57506E] transition-colors hover:border-[#C4B5FD] hover:text-[#6D28D9]"
+                        >
+                          <ArrowLeftRight size={12} />
+                        </button>
+                        <label className="flex flex-1 items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] text-[#57506E] focus-within:border-[#7C3AED]">
+                          <span className="shrink-0 font-medium text-[#8C85A3]">高</span>
+                          <input
+                            type="number"
+                            min={320}
+                            max={2400}
+                            step={20}
+                            value={customHText}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setCustomHText(raw);
+                              const n = Number(raw);
+                              if (Number.isFinite(n) && n >= 320 && n <= 2400) {
+                                applyCustomSize(curSize.width, n);
+                              }
+                            }}
+                            onBlur={() => {
+                              const n = Number(customHText);
+                              const safe = clampCustomCanvasSize({
+                                width: curSize.width,
+                                height: Number.isFinite(n) ? n : curSize.height,
+                              });
+                              applyCustomSize(safe.width, safe.height);
+                              setCustomHText(String(safe.height));
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                (e.currentTarget as HTMLInputElement).blur();
+                              }
+                            }}
+                            className="w-full min-w-0 bg-transparent font-mono text-[11.5px] font-semibold text-[#181426] outline-none"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[10px] text-[#8C85A3]">
+                        <span>比例 {ratioDisplay}</span>
+                        <span className="font-mono">
+                          导出 {curSize.width * prefs.typography.exportScale} ×{' '}
+                          {curSize.height * prefs.typography.exportScale} px
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
             </section>
 
             <section className="space-y-3">

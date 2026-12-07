@@ -135,6 +135,20 @@ func TestPrivateAndUntrusted(t *testing.T) {
 	}
 }
 
+func TestReadClipboardImagesAndChangeCount(t *testing.T) {
+	f := &fake{
+		count:      42,
+		copyImages: []CapturedImage{{MimeType: "image/png", Data: "iVBORw0KGgo=", Alt: "shot"}},
+	}
+	imgs, count := ReadClipboardImages(f)
+	if count != 42 || len(imgs) != 1 || imgs[0].Alt != "shot" || f.copies != 0 {
+		t.Fatalf("got imgs=%+v count=%d copies=%d", imgs, count, f.copies)
+	}
+	if got := ClipboardChangeCount(f); got != 42 {
+		t.Fatalf("ClipboardChangeCount = %d, want 42", got)
+	}
+}
+
 func TestCleanTitle(t *testing.T) {
 	cases := map[[2]string]string{
 		{"置身事内 - Google Chrome - 个人", "Google Chrome"}: "置身事内",

@@ -344,8 +344,10 @@ export function drawCinemaSubtitleStage(
   H: number,
   photoImage: HTMLImageElement | HTMLCanvasElement,
   isWide: boolean,
+  focalX = 0.5,
+  focalY = 0.5,
 ): ContentFrame {
-  drawCoverImage(ctx, photoImage, 0, 0, W, H, 0);
+  drawCoverImage(ctx, photoImage, 0, 0, W, H, 0, focalX, focalY);
 
   // Bottom cinematic vignette for crisp subtitle legibility
   const vig = ctx.createLinearGradient(0, H * 0.42, 0, H);
@@ -386,6 +388,8 @@ export function paintStageBackdrop(
     photoImage: HTMLImageElement | HTMLCanvasElement | null;
     backdropIsDark: boolean;
     paperTexture: PaperTextureKind;
+    focalX?: number;
+    focalY?: number;
   },
 ): void {
   const {
@@ -394,6 +398,8 @@ export function paintStageBackdrop(
     photoImage,
     backdropIsDark,
     paperTexture,
+    focalX = 0.5,
+    focalY = 0.5,
   } = options;
   const layout = theme.layout;
 
@@ -407,7 +413,7 @@ export function paintStageBackdrop(
     if ('filter' in ctx) {
       ctx.filter = 'blur(34px) brightness(0.66)';
     }
-    drawCoverImage(ctx, photoImage, -48, -48, W + 96, H + 96, 0);
+    drawCoverImage(ctx, photoImage, -48, -48, W + 96, H + 96, 0, focalX, focalY);
     ctx.restore();
     ctx.fillStyle = 'rgba(10, 10, 14, 0.34)';
     ctx.fillRect(0, 0, W, H);

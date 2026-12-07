@@ -1,13 +1,16 @@
 /**
- * [INPUT]: depends on react, core/types, core/fonts (POSTER_FONTS, loadPosterFont), core/renderer (renderPosterCanvas)
- * [OUTPUT]: exports usePosterRender hook managing font loading, fallback preview, off-main-thread PNG blob encoding, and exportReady state
+ * [INPUT]: depends on react, core/types, core/fonts, core/renderer, core/canvasElements, core/color
+ * [OUTPUT]: exports usePosterRender hook providing 60FPS direct-canvas preview (zero toBlob PNG lag), 1x fast interactive drag rendering, 2x Retina settle, and exportReady state
  * [POS]: preview rendering pipeline hook inside src/studio/, extracted from App.tsx
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { preloadCanvasElements } from '../core/canvasElements';
+import { resolveCardSurfaceTheme, resolveEffectiveTheme } from '../core/color';
 import { POSTER_FONTS, loadLatinFont, loadPosterFont } from '../core/fonts';
 import { renderPosterCanvas } from '../core/renderer';
 import type {
+  InteractiveOverlayRects,
   LayoutBlockRect,
   PhotoMode,
   PosterFont,
@@ -27,6 +30,7 @@ export function usePosterRender({
   activeSlide,
   activeTheme,
   activeFont,
+  fonts = POSTER_FONTS,
   activeRatio,
   prefs,
   resolvedBackground,
@@ -35,12 +39,15 @@ export function usePosterRender({
   inlineImages,
   qrImage,
   photoMode,
+  fastDebounce = false,
+  skipElementId = null,
 }: {
   ready: boolean;
   input: PosterInput;
   activeSlide: PosterSlide;
   activeTheme: PosterTheme;
   activeFont: PosterFont;
+  fonts?: PosterFont[];
   activeRatio: PosterRatio;
   prefs: UserPrefs;
   resolvedBackground: ResolvedBackground | null;
@@ -49,56 +56,47 @@ export function usePosterRender({
   inlineImages?: Record<string, HTMLImageElement | null>;
   qrImage: HTMLImageElement | null;
   photoMode: PhotoMode;
+  fastDebounce?: boolean;
+  skipElementId?: string | null;
 }) {
   const [loadingFontId, setLoadingFontId] = useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewCanvas, setPreviewCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [previewTick, setPreviewTick] = useState(0);
   const [previewFontName, setPreviewFontName] = useState('');
   const [exportReady, setExportReady] = useState(false);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [truncated, setTruncated] = useState(false);
+  const [interactiveRects, setInteractiveRects] = useState<InteractiveOverlayRects | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const layoutBlocksRef = useRef<LayoutBlockRect[]>([]);
   const logicalDimensionsRef = useRef({ width: 0, height: 0 });
   const resolvedFontRef = useRef<PosterFont>(POSTER_FONTS[0]!);
-  const previewTokenRef = useRef(0);
-  const previewUrlRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-      }
-    };
-  }, []);
-
-  // 预览图异步编码：toBlob 不阻塞主线程；只采纳最新一次绘制，旧 URL 延迟回收
-  const publishPreview = useCallback((canvas: HTMLCanvasElement) => {
-    const token = ++previewTokenRef.current;
-    canvas.toBlob((blob) => {
-      if (!blob || token !== previewTokenRef.current) return;
-      const url = URL.createObjectURL(blob);
-      const stale = previewUrlRef.current;
-      previewUrlRef.current = url;
-      setPreviewUrl(url);
-      if (stale) window.setTimeout(() => URL.revokeObjectURL(stale), 1000);
-    }, 'image/png');
-  }, []);
 
   useEffect(() => {
     if (!ready) return;
     const request = new AbortController();
     let fallbackTimer: number | undefined;
-    canvasRef.current = null;
-    setExportReady(false);
+    if (!fastDebounce) {
+      setExportReady(false);
+    }
 
-    const draw = (font: PosterFont, fontName: string, final: boolean) => {
+    const draw = (
+      font: PosterFont,
+      fontName: string,
+      final: boolean,
+      resolvedCatalog: PosterFont[] = fonts,
+    ) => {
+      // Use 1x resolution during interactive drag/pan for 4x faster GPU blit, full exportScale on settle
+      const renderTypography = fastDebounce
+        ? { ...prefs.typography, exportScale: 1 as const }
+        : prefs.typography;
       const res = renderPosterCanvas(
         { ...input, text: activeSlide.text },
         activeTheme,
         font,
         activeRatio,
-        prefs.typography,
+        renderTypography,
         {
           backgroundOverride: resolvedBackground,
           author: prefs.author,
@@ -108,6 +106,8 @@ export function usePosterRender({
           photoImage,
           inlineImages,
           photoMode,
+          skipElementId,
+          fonts: resolvedCatalog,
           slideMeta:
             activeSlide.total > 1
               ? { index: activeSlide.index, total: activeSlide.total, isCover: activeSlide.isCover }
@@ -117,11 +117,16 @@ export function usePosterRender({
       resolvedFontRef.current = font;
       layoutBlocksRef.current = res.layoutBlocks ?? [];
       logicalDimensionsRef.current = { width: res.logicalWidth, height: res.logicalHeight };
+      setInteractiveRects(res.interactiveRects ?? null);
       setPreviewFontName(fontName);
-      setDimensions({ width: res.pixelWidth, height: res.pixelHeight });
+      setDimensions({
+        width: res.logicalWidth * prefs.typography.exportScale,
+        height: res.logicalHeight * prefs.typography.exportScale,
+      });
       setTruncated(res.truncated);
-      publishPreview(res.canvas);
-      if (final) {
+      setPreviewCanvas(res.canvas);
+      setPreviewTick((t) => t + 1);
+      if (final && !fastDebounce && !skipElementId) {
         canvasRef.current = res.canvas;
         setExportReady(true);
       }
@@ -129,21 +134,66 @@ export function usePosterRender({
 
     const render = async () => {
       const latinId = prefs.typography.latinFontId ?? 'auto';
+      const resolvedFamilyMap = new Map<string, string>();
+      if (input.elements && input.elements.length > 0) {
+        const effTheme = resolveCardSurfaceTheme(
+          resolveEffectiveTheme(activeTheme, resolvedBackground),
+          prefs.typography.cardSurface,
+          prefs.typography.accentOverride,
+          prefs.typography.inkOverride,
+        );
+        await preloadCanvasElements(input.elements, effTheme, inlineImages);
+        // Load any distinct per-element fonts used by freeform text elements and capture resolved CSS family names
+        const extraFontLoads: Promise<void>[] = [];
+        const seenFontIds = new Set<string>([activeFont.id]);
+        for (const el of input.elements) {
+          if (el.kind === 'text' && el.fontId && !seenFontIds.has(el.fontId)) {
+            seenFontIds.add(el.fontId);
+            const targetFont = fonts.find((f) => f.id === el.fontId);
+            if (targetFont?.sources?.length) {
+              extraFontLoads.push(
+                loadPosterFont(targetFont, el.textContent || '文字', request.signal)
+                  .then((fam) => {
+                    if (fam) resolvedFamilyMap.set(targetFont.id, fam);
+                  })
+                  .catch(() => {}),
+              );
+            }
+          }
+        }
+        if (extraFontLoads.length > 0) {
+          await Promise.all(extraFontLoads);
+        }
+        if (request.signal.aborted) return;
+      }
+      const buildCatalog = () =>
+        resolvedFamilyMap.size > 0
+          ? fonts.map((f) =>
+              resolvedFamilyMap.has(f.id) ? { ...f, family: resolvedFamilyMap.get(f.id)! } : f,
+            )
+          : fonts;
       if (!activeFont.sources?.length) {
         if (latinId !== 'auto') {
           await loadLatinFont(latinId);
           if (request.signal.aborted) return;
         }
         setLoadingFontId(null);
-        draw(activeFont, activeFont.name, true);
+        draw(activeFont, activeFont.name, true, buildCatalog());
         return;
       }
       const fallbackFont = { ...activeFont, family: activeFont.sans ? 'PingFang SC' : 'Songti SC' };
       setLoadingFontId(activeFont.id);
       fallbackTimer = window.setTimeout(() => {
-        draw(fallbackFont, '系统字体', false);
+        draw(fallbackFont, '系统字体', false, buildCatalog());
       }, FONT_PREVIEW_DELAY_MS);
-      const sampleText = [input.text, input.attribution, input.kicker].join(' ');
+      const sampleText = [
+        input.text,
+        input.attribution,
+        input.kicker,
+        ...(input.elements ?? [])
+          .filter((el) => el.kind === 'text' && (!el.fontId || el.fontId === activeFont.id))
+          .map((el) => el.textContent ?? ''),
+      ].join(' ');
       const [loadedFamily] = await Promise.all([
         loadPosterFont(activeFont, sampleText, request.signal),
         latinId !== 'auto' ? loadLatinFont(latinId) : Promise.resolve(null),
@@ -152,19 +202,23 @@ export function usePosterRender({
       window.clearTimeout(fallbackTimer);
       setLoadingFontId(null);
       if (loadedFamily) {
-        draw({ ...activeFont, family: loadedFamily }, activeFont.name, true);
+        resolvedFamilyMap.set(activeFont.id, loadedFamily);
+        draw({ ...activeFont, family: loadedFamily }, activeFont.name, true, buildCatalog());
       } else {
-        draw(fallbackFont, '系统字体', true);
+        draw(fallbackFont, '系统字体', true, buildCatalog());
       }
     };
 
-    const timer = window.setTimeout(() => {
-      void render();
-    }, 85);
+    const delay = fastDebounce || skipElementId ? 0 : 45;
+    const timer =
+      delay === 0
+        ? window.requestAnimationFrame(() => void render())
+        : window.setTimeout(() => void render(), delay);
 
     return () => {
       request.abort();
-      window.clearTimeout(timer);
+      if (delay === 0) window.cancelAnimationFrame(timer);
+      else window.clearTimeout(timer);
       window.clearTimeout(fallbackTimer);
     };
   }, [
@@ -173,6 +227,7 @@ export function usePosterRender({
     activeSlide,
     activeTheme,
     activeFont,
+    fonts,
     activeRatio,
     prefs.typography,
     prefs.author,
@@ -183,7 +238,8 @@ export function usePosterRender({
     inlineImages,
     qrImage,
     photoMode,
-    publishPreview,
+    fastDebounce,
+    skipElementId,
   ]);
 
   return {
@@ -191,8 +247,10 @@ export function usePosterRender({
     layoutBlocksRef,
     logicalDimensionsRef,
     resolvedFontRef,
+    interactiveRects,
     loadingFontId,
-    previewUrl,
+    previewCanvas,
+    previewTick,
     previewFontName,
     exportReady,
     dimensions,

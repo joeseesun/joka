@@ -9,14 +9,15 @@ import type {
   ExportFormat,
   PosterFont,
   PosterInput,
+  PosterThemeId,
 } from '../core/types';
 import { POSTER_FONTS, resolveSlideFont } from '../core/fonts';
 import {
   DEFAULT_TYPOGRAPHY,
-  POSTER_RATIOS,
   POSTER_THEMES,
   SAMPLE_POSTER_INPUT,
   resolvePosterBackground,
+  resolvePosterRatio,
 } from '../core/themes';
 import { splitTextIntoSlides } from '../core/paginator';
 import { autoHighlightGoldenSentence } from '../core/goldenSentence';
@@ -40,6 +41,8 @@ import { mergeProviders, resolveActiveEngine } from '../lib/aiProviders';
 import type { AiTaskMode } from '../lib/aiPrompts';
 import type { DraftSnapshot } from '../lib/draftHistory';
 import { PosterPreview } from '../components/PosterPreview';
+import { AssetInsertModal, type AssetTabId } from '../components/AssetInsertModal';
+import { useCanvasActions } from './useCanvasActions';
 import {
   ControlPanel,
   type ControlTabId,
@@ -65,7 +68,7 @@ import {
   grantAccess,
   setNativeShortcut,
 } from '../native/bridge';
-import { usePrefsHistory } from './usePrefsHistory';
+import { useStudioHistory } from './useStudioHistory';
 import { useSavedLooks } from './useSavedLooks';
 import { useSlideWorkspace } from './useSlideWorkspace';
 
@@ -73,9 +76,18 @@ export default function App() {
   const initialTab: ControlTabId = 'style';
 
   const [ready, setReady] = useState(false);
-  const [input, setInput] = useState<PosterInput>(SAMPLE_POSTER_INPUT);
-  const { prefs, setPrefs, hydratePrefs, canUndo, canRedo, undo, redo } =
-    usePrefsHistory();
+  const {
+    prefs,
+    input,
+    setPrefs,
+    setInput,
+    setStudioState,
+    hydrateStudio,
+    canUndo,
+    canRedo,
+    undo,
+    redo,
+  } = useStudioHistory();
   const [customFonts, setCustomFonts] = useState<PosterFont[]>([]);
   const [lookbookOpen, setLookbookOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -84,6 +96,9 @@ export default function App() {
   const [aiModalMode, setAiModalMode] = useState<AiTaskMode>('writeXhs');
   const [slideIndex, setSlideIndex] = useState(0);
   const [albumMode, setAlbumMode] = useState(false);
+  const [draggingRatio, setDraggingRatio] = useState(false);
+  const [dragElementId, setDragElementId] = useState<string | null>(null);
+  const [assetModalTab, setAssetModalTab] = useState<AssetTabId | null>(null);
 
   const { toast, showToast, dismissToast, pauseToast, resumeToast } = useToast();
 
@@ -95,8 +110,8 @@ export default function App() {
   );
 
   const activeRatio = useMemo(
-    () => POSTER_RATIOS.find((r) => r.id === prefs.ratioId) ?? POSTER_RATIOS[0]!,
-    [prefs.ratioId],
+    () => resolvePosterRatio(prefs.ratioId, prefs.typography.customSize),
+    [prefs.ratioId, prefs.typography.customSize],
   );
 
   const resolvedBackground = useMemo(
@@ -248,10 +263,23 @@ export default function App() {
   inputRef.current = input;
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
+  const lastFramedThemeRef = useRef<PosterThemeId>('gallery');
+  if (prefs.themeId !== 'pure-canvas') {
+    lastFramedThemeRef.current = prefs.themeId;
+  }
   const silentRenderCopyRef = useRef<((silentInput: PosterInput) => Promise<boolean>) | null>(
     null,
   );
   const extractSilkRef = useRef<((img: HTMLImageElement | null) => void) | null>(null);
+  const addFloatingDataUrlRef = useRef<
+    ((dataUrl: string, label?: string) => Promise<string | null>) | null
+  >(null);
+  const addFloatingFileRef = useRef<((file: File) => void) | null>(null);
+
+  const capturedImageMode: 'floating' | 'hero' | 'backdrop' =
+    nativeSettings.capturedImageMode === 'hero' || nativeSettings.capturedImageMode === 'backdrop'
+      ? nativeSettings.capturedImageMode
+      : 'floating';
 
   const handleImageFileOrRecipe = useCallback(
     async (file: File) => {
@@ -263,23 +291,38 @@ export default function App() {
           if (prevInput.text.trim() && prevInput.text !== SAMPLE_POSTER_INPUT.text) {
             void recordDraftSnapshot(prevInput, 'PNG 配方还原前备份');
           }
-          setInput(recipe.input);
-          setPrefs(mergePrefs({ ...prevPrefs, ...recipe.prefs }));
+          setStudioState((prev) => ({
+            input: recipe.input,
+            prefs: mergePrefs({ ...prev.prefs, ...recipe.prefs }),
+          }));
           setSlideIndex(0);
           showToast('已从 Joka 原图瞬间还原文字与全部版式配方', 'success', {
             label: '改为仅作配图',
             onAction: () => {
-              setInput(prevInput);
-              setPrefs(prevPrefs);
+              setStudioState(() => ({ input: prevInput, prefs: prevPrefs }));
               void handleUploadPhoto(file);
             },
           });
           return;
         }
       }
+      if (capturedImageMode === 'floating' && addFloatingFileRef.current) {
+        addFloatingFileRef.current(file);
+        return;
+      }
       await handleUploadPhoto(file);
+      if (capturedImageMode === 'backdrop') {
+        handleChangePhotoMode('backdrop');
+      }
     },
-    [handleUploadPhoto, recordDraftSnapshot, setPrefs, showToast],
+    [
+      capturedImageMode,
+      handleChangePhotoMode,
+      handleUploadPhoto,
+      recordDraftSnapshot,
+      setStudioState,
+      showToast,
+    ],
   );
 
   const {
@@ -292,6 +335,7 @@ export default function App() {
     triggerAreaScreenshot,
   } = useNativeCapture({
     ready,
+    capturedImageMode,
     setInput,
     onCaptured: () => {
       const prev = inputRef.current;
@@ -319,6 +363,21 @@ export default function App() {
       return silentRenderCopyRef.current(silentInput);
     },
     onApplyCapturedPhoto: applyPhotoDataUrl,
+    onApplyBackdropPhoto: async (dataUrl) => {
+      const ok = await applyPhotoDataUrl(dataUrl);
+      if (ok) handleChangePhotoMode('backdrop');
+      return ok;
+    },
+    onInsertFloatingImageDataUrl: async (dataUrl, label) => {
+      if (!addFloatingDataUrlRef.current) return null;
+      return addFloatingDataUrlRef.current(dataUrl, label);
+    },
+    onRemoveFloatingElement: (id) => {
+      setInput((prev) => ({
+        ...prev,
+        elements: (prev.elements ?? []).filter((el) => el.id !== id),
+      }));
+    },
     onApplyScreenshotSilkCard: async (dataUrl) => {
       const ok = await applyPhotoDataUrl(dataUrl);
       if (!ok) {
@@ -353,11 +412,8 @@ export default function App() {
         ]);
       if (!active) return;
       setCustomFonts(loadedCustomFonts);
-      hydratePrefs(loadedPrefs);
       setSavedLooks(loadedLooks);
-      if (loadedDraft?.input?.text) {
-        setInput(loadedDraft.input);
-      }
+      hydrateStudio(loadedPrefs, loadedDraft?.input);
       setReady(true);
     })();
     return () => {
@@ -371,7 +427,8 @@ export default function App() {
   }, [prefs, ready]);
 
   useEffect(() => {
-    if (!ready || !input.text.trim()) return;
+    if (!ready) return;
+    if (!input.text.trim() && !(input.elements && input.elements.length > 0)) return;
     const t = window.setTimeout(() => {
       void saveDraft(input, 'compose-autosave');
     }, 500);
@@ -403,8 +460,10 @@ export default function App() {
     layoutBlocksRef,
     logicalDimensionsRef,
     resolvedFontRef,
+    interactiveRects,
     loadingFontId,
-    previewUrl,
+    previewCanvas,
+    previewTick,
     previewFontName,
     exportReady,
     dimensions,
@@ -415,6 +474,7 @@ export default function App() {
     activeSlide,
     activeTheme,
     activeFont,
+    fonts: allFonts,
     activeRatio,
     prefs,
     resolvedBackground,
@@ -423,6 +483,8 @@ export default function App() {
     inlineImages,
     qrImage,
     photoMode,
+    fastDebounce: draggingRatio,
+    skipElementId: dragElementId,
   });
 
   const {
@@ -486,6 +548,9 @@ export default function App() {
         watermarkGlyph: DEFAULT_TYPOGRAPHY.watermarkGlyph,
         sketchStyle: DEFAULT_TYPOGRAPHY.sketchStyle,
         photoFilter: DEFAULT_TYPOGRAPHY.photoFilter,
+        photoAspectRatio: DEFAULT_TYPOGRAPHY.photoAspectRatio,
+        inlineImageAspectRatio: DEFAULT_TYPOGRAPHY.inlineImageAspectRatio,
+        textBox: undefined,
       },
     }));
     showToast('已重置色彩、装饰与质感细节', 'info');
@@ -540,8 +605,65 @@ export default function App() {
     showToast,
   });
 
+  const {
+    handleDeleteHeroPhoto,
+    handleReplaceHeroPhotoFile,
+    handleAddSideBySideFromHero,
+    handleDeleteInlineImage,
+    handleReplaceInlineImageFile,
+    handleAddSideBySideInlineFile,
+    handleSwapInlineImages,
+    handleSplitInlineRowToStack,
+    handlePromoteInlineToHero,
+    handleInsertBodyImageFile,
+    handleInsertElement,
+    handleUpdateElement,
+    handleBatchUpdateElements,
+    handleBatchDuplicateElements,
+    handleBatchDeleteElements,
+    handleDuplicateElement,
+    handleDuplicateBodyTextToElement,
+    handleDuplicateHeroToFloating,
+    handleDuplicateInlineToFloating,
+    handleDeleteElement,
+    handleReorderElement,
+    handleUndoLastDrawing,
+    handleClearDrawings,
+    handleClearBodyText,
+    handleInsertUnsplashImage,
+    handleAddFloatingImageDataUrl,
+    handleAddFloatingImageFile,
+    handleConvertHeroToFloating,
+    handleConvertInlineToFloating,
+    handleCutoutElement,
+    handleCutoutHeroPhoto,
+    handleCutoutInlineImage,
+  } = useCanvasActions({
+    inputRef,
+    prefsRef,
+    slides,
+    clampedSlideIndex,
+    photoDataUrl,
+    photoMode,
+    inlineImageUrls,
+    setInput,
+    setPrefs,
+    handleEditSlideText,
+    handleUploadPhoto,
+    handleClearPhoto,
+    handleChangePhotoMode,
+    applyPhotoDataUrl,
+    registerInlineImageFile,
+    registerInlineImageDataUrl,
+    promoteInlineImageToPhoto,
+    removeInlineImage,
+    showToast,
+  });
+  addFloatingDataUrlRef.current = handleAddFloatingImageDataUrl;
+  addFloatingFileRef.current = handleAddFloatingImageFile;
+
   useStudioKeyboard({
-    modalOpen: lookbookOpen || settingsOpen || aiModalOpen,
+    modalOpen: lookbookOpen || settingsOpen || aiModalOpen || assetModalTab !== null,
     slidesCount: slides.length,
     customShortcuts,
     onUndo: undo,
@@ -566,15 +688,17 @@ export default function App() {
       if (prevInput.text.trim() && prevInput.text !== SAMPLE_POSTER_INPUT.text) {
         void recordDraftSnapshot(prevInput, 'AI 改写前备份');
       }
-      setInput((prev) => ({ ...prev, text: nextMarkdown }));
+      setStudioState((prev) => ({
+        input: { ...prev.input, text: nextMarkdown },
+        prefs: switchXhsRatio
+          ? {
+              ...prev.prefs,
+              ratioId: '3:4',
+              typography: { ...prev.prefs.typography, carouselMode: true },
+            }
+          : prev.prefs,
+      }));
       setSlideIndex(0);
-      if (switchXhsRatio) {
-        setPrefs((prev) => ({
-          ...prev,
-          ratioId: '3:4',
-          typography: { ...prev.typography, carouselMode: true },
-        }));
-      }
       showToast('已应用 AI 创作内容到画布', 'success', {
         label: '恢复上一版',
         onAction: () => {
@@ -583,7 +707,7 @@ export default function App() {
         },
       });
     },
-    [recordDraftSnapshot, setPrefs, showToast],
+    [recordDraftSnapshot, setInput, setStudioState, showToast],
   );
 
   const handleSetGlobalShortcut = useCallback(
@@ -691,7 +815,8 @@ export default function App() {
 
       <main className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-2.5">
         <PosterPreview
-          previewUrl={previewUrl}
+          previewCanvas={previewCanvas}
+          previewTick={previewTick}
           pixelWidth={dimensions.width}
           pixelHeight={dimensions.height}
           fontBusy={loadingFontId !== null}
@@ -746,6 +871,89 @@ export default function App() {
           }
           onSmartSliceExport={(r) => void handleSmartSliceExport(r)}
           exportingAll={exportingAll}
+          interactiveRects={interactiveRects}
+          activeFont={activeFont}
+          onChangePhotoMode={handleChangePhotoMode}
+          onChangePhotoAspectRatio={(ratio) =>
+            setPrefs((prev) => ({
+              ...prev,
+              typography: { ...prev.typography, photoAspectRatio: ratio },
+            }))
+          }
+          onChangeInlineImageAspectRatio={(ratio) =>
+            setPrefs((prev) => ({
+              ...prev,
+              typography: { ...prev.typography, inlineImageAspectRatio: ratio },
+            }))
+          }
+          onChangePhotoFocal={(fx, fy) =>
+            setPrefs((prev) => ({
+              ...prev,
+              typography: { ...prev.typography, photoFocalX: fx, photoFocalY: fy },
+            }))
+          }
+          onChangeImageRowMode={(mode) =>
+            setPrefs((prev) => ({
+              ...prev,
+              typography: { ...prev.typography, imageRowMode: mode },
+            }))
+          }
+          onDeleteHeroPhoto={handleDeleteHeroPhoto}
+          onReplaceHeroPhotoFile={handleReplaceHeroPhotoFile}
+          onAddSideBySideFromHero={handleAddSideBySideFromHero}
+          onDeleteInlineImage={handleDeleteInlineImage}
+          onReplaceInlineImageFile={handleReplaceInlineImageFile}
+          onAddSideBySideInlineFile={handleAddSideBySideInlineFile}
+          onSwapInlineImages={handleSwapInlineImages}
+          onSplitInlineRowToStack={handleSplitInlineRowToStack}
+          onPromoteInlineToHero={handlePromoteInlineToHero}
+          onInsertBodyImageFile={handleInsertBodyImageFile}
+          onUpdateElement={handleUpdateElement}
+          onBatchUpdateElements={handleBatchUpdateElements}
+          onBatchDuplicateElements={handleBatchDuplicateElements}
+          onBatchDeleteElements={handleBatchDeleteElements}
+          onDuplicateElement={handleDuplicateElement}
+          onDuplicateBodyTextToElement={handleDuplicateBodyTextToElement}
+          onDuplicateHeroToFloating={handleDuplicateHeroToFloating}
+          onDuplicateInlineToFloating={handleDuplicateInlineToFloating}
+          onDeleteElement={handleDeleteElement}
+          onReorderElement={handleReorderElement}
+          onInsertElement={handleInsertElement}
+          onUndoLastDrawing={handleUndoLastDrawing}
+          onClearDrawings={handleClearDrawings}
+          onClearBodyText={handleClearBodyText}
+          onCutoutHeroPhoto={handleCutoutHeroPhoto}
+          onCutoutInlineImage={handleCutoutInlineImage}
+          onConvertHeroToFloating={handleConvertHeroToFloating}
+          onConvertInlineToFloating={handleConvertInlineToFloating}
+          onAddFloatingImageFile={handleAddFloatingImageFile}
+          onCutoutElement={handleCutoutElement}
+          onChangeTextBox={(next) =>
+            setPrefs((prev) => ({
+              ...prev,
+              typography: { ...prev.typography, textBox: next },
+            }))
+          }
+          onChangeTextAlign={(align) =>
+            setPrefs((prev) => ({
+              ...prev,
+              typography: { ...prev.typography, align },
+            }))
+          }
+          isPureCanvas={prefs.themeId === 'pure-canvas'}
+          modalOpen={lookbookOpen || settingsOpen || aiModalOpen || assetModalTab !== null}
+          onTogglePureCanvas={() => {
+            if (prefs.themeId === 'pure-canvas') {
+              const back = lastFramedThemeRef.current || 'gallery';
+              setPrefs((prev) => ({ ...prev, themeId: back }));
+            } else {
+              lastFramedThemeRef.current = prefs.themeId;
+              setPrefs((prev) => ({ ...prev, themeId: 'pure-canvas' }));
+            }
+          }}
+          onDragElementIdChange={setDragElementId}
+          onOpenAssetModal={() => setAssetModalTab('arttext')}
+          onDraggingRatioChange={setDraggingRatio}
           onDropImageFile={(file) => void handleImageFileOrRecipe(file)}
         />
 
@@ -885,6 +1093,17 @@ export default function App() {
           openSettings('ai');
         }}
         onApplyMarkdown={handleApplyAiMarkdown}
+        onNotify={showToast}
+      />
+
+      <AssetInsertModal
+        open={assetModalTab !== null}
+        initialTab={assetModalTab ?? 'sticker'}
+        activeTheme={activeTheme}
+        onClose={() => setAssetModalTab(null)}
+        onInsertElement={handleInsertElement}
+        onAddFloatingImageFile={handleAddFloatingImageFile}
+        onInsertUnsplashImage={handleInsertUnsplashImage}
         onNotify={showToast}
       />
 

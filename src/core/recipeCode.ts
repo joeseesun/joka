@@ -32,7 +32,7 @@ import { DEFAULT_BACKGROUND, POSTER_RATIOS, POSTER_THEMES } from './themes';
 const RECIPE_PREFIX = 'INKCARD:v1:';
 
 const VALID_THEMES = new Set<string>(POSTER_THEMES.map((t) => t.id));
-const VALID_RATIOS = new Set<string>(POSTER_RATIOS.map((r) => r.id));
+const VALID_RATIOS = new Set<string>([...POSTER_RATIOS.map((r) => r.id), 'custom']);
 const VALID_BG_MODES = new Set<BackgroundMode>(['theme', 'solid', 'gradient', 'mesh', 'scene', 'silk']);
 const VALID_HIGHLIGHTS = new Set<HighlightStyle>([
   'pill',

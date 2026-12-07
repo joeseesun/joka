@@ -64,6 +64,13 @@ export interface BasketSnapshot {
   items: BasketItemPreview[];
 }
 
+/** CachedFontAsset returns a base64-encoded font file or CSS stylesheet retrieved from local disk cache or network. */
+export interface CachedFontAsset {
+  data: string;
+  mimeType: string;
+  fromCache: boolean;
+}
+
 /** Capture is the selection of the frontmost app, as the studio receives it. */
 export interface Capture {
   text: string;
@@ -136,6 +143,8 @@ export interface Settings {
   exportDir?: string;
   autoSaveToDefault?: boolean;
   autoRevealExport?: boolean;
+  unsplashProxy?: string;
+  capturedImageMode?: string;
 }
 
 /** Source is the frontmost app at the moment the shortcut fired. */
@@ -158,6 +167,28 @@ export interface Status {
   trusted: boolean;
   /** Screen Recording is granted (macOS OCR) */
   screenRecordingTrusted: boolean;
+}
+
+/** UnsplashPhoto represents one searchable photo result from Unsplash. */
+export interface UnsplashPhoto {
+  id: string;
+  thumb: string;
+  regular: string;
+  width: number;
+  height: number;
+  author: string;
+  authorUrl: string;
+  page: string;
+  download: string;
+  color: string;
+  alt: string;
+}
+
+/** UnsplashStatus reports whether an Unsplash key or proxy is configured. */
+export interface UnsplashStatus {
+  configured: boolean;
+  hasKey: boolean;
+  proxy: string;
 }
 
 /** UpdateCheckResult summarizes whether an Ed25519-signed update is available. */
@@ -214,10 +245,20 @@ export const Studio = {
   chooseExportDir: bind<[], string>("Studio.ChooseExportDir", () => []),
   /** ClearBasket empties all collected items in the basket. */
   clearBasket: bind<[], BasketSnapshot>("Studio.ClearBasket", () => []),
-  /** CopyImage puts a PNG poster on the clipboard. */
+  /**
+   * CopyImage puts a PNG poster on the clipboard and marks its pasteboard changeCount
+   * as self-authored so pressing the global capture shortcut never re-imports Joka's own export.
+   */
   copyImage: bind<[string], void>("Studio.CopyImage", (png: string) => [png]),
   /** DetectAgents scans the machine for installed local AI CLI tools and their login states. */
   detectAgents: bind<[], FoundAgent[]>("Studio.DetectAgents", () => []),
+  /** DownloadUnsplashPhoto downloads the 1080px regular image and pings Unsplash's download endpoint per API terms. */
+  downloadUnsplashPhoto: bind<[UnsplashPhoto], CapturedImage>("Studio.DownloadUnsplashPhoto", (photo: UnsplashPhoto) => [photo]),
+  /**
+   * FetchCachedFont loads a remote font CSS/WOFF2/TTF asset from durable local cache if present,
+   * or downloads it (respecting proxy settings) and persists it to ~/Library/Caches/Joka/fonts/.
+   */
+  fetchCachedFont: bind<[string], CachedFontAsset>("Studio.FetchCachedFont", (rawURL: string) => [rawURL]),
   /**
    * FetchImage downloads an HTTP(S) image on behalf of the page so selected web images
    * bypass WKWebView CORS / hotlink restrictions and never taint Canvas exports.
@@ -227,6 +268,8 @@ export const Studio = {
   flushBasketToStudio: bind<[], number>("Studio.FlushBasketToStudio", () => []),
   /** GetSettings returns the current Go-side settings. */
   getSettings: bind<[], Settings>("Studio.GetSettings", () => []),
+  /** GetUnsplashStatus returns whether Unsplash search is ready to use. */
+  getUnsplashStatus: bind<[], UnsplashStatus>("Studio.GetUnsplashStatus", () => []),
   /** GetUpdateStatus returns the current auto-updater snapshot for initial frontend hydration. */
   getUpdateStatus: bind<[], UpdateSnapshot>("Studio.GetUpdateStatus", () => []),
   /**
@@ -273,6 +316,10 @@ export const Studio = {
   saveImage: bind<[string, string], string>("Studio.SaveImage", (name: string, data: string) => [name, data]),
   /** SaveSettings persists settings, applies proxy/Dock/update policy changes, and updates the global shortcut if changed. */
   saveSettings: bind<[Settings], Settings>("Studio.SaveSettings", (next: Settings) => [next]),
+  /** SaveUnsplashConfig stores the optional Access Key in the OS Keychain and optional proxy in settings.json. */
+  saveUnsplashConfig: bind<[string, boolean, string], UnsplashStatus>("Studio.SaveUnsplashConfig", (key: string, clearKey: boolean, proxy: string) => [key, clearKey, proxy]),
+  /** SearchUnsplash searches Unsplash photos (or fetches popular photos when query is empty). */
+  searchUnsplash: bind<[string, number], UnsplashPhoto[]>("Studio.SearchUnsplash", (query: string, page: number) => [query, page]),
   /** SetAPIKey stores or deletes an API key in the OS Keychain / Credential Manager. */
   setAPIKey: bind<[string, string], void>("Studio.SetAPIKey", (providerID: string, key: string) => [providerID, key]),
   /** SetOpenAtLogin updates whether Joka opens automatically when signing in. */

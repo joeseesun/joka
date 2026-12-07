@@ -5,6 +5,7 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import type { OrderedListStyle, StampBadgeSpec } from './types';
+import { computeAdaptiveImageRowLayout } from './aspectSnap';
 import { FALLBACK_LATIN_STACK, FALLBACK_MONO_STACK } from './fonts';
 import type { MarkdownBlock } from './markdown';
 import { measureDiagramBlock } from './diagram';
@@ -49,7 +50,8 @@ export interface PositionedBlock {
   imageDrawW?: number;
   imageDrawH?: number;
   imageCaption?: string;
-  imageCaptions?: [string, string];
+  imageCaptions?: string[];
+  imageCellWidths?: number[];
   imageRowGap?: number;
   imageCaptionSize?: number;
 }
@@ -188,6 +190,8 @@ export function layoutMarkdownBlocks(
     isCover?: boolean;
     inlineImages?: Record<string, HTMLImageElement | null>;
     orderedListStyle?: OrderedListStyle;
+    inlineImageAspectRatio?: number;
+    imageRowMode?: 'adaptive' | 'equal';
   },
 ): { positioned: PositionedBlock[]; totalHeight: number; truncated: boolean } {
   const positioned: PositionedBlock[] = [];
@@ -372,8 +376,14 @@ export function layoutMarkdownBlocks(
       const img = options.inlineImages?.[block.src] ?? null;
       const natW = img && img.naturalWidth > 0 ? img.naturalWidth : 16;
       const natH = img && img.naturalHeight > 0 ? img.naturalHeight : 9;
-      const aspect =
-        block.layout === 'wide'
+      const hasCustomInlineAspect =
+        typeof options.inlineImageAspectRatio === 'number' &&
+        Number.isFinite(options.inlineImageAspectRatio) &&
+        options.inlineImageAspectRatio >= 0.55 &&
+        options.inlineImageAspectRatio <= 3.0;
+      const aspect = hasCustomInlineAspect
+        ? 1 / options.inlineImageAspectRatio!
+        : block.layout === 'wide'
           ? 9 / 16
           : block.layout === 'card'
             ? 3 / 4
@@ -384,8 +394,8 @@ export function layoutMarkdownBlocks(
 
       const remainingH = options.availHeight ? options.availHeight - totalHeight : undefined;
       const maxImgH = options.availHeight
-        ? Math.max(160, Math.round(options.availHeight * 0.46))
-        : Math.round(maxWidth * 1.15);
+        ? Math.max(160, Math.round(options.availHeight * (hasCustomInlineAspect ? 0.62 : 0.46)))
+        : Math.round(maxWidth * 1.35);
       const budgetImgH =
         remainingH !== undefined
           ? Math.min(maxImgH, Math.max(120, remainingH - captionReserve))
@@ -393,8 +403,8 @@ export function layoutMarkdownBlocks(
 
       let drawW = Math.round(maxWidth);
       let drawH = Math.round(drawW * aspect);
-      if (block.layout === 'wide' || block.layout === 'card') {
-        drawH = Math.min(drawH, Math.round(budgetImgH));
+      if (hasCustomInlineAspect || block.layout === 'wide' || block.layout === 'card') {
+        drawH = Math.max(100, Math.min(drawH, Math.round(budgetImgH)));
       } else if (drawH > budgetImgH) {
         drawH = Math.max(110, Math.round(budgetImgH));
         drawW = Math.min(Math.round(maxWidth), Math.max(140, Math.round(drawH / aspect)));
@@ -428,25 +438,47 @@ export function layoutMarkdownBlocks(
     }
 
     if (block.type === 'image-row') {
-      const gap = 14;
-      const cellW = Math.floor((maxWidth - gap) / 2);
-      const cap0 =
-        block.items[0].alt && !GENERIC_ALT_RE.test(block.items[0].alt) ? block.items[0].alt : '';
-      const cap1 =
-        block.items[1].alt && !GENERIC_ALT_RE.test(block.items[1].alt) ? block.items[1].alt : '';
+      const gap = block.items.length >= 3 ? 10 : 14;
+      const captions = block.items.map((it) =>
+        it.alt && !GENERIC_ALT_RE.test(it.alt) ? it.alt : '',
+      );
       const captionSize = Math.max(14, Math.round(baseFontSize * 0.52));
-      const captionReserve = cap0 || cap1 ? captionSize + 18 : 0;
+      const captionReserve = captions.some(Boolean) ? captionSize + 18 : 0;
+
+      const naturalRatios = block.items.map((it) => {
+        const el = options.inlineImages?.[it.src];
+        return el && el.naturalWidth > 0 && el.naturalHeight > 0
+          ? el.naturalWidth / el.naturalHeight
+          : 4 / 3;
+      });
 
       const remainingH = options.availHeight ? options.availHeight - totalHeight : undefined;
-      const idealH = Math.round(cellW * 0.82);
+      const hasCustomRowAspect =
+        typeof options.inlineImageAspectRatio === 'number' &&
+        Number.isFinite(options.inlineImageAspectRatio) &&
+        options.inlineImageAspectRatio >= 0.55 &&
+        options.inlineImageAspectRatio <= 3.0;
       const maxRowH = options.availHeight
-        ? Math.max(150, Math.round(options.availHeight * 0.42))
-        : idealH;
-      const cellH = Math.min(
-        idealH,
-        remainingH !== undefined ? Math.max(120, Math.min(maxRowH, remainingH - captionReserve)) : maxRowH,
+        ? Math.max(150, Math.round(options.availHeight * (hasCustomRowAspect ? 0.56 : 0.44)))
+        : Math.round(maxWidth * 0.72);
+      const effectiveMaxH =
+        remainingH !== undefined
+          ? Math.max(120, Math.min(maxRowH, remainingH - captionReserve))
+          : maxRowH;
+
+      const { cellWidths, rowHeight } = computeAdaptiveImageRowLayout(
+        naturalRatios,
+        maxWidth,
+        gap,
+        {
+          equalSplit: options.imageRowMode === 'equal',
+          maxRowH: effectiveMaxH,
+          minRowH: 110,
+          customRowAspect: hasCustomRowAspect ? options.inlineImageAspectRatio : undefined,
+        },
       );
-      const blockHeight = cellH + captionReserve;
+
+      const blockHeight = rowHeight + captionReserve;
       if (
         options.availHeight &&
         totalHeight + blockHeight > options.availHeight &&
@@ -460,13 +492,14 @@ export function layoutMarkdownBlocks(
         block,
         lines: [],
         fontSize: baseFontSize,
-        lineH: cellH,
+        lineH: rowHeight,
         height: blockHeight,
         indentX: 0,
         gapAfter,
         imageDrawW: Math.round(maxWidth),
-        imageDrawH: cellH,
-        imageCaptions: [cap0, cap1],
+        imageDrawH: rowHeight,
+        imageCaptions: captions,
+        imageCellWidths: cellWidths,
         imageRowGap: gap,
         imageCaptionSize: captionSize,
       });

@@ -16,6 +16,8 @@ import type {
   ResolvedBackground,
   UserPrefs,
 } from '../core/types';
+import { preloadCanvasElements } from '../core/canvasElements';
+import { resolveCardSurfaceTheme, resolveEffectiveTheme } from '../core/color';
 import {
   POSTER_FONTS,
   loadLatinFont,
@@ -166,6 +168,32 @@ export function usePosterExport({
       if (prefs.typography.latinFontId && prefs.typography.latinFontId !== 'auto') {
         await loadLatinFont(prefs.typography.latinFontId);
       }
+      if (input.elements && input.elements.length > 0) {
+        const effTheme = resolveCardSurfaceTheme(
+          resolveEffectiveTheme(activeTheme, resolvedBackground),
+          prefs.typography.cardSurface,
+          prefs.typography.accentOverride,
+          prefs.typography.inkOverride,
+        );
+        await preloadCanvasElements(input.elements, effTheme, inlineImages);
+        const resolvedMap = new Map<string, string>();
+        for (const el of input.elements) {
+          if (el.kind === 'text' && el.fontId && !resolvedMap.has(el.fontId)) {
+            const tf = fontCatalog.find((f) => f.id === el.fontId);
+            if (tf?.sources?.length) {
+              const fam = await loadPosterFont(tf, el.textContent || '文字').catch(() => null);
+              if (fam) resolvedMap.set(tf.id, fam);
+            }
+          }
+        }
+        if (resolvedMap.size > 0) {
+          for (let i = 0; i < fontCatalog.length; i++) {
+            const f = fontCatalog[i]!;
+            const resolvedFam = resolvedMap.get(f.id);
+            if (resolvedFam) fontCatalog[i] = { ...f, family: resolvedFam };
+          }
+        }
+      }
       const slideFonts = await Promise.all(
         slides.map(async (sl) => {
           const targetFont = resolveSlideFont(
@@ -200,6 +228,7 @@ export function usePosterExport({
               photoImage,
               inlineImages,
               photoMode,
+              fonts: fontCatalog,
               slideMeta: { index: sl.index, total: sl.total, isCover: sl.isCover },
             },
           ).canvas,

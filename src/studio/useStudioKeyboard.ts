@@ -110,7 +110,14 @@ export function useStudioKeyboard({
         }
       }
 
-      if (!isEditable && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'g') {
+      if (
+        !isEditable &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        e.shiftKey &&
+        e.key.toLowerCase() === 'g'
+      ) {
         if (onToggleAlbumMode) {
           e.preventDefault();
           onToggleAlbumMode();
