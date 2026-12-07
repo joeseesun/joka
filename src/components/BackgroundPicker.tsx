@@ -1,6 +1,6 @@
 /**
- * [INPUT]: depends on BackgroundMode, CardElevation, CardRadiusPreset, CardSurfaceStyle, PosterBackground, PosterTheme from ../core/types, AMBIENT_GRADIENTS/GRADIENT_BACKGROUNDS/SOLID_BACKGROUNDS from ../core/themes, ColorPickerPopover and DisclosureCard from ./ui/
- * [OUTPUT]: exports BackgroundPicker component with solid, gradient, aurora mesh, custom color/angle controls, card surface, radius, and elevation controls
+ * [INPUT]: depends on BackgroundMode, CardElevation, CardRadiusPreset, CardSurfaceStyle, PosterBackground, PosterTheme from ../core/types, AMBIENT_GRADIENTS/GRADIENT_BACKGROUNDS/SOLID_BACKGROUNDS from ../core/themes, SILK_BACKGROUNDS from ../core/silkBackdrop, ColorPickerPopover and DisclosureCard from ./ui/
+ * [OUTPUT]: exports BackgroundPicker component with scene, solid, gradient, aurora mesh, silk flow field, custom color/angle controls, card surface, radius, and elevation controls
  * [POS]: universal stage background customizer inside components/, supporting all 26 poster themes; collapsed by default inside ControlPanel's 高级设置 group, the status pill shows the active background
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -20,6 +20,7 @@ import {
   SCENE_BACKGROUNDS,
   SOLID_BACKGROUNDS,
 } from '../core/themes';
+import { SILK_BACKGROUNDS } from '../core/silkBackdrop';
 import { ColorPickerPopover } from './ui/ColorPickerPopover';
 import { DisclosureCard } from './ui/DisclosureCard';
 
@@ -30,6 +31,7 @@ const BROWSE_TABS: { id: BrowseMode; label: string }[] = [
   { id: 'solid', label: '纯色' },
   { id: 'gradient', label: '渐变' },
   { id: 'mesh', label: '流光' },
+  { id: 'silk', label: '丝绸' },
 ];
 
 const GRADIENT_ANGLES: { angle: number; label: string }[] = [
@@ -92,6 +94,12 @@ function getActiveStatusLabel(bg: PosterBackground): string {
       ? GRADIENT_BACKGROUNDS.find((g) => g.id === bg.presetId)
       : undefined;
     return preset ? `渐变 · ${preset.name}` : `自定义渐变 · ${bg.gradientAngle}°`;
+  }
+  if (bg.mode === 'silk') {
+    const silk = bg.presetId
+      ? SILK_BACKGROUNDS.find((s) => s.id === bg.presetId)
+      : undefined;
+    return silk ? `丝绸 · ${silk.name}` : '丝绸 · 配图互补';
   }
   const mesh = bg.presetId
     ? AMBIENT_GRADIENTS.find((a) => a.id === bg.presetId)
@@ -172,7 +180,7 @@ export function BackgroundPicker({
       </div>
 
       {/* Mode Browsing Tabs (does not mutate active background until selection) */}
-      <div className="grid grid-cols-4 gap-1 rounded-lg bg-[#F2F0F9] p-1">
+      <div className="grid grid-cols-5 gap-1 rounded-lg bg-[#F2F0F9] p-1">
         {BROWSE_TABS.map((t) => {
           const active = browseMode === t.id;
           return (
@@ -540,6 +548,67 @@ export function BackgroundPicker({
               </button>
             );
           })}
+        </div>
+      )}
+
+      {browseMode === 'silk' && (
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-1.5">
+            {SILK_BACKGROUNDS.map((silk) => {
+              const active =
+                background.mode === 'silk' && background.presetId === silk.id;
+              const previewGrad = `radial-gradient(circle at 22% 25%, ${silk.colorA}, transparent 68%), radial-gradient(circle at 78% 76%, ${silk.colorB}, transparent 70%), linear-gradient(135deg, ${silk.colorA}, ${silk.colorC})`;
+              return (
+                <button
+                  key={silk.id}
+                  type="button"
+                  onMouseEnter={() => setHoverName(`丝绸 · ${silk.name}`)}
+                  onMouseLeave={() => setHoverName(null)}
+                  onClick={() => {
+                    setOpenPicker(null);
+                    onChangeBackground({
+                      ...background,
+                      mode: 'silk',
+                      presetId: silk.id,
+                    });
+                  }}
+                  className={`flex items-center gap-2 rounded-xl border p-1.5 text-left transition ${
+                    active
+                      ? 'border-[#7C3AED] bg-[#F5F0FF] ring-1 ring-[#7C3AED]/20'
+                      : 'border-[#E6E3F0] bg-white hover:border-[#D4CEE6]'
+                  }`}
+                >
+                  <span
+                    className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-black/10"
+                    style={{ background: previewGrad }}
+                  >
+                    {active && (
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/95 text-[#7C3AED] shadow-2xs">
+                        <Check size={10} strokeWidth={2.8} />
+                      </span>
+                    )}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[11.5px] font-semibold text-[#181426]">
+                      {silk.name}
+                    </p>
+                    <p className="truncate text-[10px] text-[#8C85A3]">{silk.tag}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {background.mode === 'silk' && !background.presetId && (
+            <div className="flex items-center justify-between rounded-lg border border-[#DDD6FE] bg-[#F5F0FF] px-2.5 py-1.5 text-[11px] text-[#6D28D9]">
+              <span>当前已应用「配图互补丝绸底板」</span>
+              <span
+                className="h-4 w-10 rounded border border-black/10"
+                style={{
+                  background: `linear-gradient(135deg, ${background.gradientFrom}, ${background.gradientVia ?? background.gradientTo}, ${background.gradientTo})`,
+                }}
+              />
+            </div>
+          )}
         </div>
       )}
 

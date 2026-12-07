@@ -18,6 +18,7 @@ import type {
   UserPrefs,
 } from './types';
 import { normalizeHex } from './color';
+import { SILK_BACKGROUNDS } from './silkBackdrop';
 import {
   AMBIENT_GRADIENTS,
   GRADIENT_BACKGROUNDS,
@@ -687,6 +688,10 @@ export const DEFAULT_TYPOGRAPHY: PosterTypography = {
   cardElevation: 'soft',
   verticalAlign: 'center',
   slideNumberStyle: 'padded',
+  orderedListStyle: 'underline',
+  latinFontId: 'auto',
+  seriesDnaLock: true,
+  stampBadge: '',
   paperTexture: 'auto',
   cardRadius: 'theme',
   framePresentation: 'flat',
@@ -739,6 +744,26 @@ export function resolvePosterBackground(
   if (bg.mode === 'scene') {
     const scene = SCENE_BACKGROUNDS.find((s) => s.id === bg.presetId) ?? SCENE_BACKGROUNDS[0]!;
     return { kind: 'scene', presetId: scene.id, bg: scene.bg, dark: scene.dark };
+  }
+  if (bg.mode === 'silk') {
+    const preset = bg.presetId
+      ? SILK_BACKGROUNDS.find((s) => s.id === bg.presetId)
+      : undefined;
+    if (preset) {
+      return {
+        kind: 'silk',
+        colorA: preset.colorA,
+        colorB: preset.colorB,
+        colorC: preset.colorC,
+        dark: preset.dark,
+        seed: preset.seed,
+      };
+    }
+    const colorA = normalizeHex(bg.gradientFrom) ?? SILK_BACKGROUNDS[0]!.colorA;
+    const colorB = normalizeHex(bg.gradientVia ?? bg.gradientTo) ?? SILK_BACKGROUNDS[0]!.colorB;
+    const colorC = normalizeHex(bg.gradientTo) ?? SILK_BACKGROUNDS[0]!.colorC;
+    const dark = (bg.gradientAngle ?? 0) % 2 === 1;
+    return { kind: 'silk', colorA, colorB, colorC, dark, seed: 29 };
   }
   if (bg.mode === 'mesh') {
     const id = bg.presetId ?? typography.ambientGradientId;

@@ -11,7 +11,35 @@ export type ThemeCategory = 'minimal' | 'literary' | 'aurora' | 'social' | 'mood
 
 export type PaddingPreset = 'compact' | 'normal' | 'airy';
 
-export type BackgroundMode = 'theme' | 'solid' | 'gradient' | 'mesh' | 'scene';
+export type BackgroundMode = 'theme' | 'solid' | 'gradient' | 'mesh' | 'scene' | 'silk';
+
+export type LatinFontId =
+  | 'auto'
+  | 'newsreader'
+  | 'playfair'
+  | 'inter'
+  | 'jetbrains-mono'
+  | 'barlow';
+
+export type RedactStyle = 'skeleton' | 'secure' | 'washi' | 'mosaic';
+
+export type StampBadgeColor = 'red' | 'green' | 'blue' | 'orange' | 'purple' | 'ink';
+
+export interface StampBadgeSpec {
+  label: string;
+  color: StampBadgeColor;
+}
+
+export interface SilkBackgroundPreset {
+  id: string;
+  name: string;
+  tag: string;
+  colorA: string;
+  colorB: string;
+  colorC: string;
+  dark: boolean;
+  seed: number;
+}
 
 export type SceneBackgroundId =
   | 'silk-wave'
@@ -86,6 +114,10 @@ export type VerticalAlign = 'top' | 'center' | 'bottom';
 
 export type SlideNumberStyle = 'padded' | 'compact' | 'dots' | 'none';
 
+export type OrderedListStyle = 'underline' | 'editorial' | 'pill' | 'outline';
+
+export type InlineImageLayout = 'contain' | 'wide' | 'card' | 'grid';
+
 export type ExportFormat = 'png' | 'jpeg' | 'webp';
 
 export type PhotoMode = 'none' | 'top' | 'polaroid' | 'backdrop' | 'cinema-sub';
@@ -135,6 +167,10 @@ export interface SavedLook {
   cardElevation?: CardElevation;
   verticalAlign?: VerticalAlign;
   slideNumberStyle?: SlideNumberStyle;
+  orderedListStyle?: OrderedListStyle;
+  latinFontId?: LatinFontId;
+  seriesDnaLock?: boolean;
+  stampBadge?: string;
   paperStack?: boolean;
   bookmarkRibbon?: boolean;
   watermarkGlyph?: boolean;
@@ -156,6 +192,7 @@ export interface PosterRenderOptions {
   avatarImage?: HTMLImageElement | null;
   photoImage?: HTMLImageElement | null;
   photoMode?: PhotoMode;
+  inlineImages?: Record<string, HTMLImageElement | null>;
   qrCode?: QrCodeConfig;
   qrImage?: HTMLImageElement | null;
   slideMeta?: { index: number; total: number; isCover?: boolean };
@@ -191,7 +228,15 @@ export type ResolvedBackground =
   | { kind: 'solid'; color: string }
   | { kind: 'gradient'; from: string; via?: string; to: string; angle: number }
   | { kind: 'mesh'; bg: string; meshColors: [string, string, string]; dark?: boolean }
-  | { kind: 'scene'; presetId: SceneBackgroundId; bg: string; dark?: boolean };
+  | { kind: 'scene'; presetId: SceneBackgroundId; bg: string; dark?: boolean }
+  | {
+      kind: 'silk';
+      colorA: string;
+      colorB: string;
+      colorC: string;
+      dark: boolean;
+      seed: number;
+    };
 
 export type PosterLayoutKind =
   | 'gallery'
@@ -314,6 +359,10 @@ export interface PosterTypography {
   cardElevation: CardElevation;
   verticalAlign: VerticalAlign;
   slideNumberStyle: SlideNumberStyle;
+  orderedListStyle: OrderedListStyle;
+  latinFontId: LatinFontId;
+  seriesDnaLock: boolean;
+  stampBadge: string;
   paperTexture: PaperTextureKind;
   cardRadius: CardRadiusPreset;
   framePresentation: FramePresentation;
@@ -361,6 +410,12 @@ export interface UserPrefs {
   slideFontOverrides?: Record<number, string>;
 }
 
+export interface LayoutBlockRect {
+  y: number;
+  height: number;
+  type: string;
+}
+
 export interface RenderResult {
   canvas: HTMLCanvasElement;
   logicalWidth: number;
@@ -369,4 +424,5 @@ export interface RenderResult {
   pixelHeight: number;
   truncated: boolean;
   effectiveFontSize: number;
+  layoutBlocks?: LayoutBlockRect[];
 }

@@ -1,12 +1,13 @@
 /**
- * [INPUT]: depends on react, core/types, core/themes, core/fonts, ./inspirations, components/LookbookModal
- * [OUTPUT]: exports useThemeActions hook providing handleRandomInspiration, cycleTheme, handleApplyRecipe
- * [POS]: theme & inspiration handler hook inside src/studio/, keeping App.tsx modular (<750 lines)
+ * [INPUT]: depends on react, core/types, core/themes, core/fonts, core/imagePalette, ./inspirations, components/LookbookModal
+ * [OUTPUT]: exports useThemeActions hook providing handleRandomInspiration, cycleTheme, handleApplyRecipe, handleExtractPaletteFromPhoto, handleExtractSilkFromPhoto
+ * [POS]: theme, photo palette/silk extraction & inspiration handler hook inside src/studio/, keeping App.tsx modular (<800 lines)
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useCallback, useRef } from 'react';
 import type { BackgroundMode, PosterThemeId, UserPrefs } from '../core/types';
 import { POSTER_FONTS } from '../core/fonts';
+import { extractPaletteFromImage } from '../core/imagePalette';
 import { POSTER_THEMES } from '../core/themes';
 import { CURATED_INSPIRATIONS } from './inspirations';
 import type { LookbookRecipe } from '../components/LookbookModal';
@@ -119,5 +120,62 @@ export function useThemeActions({
     [setActiveLookId, setPrefs, showToast],
   );
 
-  return { handleRandomInspiration, cycleTheme, handleApplyRecipe };
+  const handleExtractPaletteFromPhoto = useCallback(
+    (photoImage: HTMLImageElement | null) => {
+      if (!photoImage) return;
+      const palette = extractPaletteFromImage(photoImage);
+      setPrefs((prev) => ({
+        ...prev,
+        typography: {
+          ...prev.typography,
+          ambientGradientId: 'theme',
+          background: {
+            ...prev.typography.background,
+            mode: 'gradient',
+            presetId: undefined,
+            gradientFrom: palette.dominantHex,
+            gradientVia: palette.secondaryHex,
+            gradientTo: palette.accentHex,
+            gradientAngle: 135,
+          },
+        },
+      }));
+      showToast('已从配图提取氛围渐变配色', 'success');
+    },
+    [setPrefs, showToast],
+  );
+
+  const handleExtractSilkFromPhoto = useCallback(
+    (photoImage: HTMLImageElement | null) => {
+      if (!photoImage) return;
+      const palette = extractPaletteFromImage(photoImage);
+      const silk = palette.silk;
+      setPrefs((prev) => ({
+        ...prev,
+        typography: {
+          ...prev.typography,
+          ambientGradientId: 'theme',
+          background: {
+            ...prev.typography.background,
+            mode: 'silk',
+            presetId: undefined,
+            gradientFrom: silk?.colorA ?? palette.dominantHex,
+            gradientVia: silk?.colorB ?? palette.secondaryHex,
+            gradientTo: silk?.colorC ?? palette.accentHex,
+            gradientAngle: 42,
+          },
+        },
+      }));
+      showToast('已提取配图互补色并生成有机丝绸流场底板', 'success');
+    },
+    [setPrefs, showToast],
+  );
+
+  return {
+    handleRandomInspiration,
+    cycleTheme,
+    handleApplyRecipe,
+    handleExtractPaletteFromPhoto,
+    handleExtractSilkFromPhoto,
+  };
 }

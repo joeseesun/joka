@@ -15,7 +15,9 @@ import type {
   ExportFormat,
   FramePresentation,
   HighlightStyle,
+  LatinFontId,
   LightOverlayKind,
+  OrderedListStyle,
   PaperTextureKind,
   PosterBackground,
   PosterInput,
@@ -61,7 +63,7 @@ const LEGACY_THEME_MAP: Record<string, PosterThemeId> = {
 };
 
 const VALID_THEME_IDS = new Set<string>(POSTER_THEMES.map((t) => t.id));
-const VALID_BG_MODES = new Set<BackgroundMode>(['theme', 'solid', 'gradient', 'mesh', 'scene']);
+const VALID_BG_MODES = new Set<BackgroundMode>(['theme', 'solid', 'gradient', 'mesh', 'scene', 'silk']);
 const VALID_AMBIENT_IDS = new Set<string>(AMBIENT_GRADIENTS.map((a) => a.id));
 const VALID_LIGHT_OVERLAYS = new Set<LightOverlayKind>([
   'none',
@@ -112,6 +114,20 @@ const VALID_SLIDE_NUMBER_STYLES = new Set<SlideNumberStyle>([
   'compact',
   'dots',
   'none',
+]);
+const VALID_ORDERED_LIST_STYLES = new Set<OrderedListStyle>([
+  'underline',
+  'editorial',
+  'pill',
+  'outline',
+]);
+const VALID_LATIN_FONTS = new Set<LatinFontId>([
+  'auto',
+  'newsreader',
+  'playfair',
+  'inter',
+  'jetbrains-mono',
+  'barlow',
 ]);
 const VALID_FRAME_PRESENTATIONS = new Set<FramePresentation>(['flat', 'tilt', 'mat']);
 const VALID_EXPORT_FORMATS = new Set<ExportFormat>(['png', 'jpeg', 'webp']);
@@ -316,6 +332,24 @@ export function mergePrefs(raw?: Partial<UserPrefs> | null): UserPrefs {
         VALID_SLIDE_NUMBER_STYLES.has(raw.typography.slideNumberStyle)
           ? raw.typography.slideNumberStyle
           : DEFAULT_TYPOGRAPHY.slideNumberStyle,
+      orderedListStyle:
+        raw.typography?.orderedListStyle &&
+        VALID_ORDERED_LIST_STYLES.has(raw.typography.orderedListStyle)
+          ? raw.typography.orderedListStyle
+          : DEFAULT_TYPOGRAPHY.orderedListStyle,
+      latinFontId:
+        raw.typography?.latinFontId &&
+        VALID_LATIN_FONTS.has(raw.typography.latinFontId)
+          ? raw.typography.latinFontId
+          : DEFAULT_TYPOGRAPHY.latinFontId,
+      seriesDnaLock:
+        typeof raw.typography?.seriesDnaLock === 'boolean'
+          ? raw.typography.seriesDnaLock
+          : DEFAULT_TYPOGRAPHY.seriesDnaLock,
+      stampBadge:
+        typeof raw.typography?.stampBadge === 'string'
+          ? raw.typography.stampBadge.trim().slice(0, 24)
+          : DEFAULT_TYPOGRAPHY.stampBadge,
       paperTexture:
         raw.typography?.paperTexture &&
         VALID_PAPER_TEXTURES.has(raw.typography.paperTexture)

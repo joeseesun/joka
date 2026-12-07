@@ -9,9 +9,21 @@ import {
   applyPanguSpacing,
   computeAutoFontSize,
   layoutParagraphs,
+  layoutStyledRuns,
   parseRichRuns,
 } from '../src/core/typography';
-import { parseInlineRuns, parseMarkdownBlocks } from '../src/core/markdown';
+import {
+  extractInlineImageEntries,
+  extractInlineImageRefs,
+  formatInlineImageSource,
+  parseInlineRuns,
+  parseMarkdownBlocks,
+} from '../src/core/markdown';
+import { computeListMarkerColumn, layoutMarkdownBlocks } from '../src/core/rendererBlocks';
+import { formatOrderedBadgeLabel } from '../src/core/rendererMedia';
+import { selectPreferredCapturedText } from '../src/core/selectionExtract';
+import { decodeRecipeCode, encodeRecipeCode } from '../src/core/recipeCode';
+import { mergePrefs } from '../src/lib/storage';
 import { layoutVerticalColumns } from '../src/core/verticalLayout';
 import {
   FALLBACK_SANS_STACK,
@@ -112,6 +124,199 @@ describe('markdown & typography engine', () => {
     const flat = cols.flatMap((c) => c.glyphs);
     expect(flat.some((g) => g.highlight && g.char === '宇')).toBe(true);
     expect(flat.find((g) => g.char === '，')?.kind).toBe('punct-top-right');
+  });
+
+  it('preserves explicit single line breaks inside paragraphs and multi-line quotes', () => {
+    const raw = '第一行文字\n第二行文字\n第三行文字';
+    const blocks = parseMarkdownBlocks(raw, true);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.type).toBe('paragraph');
+    const laid = layoutStyledRuns(
+      (txt) => fixedCharMeasure(txt),
+      blocks[0]!.type === 'paragraph' ? blocks[0]!.runs : [],
+      600,
+      0,
+    );
+    expect(laid.lines).toHaveLength(3);
+    expect(laid.lines.map((l) => l.tokens.map((t) => t.text).join(''))).toEqual([
+      '第一行文字',
+      '第二行文字',
+      '第三行文字',
+    ]);
+
+    const quoted = '> 引文第一行\n> 引文第二行';
+    const qBlocks = parseMarkdownBlocks(quoted, true);
+    expect(qBlocks).toHaveLength(1);
+    expect(qBlocks[0]?.type).toBe('quote');
+  });
+
+  it('parses nested lists, Chinese numbered lists, task checklists, fenced code, inline images, and rich inline marks', () => {
+    const md = [
+      '1、完成 libtv 商单',
+      '  - 子任务一',
+      '    * 三级说明',
+      '2) 整理发票',
+      '- [x] 已完成事项',
+      '- [ ] 待办事项',
+      '',
+      '![架构图](joka-img://shot-1)',
+      '',
+      '```ts',
+      'const x = 1;',
+      '```',
+    ].join('\n');
+    const blocks = parseMarkdownBlocks(md, true);
+    expect(blocks.map((b) => b.type)).toEqual([
+      'list',
+      'list',
+      'list',
+      'list',
+      'list',
+      'list',
+      'image',
+      'codeblock',
+    ]);
+    const listBlocks = blocks.filter(
+      (b): b is Extract<(typeof blocks)[number], { type: 'list' }> => b.type === 'list',
+    );
+    expect(listBlocks.map((b) => b.depth)).toEqual([0, 1, 2, 0, 0, 0]);
+    expect(listBlocks[0]).toMatchObject({ ordered: true, marker: '1.' });
+    expect(listBlocks[3]).toMatchObject({ ordered: true, marker: '2.' });
+    expect(listBlocks[4]).toMatchObject({ checked: true });
+    expect(listBlocks[5]).toMatchObject({ checked: false });
+    expect(extractInlineImageRefs(md)).toEqual(['joka-img://shot-1']);
+
+    const inlineRuns = parseInlineRuns('含 *斜体*、~~删除线~~ 与 [官网](https://joka.qiaomu.ai)');
+    expect(inlineRuns.some((r) => r.italic && r.text === '斜体')).toBe(true);
+    expect(inlineRuns.some((r) => r.strike && r.text === '删除线')).toBe(true);
+    expect(inlineRuns.some((r) => r.link && r.text === '官网')).toBe(true);
+  });
+
+  it('prevents ordered badge overlap at large font sizes and aligns list rails cleanly', () => {
+    const fakeCtxObj = {
+      font: '',
+      measureText(txt: string) {
+        const sizeMatch = fakeCtxObj.font.match(/(\d+)px/);
+        const px = sizeMatch ? parseInt(sizeMatch[1]!, 10) : 24;
+        let width = 0;
+        for (const ch of txt) {
+          width += /[\u4e00-\u9fff，。！？；：「」『』（）]/.test(ch) ? px : px * 0.62;
+        }
+        return { width };
+      },
+    };
+    const fakeCtx = fakeCtxObj as unknown as CanvasRenderingContext2D;
+
+    const md = [
+      '1. 完成 libtv 商单，用 agy 辅助测 case',
+      '2. 整理给字节的发票等',
+      '10. 第十项对齐验证',
+    ].join('\n');
+    const blocks = parseMarkdownBlocks(md, true);
+    const col0 = computeListMarkerColumn(fakeCtx, blocks, 0, 58);
+    const col2 = computeListMarkerColumn(fakeCtx, blocks, 2, 58);
+    expect(col0.indentX).toBe(col2.indentX);
+    expect(col0.indentX).toBeGreaterThan(col0.markerSlotW + 16);
+
+    const laid = layoutMarkdownBlocks(
+      fakeCtx,
+      blocks,
+      58,
+      1.8,
+      0,
+      780,
+      'sans-serif',
+      400,
+      700,
+      {},
+    );
+    expect(laid.positioned).toHaveLength(3);
+    // Intra-item lineH is tighter than global 1.8x so wrapped lines group with their item
+    expect(laid.positioned[0]!.lineH).toBeLessThan(Math.round(58 * 1.8));
+    expect(laid.positioned[0]!.indentX).toBeGreaterThan(56);
+  });
+
+  it('prefers plain text line breaks when HTML lacks rich formatting and collapses lines', () => {
+    const plain = '第一行\n第二行\n第三行';
+    const flatRich = {
+      markdown: '第一行 第二行 第三行',
+      hasRichFormatting: false,
+      images: [],
+    };
+    expect(selectPreferredCapturedText(plain, flatRich)).toBe(plain);
+
+    const semanticRich = {
+      markdown: '1. 第一项\n2. 第二项',
+      hasRichFormatting: true,
+      images: [],
+    };
+    expect(selectPreferredCapturedText('第一项\n第二项', semanticRich)).toBe(
+      '1. 第一项\n2. 第二项',
+    );
+  });
+
+  it('supports 4 ordered list badge styles and 2-up inline image grid pairing', () => {
+    const fakeCtxObj = {
+      font: '',
+      measureText(txt: string) {
+        const sizeMatch = fakeCtxObj.font.match(/(\d+)px/);
+        const px = sizeMatch ? parseInt(sizeMatch[1]!, 10) : 24;
+        return { width: txt.length * px * 0.62 };
+      },
+    };
+    const fakeCtx = fakeCtxObj as unknown as CanvasRenderingContext2D;
+
+    expect(formatOrderedBadgeLabel('1.', 0, 'underline')).toBe('01');
+    expect(formatOrderedBadgeLabel('1.', 0, 'editorial')).toBe('1.');
+    expect(formatOrderedBadgeLabel('1.', 0, 'pill')).toBe('01');
+    expect(formatOrderedBadgeLabel('1.', 0, 'outline')).toBe('1');
+
+    const olBlocks = parseMarkdownBlocks('1. 第一步\n2. 第二步', true);
+    for (const style of ['underline', 'editorial', 'pill', 'outline'] as const) {
+      const col = computeListMarkerColumn(fakeCtx, olBlocks, 0, 52, style);
+      expect(col.indentX).toBeGreaterThan(col.markerSlotW + 10);
+    }
+
+    const mdImages = [
+      '![左图](joka-img://a#grid)',
+      '![右图](joka-img://b#grid)',
+      '![横图](joka-img://c#wide)',
+    ].join('\n');
+    const blocks = parseMarkdownBlocks(mdImages, true);
+    expect(blocks.map((b) => b.type)).toEqual(['image-row', 'image']);
+    if (blocks[0]?.type === 'image-row') {
+      expect(blocks[0].items.map((i) => i.src)).toEqual(['joka-img://a', 'joka-img://b']);
+    }
+    if (blocks[1]?.type === 'image') {
+      expect(blocks[1].layout).toBe('wide');
+    }
+    expect(extractInlineImageEntries(mdImages).map((e) => [e.src, e.layout])).toEqual([
+      ['joka-img://a', 'grid'],
+      ['joka-img://b', 'grid'],
+      ['joka-img://c', 'wide'],
+    ]);
+    expect(formatInlineImageSource('joka-img://a#grid', 'contain')).toBe('joka-img://a');
+    expect(formatInlineImageSource('joka-img://a', 'card')).toBe('joka-img://a#card');
+
+    const merged = mergePrefs({
+      typography: { ...DEFAULT_PREFS.typography, orderedListStyle: 'pill' },
+    });
+    expect(merged.typography.orderedListStyle).toBe('pill');
+
+    const code = encodeRecipeCode({
+      name: '胶囊序号',
+      themeId: 'gallery',
+      fontId: 'lxgw-wenkai',
+      ratioId: '3:4',
+      background: DEFAULT_PREFS.typography.background,
+      highlightStyle: 'pill',
+      lightOverlay: 'none',
+      paddingPreset: 'normal',
+      align: 'left',
+      dropCap: false,
+      orderedListStyle: 'outline',
+    });
+    expect(decodeRecipeCode(code)?.orderedListStyle).toBe('outline');
   });
 });
 

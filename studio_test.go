@@ -7,6 +7,10 @@
 package main
 
 import (
+	"context"
+	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -233,5 +237,40 @@ func TestShouldSkipBackgroundUpdate(t *testing.T) {
 			t.Errorf("shouldSkipBackgroundUpdate(%q, %q, %q) = (%v, %v), want (%v, %v)",
 				tc.latest, tc.skipped, tc.staged, skip, staged, tc.wantSkip, tc.wantStaged)
 		}
+	}
+}
+
+func TestStudioFetchImage(t *testing.T) {
+	pngBytes, _ := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
+	var gotReferer string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotReferer = r.Header.Get("Referer")
+		if r.URL.Path == "/ok.png" {
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(pngBytes)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html>not an image</html>"))
+	}))
+	defer srv.Close()
+
+	s := &Studio{}
+	img, err := s.FetchImage(context.Background(), srv.URL+"/ok.png", "https://example.com/post")
+	if err != nil {
+		t.Fatalf("FetchImage failed: %v", err)
+	}
+	if img.MimeType != "image/png" || img.Data == "" {
+		t.Fatalf("unexpected image payload: %+v", img)
+	}
+	if gotReferer != "https://example.com/post" {
+		t.Fatalf("expected Referer forwarded, got %q", gotReferer)
+	}
+
+	if _, err := s.FetchImage(context.Background(), srv.URL+"/html", ""); err == nil {
+		t.Fatal("expected non-image HTML response to be rejected")
+	}
+	if _, err := s.FetchImage(context.Background(), "file:///etc/passwd", ""); err == nil {
+		t.Fatal("expected file:// scheme to be rejected")
 	}
 }

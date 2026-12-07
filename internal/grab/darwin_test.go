@@ -55,7 +55,7 @@ func TestDarwinSystem(t *testing.T) {
 	if sys.ChangeCount() == before {
 		t.Fatal("ChangeCount did not move after pbcopy")
 	}
-	if text, _ := sys.ReadClipboard(); text != "划词复制的内容" {
+	if text, _, _ := sys.ReadClipboard(); text != "划词复制的内容" {
 		t.Fatalf("ReadClipboard = %q", text)
 	}
 	clip.Restore()

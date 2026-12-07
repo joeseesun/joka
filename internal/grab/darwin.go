@@ -11,6 +11,11 @@ package grab
 
 import (
 	"bytes"
+	"encoding/base64"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 	"unsafe"
@@ -40,6 +45,10 @@ const (
 	hidSystem       = 1 // kCGEventSourceStateHIDSystemState
 
 	webAreaSearchLimit = 600 // AX nodes visited while looking for a page's URL
+
+	nsBitmapImageFileTypePNG = 4                // NSBitmapImageFileTypePNG
+	maxCapturedImageBytes    = 12 * 1024 * 1024 // 12 MiB cap per captured image
+	maxCapturedImages        = 4                // cap multi-file Finder selections
 )
 
 var (
@@ -362,14 +371,169 @@ func (darwinSystem) SendCopy() {
 	}
 }
 
-func (darwinSystem) ReadClipboard() (text, html string) {
+func nsDataBytes(data objc.ID) []byte {
+	if data == 0 {
+		return nil
+	}
+	n := objc.Send[int](data, sel("length"))
+	if n <= 0 || n > maxCapturedImageBytes {
+		return nil
+	}
+	ptr := objc.Send[*byte](data, sel("bytes"))
+	if ptr == nil {
+		return nil
+	}
+	src := unsafe.Slice(ptr, n)
+	out := make([]byte, n)
+	copy(out, src)
+	return out
+}
+
+func convertToPNGBytes(rawData objc.ID) []byte {
+	if rawData == 0 {
+		return nil
+	}
+	rep := objc.ID(objc.GetClass("NSBitmapImageRep")).Send(sel("imageRepWithData:"), rawData)
+	if rep == 0 {
+		img := objc.ID(objc.GetClass("NSImage")).Send(sel("alloc")).Send(sel("initWithData:"), rawData)
+		if img == 0 {
+			return nil
+		}
+		defer img.Send(sel("release"))
+		tiff := img.Send(sel("TIFFRepresentation"))
+		if tiff == 0 {
+			return nil
+		}
+		rep = objc.ID(objc.GetClass("NSBitmapImageRep")).Send(sel("imageRepWithData:"), tiff)
+		if rep == 0 {
+			return nil
+		}
+	}
+	pngData := rep.Send(sel("representationUsingType:properties:"), uintptr(nsBitmapImageFileTypePNG), objc.ID(0))
+	return nsDataBytes(pngData)
+}
+
+func readImageFile(path string) (CapturedImage, bool) {
+	ext := strings.ToLower(filepath.Ext(path))
+	var mime string
+	needsConvert := false
+	switch ext {
+	case ".png":
+		mime = "image/png"
+	case ".jpg", ".jpeg":
+		mime = "image/jpeg"
+	case ".webp":
+		mime = "image/webp"
+	case ".gif":
+		mime = "image/gif"
+	case ".heic", ".heif", ".tiff", ".tif", ".bmp":
+		mime = "image/png"
+		needsConvert = true
+	default:
+		return CapturedImage{}, false
+	}
+
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() || info.Size() <= 0 || info.Size() > maxCapturedImageBytes {
+		return CapturedImage{}, false
+	}
+
+	alt := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	if needsConvert {
+		nsPath := objc.ID(cfstr(path))
+		rawData := objc.ID(objc.GetClass("NSData")).Send(sel("dataWithContentsOfFile:"), nsPath)
+		pngBytes := convertToPNGBytes(rawData)
+		if len(pngBytes) == 0 {
+			return CapturedImage{}, false
+		}
+		return CapturedImage{
+			MimeType: "image/png",
+			Data:     base64.StdEncoding.EncodeToString(pngBytes),
+			Alt:      alt,
+		}, true
+	}
+
+	raw, err := os.ReadFile(path)
+	if err != nil || len(raw) == 0 {
+		return CapturedImage{}, false
+	}
+	return CapturedImage{
+		MimeType: mime,
+		Data:     base64.StdEncoding.EncodeToString(raw),
+		Alt:      alt,
+	}, true
+}
+
+func readPasteboardImages(pb objc.ID) []CapturedImage {
+	var images []CapturedImage
+
+	// 1. Check Finder/file-URL image selections (supports 1..4 selected image files).
+	items := pb.Send(sel("pasteboardItems"))
+	if items != 0 {
+		count := objc.Send[int](items, sel("count"))
+		for i := range count {
+			if len(images) >= maxCapturedImages {
+				break
+			}
+			item := items.Send(sel("objectAtIndex:"), i)
+			fileURLStr := goString(uintptr(item.Send(sel("stringForType:"), objc.ID(cfstr("public.file-url")))))
+			if fileURLStr == "" {
+				continue
+			}
+			u, err := url.Parse(fileURLStr)
+			if err != nil || u.Scheme != "file" || u.Path == "" {
+				continue
+			}
+			if img, ok := readImageFile(u.Path); ok {
+				images = append(images, img)
+			}
+		}
+	}
+	if len(images) > 0 {
+		return images
+	}
+
+	// 2. Direct clipboard bitmap payloads (PNG → JPEG → TIFF converted to PNG).
+	if data := pb.Send(sel("dataForType:"), objc.ID(cfstr("public.png"))); data != 0 {
+		if raw := nsDataBytes(data); len(raw) > 0 {
+			return []CapturedImage{{MimeType: "image/png", Data: base64.StdEncoding.EncodeToString(raw)}}
+		}
+	}
+	if data := pb.Send(sel("dataForType:"), objc.ID(cfstr("public.jpeg"))); data != 0 {
+		if raw := nsDataBytes(data); len(raw) > 0 {
+			return []CapturedImage{{MimeType: "image/jpeg", Data: base64.StdEncoding.EncodeToString(raw)}}
+		}
+	}
+	if data := pb.Send(sel("dataForType:"), objc.ID(cfstr("public.tiff"))); data != 0 {
+		if pngBytes := convertToPNGBytes(data); len(pngBytes) > 0 {
+			return []CapturedImage{{MimeType: "image/png", Data: base64.StdEncoding.EncodeToString(pngBytes)}}
+		}
+	}
+	return nil
+}
+
+func hasConcealedPasteboardMarker(pb objc.ID) bool {
+	if pb.Send(sel("dataForType:"), objc.ID(cfstr("org.nspasteboard.ConcealedType"))) != 0 {
+		return true
+	}
+	if pb.Send(sel("dataForType:"), objc.ID(cfstr("org.nspasteboard.AutoGeneratedType"))) != 0 {
+		return true
+	}
+	return false
+}
+
+func (darwinSystem) ReadClipboard() (text, html string, images []CapturedImage) {
 	if load() != nil {
-		return "", ""
+		return "", "", nil
 	}
 	pb := pasteboard()
+	if hasConcealedPasteboardMarker(pb) {
+		return "", "", nil
+	}
 	text = goString(uintptr(pb.Send(sel("stringForType:"), objc.ID(cfstr("public.utf8-plain-text")))))
 	html = goString(uintptr(pb.Send(sel("stringForType:"), objc.ID(cfstr("public.html")))))
-	return text, html
+	images = readPasteboardImages(pb)
+	return text, html, images
 }
 
 // ============================================================

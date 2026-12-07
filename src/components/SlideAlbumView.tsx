@@ -39,6 +39,7 @@ interface SlideAlbumViewProps {
   resolvedBackground: ResolvedBackground | null;
   avatarImage: HTMLImageElement | null;
   photoImage: HTMLImageElement | null;
+  inlineImages?: Record<string, HTMLImageElement | null>;
   qrImage: HTMLImageElement | null;
   photoMode: PhotoMode;
   onSelectSlide: (index: number) => void;
@@ -64,6 +65,7 @@ export function SlideAlbumView({
   resolvedBackground,
   avatarImage,
   photoImage,
+  inlineImages,
   qrImage,
   photoMode,
   onSelectSlide,
@@ -104,6 +106,7 @@ export function SlideAlbumView({
             qrImage,
             avatarImage,
             photoImage,
+            inlineImages,
             photoMode,
             slideMeta:
               sl.total > 1
@@ -145,6 +148,7 @@ export function SlideAlbumView({
     resolvedBackground,
     avatarImage,
     photoImage,
+    inlineImages,
     qrImage,
     photoMode,
   ]);

@@ -18,8 +18,10 @@ import {
   Loader2,
   MessageCircle,
   MoveVertical,
+  Scissors,
   Smartphone,
 } from 'lucide-react';
+import type { SliceRatioId } from '../core/smartSlicer';
 import type {
   PhotoMode,
   PosterFont,
@@ -57,6 +59,7 @@ interface PosterPreviewProps {
   resolvedBackground: ResolvedBackground | null;
   avatarImage: HTMLImageElement | null;
   photoImage: HTMLImageElement | null;
+  inlineImages?: Record<string, HTMLImageElement | null>;
   qrImage: HTMLImageElement | null;
   photoMode: PhotoMode;
   onPrevSlide: () => void;
@@ -73,6 +76,8 @@ interface PosterPreviewProps {
   onAddSlide: () => void;
   onSwitchAutoRatio: () => void;
   onSwitchCarouselMode: () => void;
+  onSmartSliceExport?: (ratio: SliceRatioId) => void;
+  exportingAll?: boolean;
   onDropImageFile: (file: File) => void;
   onDoubleClickCopy: () => void;
 }
@@ -101,6 +106,7 @@ export function PosterPreview({
   resolvedBackground,
   avatarImage,
   photoImage,
+  inlineImages,
   qrImage,
   photoMode,
   onPrevSlide,
@@ -117,13 +123,22 @@ export function PosterPreview({
   onAddSlide,
   onSwitchAutoRatio,
   onSwitchCarouselMode,
+  onSmartSliceExport,
+  exportingAll = false,
   onDropImageFile,
   onDoubleClickCopy,
 }: PosterPreviewProps) {
   const [dragging, setDragging] = useState(false);
   const [feedMode, setFeedMode] = useState(false);
   const [fontPopoverOpen, setFontPopoverOpen] = useState(false);
+  const [slicePopoverOpen, setSlicePopoverOpen] = useState(false);
   const [copyPulse, setCopyPulse] = useState(false);
+  const isTallAutoPoster =
+    !albumMode &&
+    slideTotal === 1 &&
+    activeRatio.id === 'auto' &&
+    pixelWidth > 0 &&
+    pixelHeight > pixelWidth * 1.35;
   const pulseTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -187,6 +202,7 @@ export function PosterPreview({
             resolvedBackground={resolvedBackground}
             avatarImage={avatarImage}
             photoImage={photoImage}
+            inlineImages={inlineImages}
             qrImage={qrImage}
             photoMode={photoMode}
             onSelectSlide={(idx) => {
@@ -397,6 +413,58 @@ export function PosterPreview({
           <LayoutGrid size={11} />
           <span>{albumMode ? '返回单图' : '相册总览'}</span>
         </button>
+        {!albumMode && isTallAutoPoster && onSmartSliceExport && (
+          <div className="relative">
+            {slicePopoverOpen && (
+              <div className="absolute bottom-full left-1/2 z-30 mb-2 w-48 -translate-x-1/2 rounded-2xl border border-[#E6E3F0] bg-white/95 p-2 shadow-[0_14px_36px_-10px_rgba(32,20,68,0.22)] backdrop-blur-xl">
+                <p className="px-2 pb-1.5 text-[10.5px] font-semibold text-[#57506E]">
+                  零断行智能切分长图
+                </p>
+                {(
+                  [
+                    { id: '3:4' as SliceRatioId, label: '3:4 小红书卡片' },
+                    { id: '4:5' as SliceRatioId, label: '4:5 信息流卡片' },
+                    { id: '1:1' as SliceRatioId, label: '1:1 方形图组' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={exportingAll}
+                    onClick={() => {
+                      setSlicePopoverOpen(false);
+                      onSmartSliceExport(opt.id);
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-[11.5px] font-medium text-[#181426] transition hover:bg-[#F5F0FF] hover:text-[#6D28D9] disabled:opacity-50"
+                  >
+                    <span>{opt.label}</span>
+                    <span className="font-mono text-[10px] text-[#8C85A3]">{opt.id}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              disabled={exportingAll}
+              onClick={() => {
+                setFontPopoverOpen(false);
+                setSlicePopoverOpen((v) => !v);
+              }}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ring-1 transition disabled:opacity-50 ${
+                slicePopoverOpen
+                  ? 'bg-[#7C3AED] text-white ring-[#7C3AED]'
+                  : 'bg-[#F5F0FF] text-[#6D28D9] ring-[#DDD6FE] hover:bg-[#EDE9FE]'
+              }`}
+            >
+              {exportingAll ? (
+                <Loader2 size={11} className="animate-spin" />
+              ) : (
+                <Scissors size={11} />
+              )}
+              <span>零断行切片</span>
+            </button>
+          </div>
+        )}
         {!albumMode && truncated && slideTotal === 1 && (
           <>
             <button

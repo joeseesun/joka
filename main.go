@@ -89,6 +89,7 @@ func ready() {
 	initial := loadSettings()
 	syncUpdaterProxy(initial.Proxy)
 	studio.registerShortcut(initial.Shortcut)
+	studio.registerAuxShortcuts(initial)
 	startUpdateLoop(updateCtx)
 	// The first launch shows the studio, where Joka explains its shortcut.
 	if !mygo.App.WasOpenedAtLogin() {
@@ -170,8 +171,67 @@ func captureSelection() {
 			d.Notice = NoticeEmpty
 		case c.Source.Own:
 			d.Notice = "" // the studio is already in front: just keep it there
-		case c.Text == "":
+		case c.Text == "" && c.HTML == "" && len(c.Images) == 0:
 			d.Notice = NoticeEmpty
+		}
+		studio.deliver(d)
+		showStudio()
+	}()
+}
+
+// captureSilentSelection grabs the selection and renders directly to the clipboard
+// inside the hidden studio WebView without stealing window focus (#70).
+func captureSilentSelection() {
+	go func() {
+		c, err := grab.Grab(grab.Default())
+		if err != nil || c.Source.Own || (c.Text == "" && c.HTML == "" && len(c.Images) == 0) {
+			pulseTraySilentFeedback(false)
+			return
+		}
+		studio.deliver(Delivery{Mode: "silent", Capture: c})
+	}()
+}
+
+// collectSelectionToBasket appends the current selection into the Multi-Grab Collector Basket
+// without popping open the studio window (#14).
+func collectSelectionToBasket() {
+	go func() {
+		c, err := grab.Grab(grab.Default())
+		if err != nil || c.Source.Own || (c.Text == "" && c.HTML == "" && len(c.Images) == 0) {
+			return
+		}
+		_, _ = studio.addToBasket(c)
+	}()
+}
+
+// captureAreaOCR yields Joka window focus so macOS screencapture crosshair never fights focus,
+// then runs offline Vision OCR + structured table reconstruction (#12 + R31).
+func captureAreaOCR() {
+	go func() {
+		wasVisible := studioWin != nil && studioWin.IsVisible()
+		if wasVisible {
+			hideStudio()
+		}
+		res, err := grab.CaptureAreaOCR(updateCtx)
+		if errors.Is(err, grab.ErrOCRCanceled) {
+			if wasVisible {
+				showStudio()
+			}
+			return
+		}
+		d := Delivery{Mode: "ocr"}
+		if err != nil {
+			log.Print("ocr: ", err)
+			d.Notice = NoticeEmpty
+		} else if res.Text == "" {
+			d.Notice = NoticeEmpty
+		} else {
+			d.Capture = grab.Capture{
+				Text:   res.Text,
+				Source: grab.Source{App: "截屏 OCR"},
+			}
+			d.OCRPlainText = res.PlainText
+			d.IsOCRTable = res.IsTable
 		}
 		studio.deliver(d)
 		showStudio()

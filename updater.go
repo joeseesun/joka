@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	fallbackAppVersion  = "0.5.1"
+	fallbackAppVersion  = "0.6.0"
 	updateInitialDelay  = 12 * time.Second
 	updateCheckInterval = 4 * time.Hour
 )

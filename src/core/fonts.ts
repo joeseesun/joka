@@ -1,10 +1,57 @@
 /**
- * [INPUT]: depends on PosterFont, PosterFontSource 和 FontCategory 来自 ./types
- * [OUTPUT]: exports FONT_CATEGORIES, POSTER_FONTS, FALLBACK_SERIF_STACK, FALLBACK_SANS_STACK, FALLBACK_LATIN_STACK, FALLBACK_MONO_STACK, getFontStack, loadPosterFont, registerCustomFontFace
- * [POS]: 中文字体目录和按字形加载器。网络源切换后返回实际字体族。
+ * [INPUT]: depends on LatinFontId, PosterFont, PosterFontSource 和 FontCategory 来自 ./types
+ * [OUTPUT]: exports FONT_CATEGORIES, POSTER_FONTS, LATIN_FONT_PRESETS, FALLBACK_SERIF_STACK, FALLBACK_SANS_STACK, FALLBACK_LATIN_STACK, FALLBACK_MONO_STACK, getFontStack, loadLatinFont, loadPosterFont, registerCustomFontFace
+ * [POS]: 中文字体与西文配对字体（Visual DNA）目录和按字形加载器。网络源切换后返回实际字体族。
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
-import type { FontCategory, PosterFont, PosterFontSource } from './types';
+import type { FontCategory, LatinFontId, PosterFont, PosterFontSource } from './types';
+
+export interface LatinFontPreset {
+  id: LatinFontId;
+  name: string;
+  tag: string;
+  family: string;
+  cssUrl?: string;
+}
+
+export const LATIN_FONT_PRESETS: LatinFontPreset[] = [
+  { id: 'auto', name: '跟随中文字体', tag: '默认', family: '' },
+  {
+    id: 'newsreader',
+    name: 'Newsreader',
+    tag: '大刊衬线',
+    family: 'Newsreader',
+    cssUrl: 'https://cdn.jsdelivr.net/npm/@fontsource/newsreader@5.2.5/400.css',
+  },
+  {
+    id: 'playfair',
+    name: 'Playfair Display',
+    tag: '时尚杂志',
+    family: 'Playfair Display',
+    cssUrl: 'https://cdn.jsdelivr.net/npm/@fontsource/playfair-display@5.2.5/600.css',
+  },
+  {
+    id: 'inter',
+    name: 'Inter',
+    tag: '现代几何',
+    family: 'Inter',
+    cssUrl: 'https://cdn.jsdelivr.net/npm/@fontsource/inter@5.2.5/500.css',
+  },
+  {
+    id: 'jetbrains-mono',
+    name: 'JetBrains Mono',
+    tag: '技术数字',
+    family: 'JetBrains Mono',
+    cssUrl: 'https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.5/500.css',
+  },
+  {
+    id: 'barlow',
+    name: 'Barlow',
+    tag: '工业海报',
+    family: 'Barlow',
+    cssUrl: 'https://cdn.jsdelivr.net/npm/@fontsource/barlow@5.2.5/600.css',
+  },
+];
 
 export const FALLBACK_SERIF_STACK =
   '"Noto Serif SC", "Source Han Serif SC", "PingFang SC", Georgia, serif';
@@ -208,9 +255,39 @@ export const POSTER_FONTS: PosterFont[] = [
   },
 ];
 
-export function getFontStack(font: PosterFont): string {
+export function getFontStack(font: PosterFont, latinFontId: LatinFontId = 'auto'): string {
   const fallback = font.sans ? FALLBACK_SANS_STACK : FALLBACK_SERIF_STACK;
+  const latin =
+    latinFontId !== 'auto'
+      ? LATIN_FONT_PRESETS.find((p) => p.id === latinFontId)
+      : undefined;
+  if (latin?.family) {
+    return `"${latin.family}", "${font.family}", ${fallback}`;
+  }
   return `"${font.family}", ${fallback}`;
+}
+
+const loadedLatinCss = new Set<string>();
+
+export async function loadLatinFont(latinFontId: LatinFontId): Promise<void> {
+  if (latinFontId === 'auto' || typeof document === 'undefined') return;
+  const preset = LATIN_FONT_PRESETS.find((p) => p.id === latinFontId);
+  if (!preset?.cssUrl || !preset.family) return;
+  if (!loadedLatinCss.has(preset.cssUrl)) {
+    loadedLatinCss.add(preset.cssUrl);
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = preset.cssUrl;
+    document.head.appendChild(link);
+  }
+  try {
+    await Promise.race([
+      document.fonts.load(`500 32px "${preset.family}"`, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'),
+      new Promise<void>((r) => window.setTimeout(r, 2500)),
+    ]);
+  } catch {
+    // Graceful fallback to CJK font's built-in Latin glyphs
+  }
 }
 
 const customFontLoads = new Map<string, Promise<boolean>>();

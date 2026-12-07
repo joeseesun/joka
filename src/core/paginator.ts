@@ -19,7 +19,7 @@ function visibleLength(text: string): number {
 }
 
 function isHeadingLine(block: string): boolean {
-  return /^#{1,3}\s+/.test(block.trim());
+  return /^#{1,6}\s+/.test(block.trim());
 }
 
 function splitLongParagraph(para: string, budget: number): string[] {
@@ -60,22 +60,40 @@ function extractRawBlocks(rawText: string, budget: number): string[] {
     paraLines = [];
   };
 
-  for (const line of lines) {
-    const trimmed = line.trim();
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i]!;
+    const trimmed = rawLine.trim();
     if (!trimmed) {
       flushPara();
       continue;
     }
+    if (/^(`{3,}|~{3,})/.test(trimmed)) {
+      flushPara();
+      const fenceChar = trimmed[0]!;
+      const fenceLen = trimmed.match(/^(`{3,}|~{3,})/)![1]!.length;
+      const closeRe = new RegExp(`^${fenceChar}{${fenceLen},}\\s*$`);
+      const fenceLines = [trimmed];
+      while (i + 1 < lines.length) {
+        i += 1;
+        fenceLines.push(lines[i]!);
+        if (closeRe.test(lines[i]!.trim())) break;
+      }
+      blocks.push(fenceLines.join('\n'));
+      continue;
+    }
     if (
-      /^#{1,3}\s+/.test(trimmed) ||
+      /^#{1,6}\s+/.test(trimmed) ||
       /^>\s?/.test(trimmed) ||
       /^::\s+/.test(trimmed) ||
-      /^[-*•]\s+/.test(trimmed) ||
-      /^\d{1,2}\.\s+/.test(trimmed) ||
+      /^(?:[-*+]|•|▪|◦)\s+\[[ xX]\]\s+/.test(trimmed) ||
+      /^(?:[-*+·]\s+|[•▪◦]\s*)/.test(trimmed) ||
+      /^\d{1,3}(?:[.)）]\s+|、\s*)/.test(trimmed) ||
+      /^!\[[^\]]*\]\([^)\s]+\)$/.test(trimmed) ||
       /^([-*_])\1{2,}$/.test(trimmed)
     ) {
       flushPara();
-      blocks.push(trimmed);
+      const leading = rawLine.match(/^[ \t]+/)?.[0] ?? '';
+      blocks.push(leading ? `${leading.replace(/\t/g, '  ')}${trimmed}` : trimmed);
     } else {
       paraLines.push(trimmed);
     }

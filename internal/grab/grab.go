@@ -1,7 +1,7 @@
 /**
  * [INPUT]: depends on the System interface, which darwin.go implements with purego and other.go stubs
- * [OUTPUT]: exports Capture, Source, System, Grab, ErrPrivate, ErrNoAccess, CleanTitle
- * [POS]: the capture policy of internal/grab. It decides when to read Accessibility and when to send ⌘C.
+ * [OUTPUT]: exports Capture, CapturedImage, Source, System, Grab, ErrPrivate, ErrNoAccess, CleanTitle
+ * [POS]: the capture policy of internal/grab. It decides when to read Accessibility and when to send ⌘C for text, HTML, and images.
  *        It holds no platform code, so grab_test.go drives it with a fake System.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -28,11 +28,19 @@ type Source struct {
 	Own      bool   `json:"-"`     // Joka itself is in front: there is nothing to grab
 }
 
+// CapturedImage is one image captured from the clipboard or a selected image file.
+type CapturedImage struct {
+	MimeType string `json:"mimeType"`
+	Data     string `json:"data"` // base64-encoded image bytes
+	Alt      string `json:"alt,omitempty"`
+}
+
 // Capture is the selection of the frontmost app, as the studio receives it.
 type Capture struct {
-	Text   string `json:"text"`
-	HTML   string `json:"html"` // rich selection from browsers, Mail and Notes; the page turns it into Markdown
-	Source Source `json:"source"`
+	Text   string          `json:"text"`
+	HTML   string          `json:"html"`             // rich selection from browsers, Mail and Notes; the page turns it into Markdown
+	Images []CapturedImage `json:"images,omitempty"` // clipboard bitmap images or selected Finder image files
+	Source Source          `json:"source"`
 }
 
 // ErrPrivate means the frontmost app is a password manager. Joka never reads it.
@@ -63,14 +71,23 @@ type System interface {
 	ChangeCount() int
 	Backup() Clip
 	SendCopy()
-	ReadClipboard() (text, html string)
+	ReadClipboard() (text, html string, images []CapturedImage)
 }
 
 // ============================================================
-// 策略：先读辅助功能，富文本来源再发 ⌘C，读完恢复剪贴板
+// 策略：先读辅助功能，富文本或图文来源再发 ⌘C，读完恢复剪贴板
 // ============================================================
 
-// richApps answer ⌘C with HTML that keeps bold, lists and links.
+// browserApps are web browsers whose AXWebArea carries the active page URL.
+var browserApps = map[string]bool{
+	"com.apple.Safari": true, "com.apple.SafariTechnologyPreview": true,
+	"com.google.Chrome": true, "com.google.Chrome.canary": true, "org.chromium.Chromium": true,
+	"company.thebrowser.Browser": true, "company.thebrowser.dia": true,
+	"com.microsoft.edgemac": true, "com.brave.Browser": true, "com.vivaldi.Vivaldi": true,
+	"org.mozilla.firefox": true, "com.operasoftware.Opera": true, "app.zen-browser.zen": true,
+}
+
+// richApps answer ⌘C with HTML (bold, lists, links, images) or embedded image data.
 var richApps = map[string]bool{
 	"com.apple.Safari": true, "com.apple.SafariTechnologyPreview": true,
 	"com.google.Chrome": true, "com.google.Chrome.canary": true, "org.chromium.Chromium": true,
@@ -78,6 +95,17 @@ var richApps = map[string]bool{
 	"com.microsoft.edgemac": true, "com.brave.Browser": true, "com.vivaldi.Vivaldi": true,
 	"org.mozilla.firefox": true, "com.operasoftware.Opera": true, "app.zen-browser.zen": true,
 	"com.apple.mail": true, "com.apple.Notes": true, "md.obsidian": true, "notion.id": true,
+	"com.electron.lark": true, "com.bytedance.lark": true, "com.larksuite.larkApp": true,
+	"com.tencent.xinWeChat": true, "abnerworks.Typora": true, "net.shinyfrog.bear": true,
+	"com.lukilabs.lukiapp": true, "com.tinyspeck.slackmacgap": true, "com.hnc.Discord": true,
+	"ru.keepcoder.Telegram": true,
+}
+
+// mediaApps commonly select images or image files with no AXSelectedText.
+var mediaApps = map[string]bool{
+	"com.apple.finder": true, "com.apple.Preview": true, "com.apple.Photos": true,
+	"com.tencent.xinWeChat": true, "com.electron.lark": true, "com.bytedance.lark": true,
+	"com.larksuite.larkApp": true,
 }
 
 // privateApps are password managers: Joka never sends them ⌘C.
@@ -89,8 +117,7 @@ var privateApps = map[string]bool{
 
 // IsBrowser reports whether bundleID belongs to a web browser.
 func IsBrowser(bundleID string) bool {
-	return richApps[bundleID] && bundleID != "com.apple.mail" && bundleID != "com.apple.Notes" &&
-		bundleID != "md.obsidian" && bundleID != "notion.id"
+	return browserApps[bundleID]
 }
 
 const (
@@ -119,11 +146,12 @@ func Grab(sys System) (Capture, error) {
 		return Capture{Source: src}, ErrNoAccess
 	}
 	ax, axOK := sys.SelectedText()
-	// Accessibility answered and nothing is selected: leave the clipboard alone.
-	if axOK && strings.TrimSpace(ax) == "" {
+	// Accessibility answered and nothing is selected: leave the clipboard alone
+	// (except media/file apps where images or files can be selected without AXSelectedText).
+	if axOK && strings.TrimSpace(ax) == "" && !mediaApps[src.BundleID] {
 		return Capture{Source: src}, nil
 	}
-	if axOK && !richApps[src.BundleID] {
+	if axOK && strings.TrimSpace(ax) != "" && !richApps[src.BundleID] {
 		return Capture{Text: ax, Source: src}, nil
 	}
 
@@ -135,12 +163,12 @@ func Grab(sys System) (Capture, error) {
 	c := Capture{Source: src}
 	if waitChange(sys, before) {
 		time.Sleep(settleDelay)
-		c.Text, c.HTML = sys.ReadClipboard()
+		c.Text, c.HTML, c.Images = sys.ReadClipboard()
 		clip.Restore()
 	} else {
 		clip.Discard()
 	}
-	if strings.TrimSpace(c.Text) == "" && axOK {
+	if strings.TrimSpace(c.Text) == "" && len(c.Images) == 0 && axOK && strings.TrimSpace(ax) != "" {
 		c.Text, c.HTML = ax, ""
 	}
 	return c, nil

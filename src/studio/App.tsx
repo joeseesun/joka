@@ -19,7 +19,6 @@ import {
   resolvePosterBackground,
 } from '../core/themes';
 import { splitTextIntoSlides } from '../core/paginator';
-import { extractPaletteFromImage } from '../core/imagePalette';
 import { autoHighlightGoldenSentence } from '../core/goldenSentence';
 import { smartPolishPosterText } from '../core/smartPolish';
 import {
@@ -159,6 +158,13 @@ export default function App() {
     qrImage,
     photoMode,
     photoOpenSignal,
+    inlineImageUrls,
+    inlineImages,
+    applyPhotoDataUrl,
+    registerInlineImageDataUrl,
+    registerInlineImageFile,
+    removeInlineImage,
+    promoteInlineImageToPhoto,
     handleUploadPhoto,
     handleClearPhoto,
     handleChangePhotoMode,
@@ -237,8 +243,18 @@ export default function App() {
 
   const inputRef = useRef(input);
   inputRef.current = input;
+  const silentRenderCopyRef = useRef<((silentInput: PosterInput) => Promise<boolean>) | null>(
+    null,
+  );
 
-  const { nativeStatus, refreshStatus } = useNativeCapture({
+  const {
+    nativeStatus,
+    refreshStatus,
+    basket,
+    flushBasket,
+    clearBasket,
+    triggerAreaOCR,
+  } = useNativeCapture({
     ready,
     setInput,
     onCaptured: () => {
@@ -248,6 +264,26 @@ export default function App() {
       }
       setSlideIndex(0);
     },
+    onEnableCarousel: () => {
+      setPrefs((prev) => ({
+        ...prev,
+        typography: { ...prev.typography, carouselMode: true },
+      }));
+    },
+    onSetQrUrl: (url) => {
+      setInput((prev) => ({ ...prev, sourceUrl: url }));
+      setPrefs((prev) => ({
+        ...prev,
+        qrCode: { ...prev.qrCode, enabled: true, mode: 'text', content: url },
+      }));
+      showToast('已将该链接设为底栏二维码', 'success');
+    },
+    onSilentRenderAndCopy: async (silentInput) => {
+      if (!silentRenderCopyRef.current) return false;
+      return silentRenderCopyRef.current(silentInput);
+    },
+    onApplyCapturedPhoto: applyPhotoDataUrl,
+    onRegisterInlineImageDataUrl: registerInlineImageDataUrl,
     showToast,
   });
 
@@ -310,6 +346,8 @@ export default function App() {
 
   const {
     canvasRef,
+    layoutBlocksRef,
+    logicalDimensionsRef,
     resolvedFontRef,
     loadingFontId,
     previewUrl,
@@ -328,11 +366,18 @@ export default function App() {
     resolvedBackground,
     avatarImage,
     photoImage,
+    inlineImages,
     qrImage,
     photoMode,
   });
 
-  const { handleRandomInspiration, cycleTheme, handleApplyRecipe } = useThemeActions({
+  const {
+    handleRandomInspiration,
+    cycleTheme,
+    handleApplyRecipe,
+    handleExtractPaletteFromPhoto,
+    handleExtractSilkFromPhoto,
+  } = useThemeActions({
     themeId: prefs.themeId,
     setPrefs,
     setActiveLookId,
@@ -389,36 +434,18 @@ export default function App() {
     showToast('已重置色彩、装饰与质感细节', 'info');
   };
 
-  const handleExtractPaletteFromPhoto = () => {
-    if (!photoImage) return;
-    const palette = extractPaletteFromImage(photoImage);
-    setPrefs((prev) => ({
-      ...prev,
-      typography: {
-        ...prev.typography,
-        ambientGradientId: 'theme',
-        background: {
-          ...prev.typography.background,
-          mode: 'gradient',
-          presetId: undefined,
-          gradientFrom: palette.dominantHex,
-          gradientVia: palette.secondaryHex,
-          gradientTo: palette.accentHex,
-          gradientAngle: 135,
-        },
-      },
-    }));
-    showToast('已从配图提取氛围渐变配色', 'success');
-  };
-
   const {
     handleCopy,
     handleDownload,
     handleDownloadAll,
+    handleSmartSliceExport,
+    renderSilentAndCopy,
     exportingSingle,
     exportingAll,
   } = usePosterExport({
     canvasRef,
+    layoutBlocksRef,
+    logicalDimensionsRef,
     resolvedFontRef,
     fonts: allFonts,
     input,
@@ -431,9 +458,11 @@ export default function App() {
     qrImage,
     avatarImage,
     photoImage,
+    inlineImages,
     photoMode,
     showToast,
   });
+  silentRenderCopyRef.current = renderSilentAndCopy;
 
   const {
     handleSelectAllFonts,
@@ -576,6 +605,10 @@ export default function App() {
         exportFormat={prefs.typography.exportFormat}
         canUndo={canUndo}
         canRedo={canRedo}
+        basketCount={basket.count}
+        onFlushBasket={() => void flushBasket()}
+        onClearBasket={() => void clearBasket()}
+        onTriggerAreaOCR={() => void triggerAreaOCR()}
         updateState={updateState}
         dismissedUpdateKey={dismissedUpdateKey}
         onDismissUpdatePill={dismissUpdatePill}
@@ -623,6 +656,7 @@ export default function App() {
           resolvedBackground={resolvedBackground}
           avatarImage={avatarImage}
           photoImage={photoImage}
+          inlineImages={inlineImages}
           qrImage={qrImage}
           photoMode={photoMode}
           onPrevSlide={() => setSlideIndex((i) => Math.max(0, i - 1))}
@@ -652,6 +686,8 @@ export default function App() {
               typography: { ...prev.typography, carouselMode: true },
             }))
           }
+          onSmartSliceExport={(r) => void handleSmartSliceExport(r)}
+          exportingAll={exportingAll}
           onDropImageFile={(file) => void handleUploadPhoto(file)}
         />
 
@@ -669,6 +705,7 @@ export default function App() {
           qrDataUrl={qrDataUrl}
           photoMode={photoMode}
           photoOpenSignal={photoOpenSignal}
+          inlineImageUrls={inlineImageUrls}
           onChangeInput={setInput}
           onChangePrefs={setPrefs}
           onSelectFont={handleSelectAllFonts}
@@ -685,7 +722,12 @@ export default function App() {
           onUploadPhoto={handleUploadPhoto}
           onClearPhoto={handleClearPhoto}
           onChangePhotoMode={handleChangePhotoMode}
-          onExtractPaletteFromPhoto={handleExtractPaletteFromPhoto}
+          onExtractPaletteFromPhoto={() => handleExtractPaletteFromPhoto(photoImage)}
+          onExtractSilkFromPhoto={() => handleExtractSilkFromPhoto(photoImage)}
+          onTriggerAreaOCR={() => void triggerAreaOCR()}
+          onRegisterInlineImageFile={registerInlineImageFile}
+          onPromoteInlineImageToPhoto={promoteInlineImageToPhoto}
+          onRemoveInlineImage={removeInlineImage}
           onUploadAvatar={handleUploadAvatar}
           onClearAvatar={handleClearAvatar}
           onUploadQrImage={handleUploadQrAndEnable}
@@ -717,6 +759,7 @@ export default function App() {
         qrImage={qrImage}
         avatarImage={avatarImage}
         photoImage={photoImage}
+        inlineImages={inlineImages}
         photoMode={photoMode}
         fonts={allFonts}
         fallbackFont={activeFont}

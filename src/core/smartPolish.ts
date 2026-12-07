@@ -9,7 +9,8 @@ import {
   hasHighlightMarkers,
 } from './goldenSentence';
 
-const BLOCK_PREFIX_RE = /^(?:#{1,3}\s+|>\s?|::\s+|[-*•]\s+|\d{1,2}\.\s+|([-*_=])\1{2,}$)/;
+const BLOCK_PREFIX_RE =
+  /^(?:#{1,6}\s+|>\s?|::\s+|(?:[-*+]|•|▪|◦)\s+\[[ xX]\]\s+|(?:[-*+·]\s+|[•▪◦]\s*)|\d{1,3}(?:[.)）]\s+|、\s*)|!\[[^\]]*\]\([^)\s]+\)$|(`{3,}|~{3,})|([-*_=])\1{2,}$)/;
 const TERMINAL_PUNCT_RE = /[。！？!?：:；;”）』》」.]$/;
 
 function polishCjkPunctuation(segment: string): string {
@@ -35,23 +36,30 @@ function polishOutsideProtectedSpans(text: string): string {
 
 function unwrapPdfLines(lines: string[]): string[] {
   const out: string[] = [];
+  let inFence = false;
   for (let i = 0; i < lines.length; i++) {
     const cur = lines[i]!;
-    if (!cur) {
-      out.push('');
+    const trimmedCur = cur.trim();
+    if (/^(`{3,}|~{3,})/.test(trimmedCur)) {
+      inFence = !inFence;
+      out.push(cur);
+      continue;
+    }
+    if (inFence || !trimmedCur) {
+      out.push(trimmedCur ? cur : '');
       continue;
     }
 
     let merged = cur;
     while (
       i + 1 < lines.length &&
-      lines[i + 1] !== '' &&
-      !BLOCK_PREFIX_RE.test(merged) &&
-      !BLOCK_PREFIX_RE.test(lines[i + 1]!) &&
+      lines[i + 1]!.trim() !== '' &&
+      !BLOCK_PREFIX_RE.test(merged.trim()) &&
+      !BLOCK_PREFIX_RE.test(lines[i + 1]!.trim()) &&
       [...merged.replace(/\s+/g, '')].length >= 26 &&
-      !TERMINAL_PUNCT_RE.test(merged)
+      !TERMINAL_PUNCT_RE.test(merged.trim())
     ) {
-      const next = lines[i + 1]!;
+      const next = lines[i + 1]!.trim();
       const joiner =
         /[A-Za-z0-9]$/.test(merged) && /^[A-Za-z0-9]/.test(next) ? ' ' : '';
       merged = `${merged}${joiner}${next}`;
@@ -66,7 +74,15 @@ export function smartPolishPosterText(raw: string): string {
   const normalized = raw
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .map((l) => l.trim())
+    .map((l) => {
+      const trimmed = l.trim();
+      if (!trimmed) return '';
+      // Preserve leading indentation for nested lists and indented lines
+      const leading = l.match(/^[ \t]+/)?.[0] ?? '';
+      return leading && BLOCK_PREFIX_RE.test(trimmed)
+        ? `${leading.replace(/\t/g, '  ')}${trimmed}`
+        : trimmed;
+    })
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

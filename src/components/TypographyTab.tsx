@@ -14,14 +14,25 @@ import {
 } from 'lucide-react';
 import type {
   ExportFormat,
+  OrderedListStyle,
   PaddingPreset,
   PosterTheme,
   PosterTypography,
   SlideNumberStyle,
   VerticalAlign,
 } from '../core/types';
+import { STAMP_BADGE_PRESETS } from '../core/markdown';
 import { DisclosureCard } from './ui/DisclosureCard';
 import { ToggleSwitch } from './ui/ToggleSwitch';
+
+const BADGE_DOT_HEX: Record<string, string> = {
+  purple: '#7C3AED',
+  red: '#DC2626',
+  orange: '#D97706',
+  green: '#059669',
+  blue: '#2563EB',
+  ink: '#181426',
+};
 
 const EXPORT_FORMATS: { id: ExportFormat; label: string }[] = [
   { id: 'png', label: 'PNG 无损' },
@@ -44,6 +55,13 @@ const SLIDE_NUMBER_STYLES: { id: SlideNumberStyle; label: string }[] = [
   { id: 'compact', label: '1/6' },
   { id: 'dots', label: '进度圆点' },
   { id: 'none', label: '隐藏' },
+];
+
+const ORDERED_LIST_STYLES: { id: OrderedListStyle; label: string }[] = [
+  { id: 'underline', label: '01 下划线' },
+  { id: 'editorial', label: '1. 极简' },
+  { id: 'pill', label: '01 胶囊' },
+  { id: 'outline', label: '① 圆环' },
 ];
 
 interface TypographyTabProps {
@@ -76,6 +94,7 @@ export function TypographyTab({
     typography.slideNumberStyle !== 'padded'
       ? SLIDE_NUMBER_STYLES.find((s) => s.id === typography.slideNumberStyle)?.label
       : null,
+    typography.stampBadge ? `徽章·${typography.stampBadge.split('|')[0]}` : null,
     !typography.showDecorMark ? '隐藏装饰' : null,
   ].filter(Boolean);
   const editorialStatus =
@@ -253,6 +272,24 @@ export function TypographyTab({
         ))}
 
         <div className="space-y-1.5 pt-1">
+          <span className="text-[11px] font-medium text-[#57506E]">有序编号样式</span>
+          <div className="grid grid-cols-4 gap-1">
+            {ORDERED_LIST_STYLES.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onUpdateTypography('orderedListStyle', opt.id)}
+                className={`rounded-lg border py-1 text-[11px] font-medium transition ${pillClass(
+                  typography.orderedListStyle === opt.id,
+                )}`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1.5 pt-1">
           <span className="text-[11px] font-medium text-[#57506E]">多图页码样式</span>
           <div className="grid grid-cols-4 gap-1">
             {SLIDE_NUMBER_STYLES.map((opt) => (
@@ -267,6 +304,53 @@ export function TypographyTab({
                 {opt.label}
               </button>
             ))}
+          </div>
+        </div>
+        <div className="space-y-1.5 pt-1">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-[#57506E]">
+              右上角贴纸徽章（正文也可用 ::badge[...]）
+            </span>
+            {typography.stampBadge && (
+              <button
+                type="button"
+                onClick={() => onUpdateTypography('stampBadge', '')}
+                className="text-[10.5px] font-medium text-[#6D28D9] hover:underline"
+              >
+                清除
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <button
+              type="button"
+              onClick={() => onUpdateTypography('stampBadge', '')}
+              className={`rounded-lg border px-2 py-0.5 text-[10.5px] font-medium transition ${pillClass(
+                !typography.stampBadge,
+              )}`}
+            >
+              无
+            </button>
+            {STAMP_BADGE_PRESETS.map((preset) => {
+              const value = `${preset.label}|${preset.color}`;
+              const active = typography.stampBadge === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => onUpdateTypography('stampBadge', active ? '' : value)}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-medium transition ${pillClass(
+                    active,
+                  )}`}
+                >
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: BADGE_DOT_HEX[preset.color] ?? '#7C3AED' }}
+                  />
+                  <span>{preset.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </DisclosureCard>

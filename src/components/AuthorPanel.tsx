@@ -5,7 +5,7 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useEffect, useRef, useState } from 'react';
-import { ImagePlus, Palette, Stamp, Trash2, User } from 'lucide-react';
+import { ImagePlus, Layers, Palette, Stamp, Trash2, User } from 'lucide-react';
 import type {
   AuthorProfile,
   PhotoMode,
@@ -48,6 +48,7 @@ interface AuthorPanelProps {
   onClearPhoto: () => Promise<void>;
   onChangePhotoMode: (mode: PhotoMode) => void;
   onExtractPaletteFromPhoto: () => void;
+  onExtractSilkFromPhoto?: () => void;
   onUploadAvatar: (file: File) => Promise<void>;
   onClearAvatar: () => Promise<void>;
   onUploadQrImage: (file: File) => Promise<void>;
@@ -75,6 +76,7 @@ export function AuthorPanel({
   onClearPhoto,
   onChangePhotoMode,
   onExtractPaletteFromPhoto,
+  onExtractSilkFromPhoto,
   onUploadAvatar,
   onClearAvatar,
   onUploadQrImage,
@@ -157,6 +159,16 @@ export function AuthorPanel({
                   <Palette size={11} />
                   <span>提取渐变配色</span>
                 </button>
+                {onExtractSilkFromPhoto && (
+                  <button
+                    type="button"
+                    onClick={onExtractSilkFromPhoto}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#CFFAFE] bg-[#ECFEFF] px-2.5 py-1 text-[11px] font-medium text-[#0E7490] hover:bg-[#CFFAFE]"
+                  >
+                    <Layers size={11} />
+                    <span>互补丝绸底板</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   aria-label="移除配图"

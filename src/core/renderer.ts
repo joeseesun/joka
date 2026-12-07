@@ -22,7 +22,11 @@ import {
   FALLBACK_SANS_STACK,
   getFontStack,
 } from './fonts';
-import { parseMarkdownBlocks, stripMarkdownBlockMarkers } from './markdown';
+import {
+  parseMarkdownBlocks,
+  parseStampBadgeSpec,
+  stripMarkdownBlockMarkers,
+} from './markdown';
 import { computeAutoFontSize } from './typography';
 import {
   drawPosterBackground,
@@ -39,12 +43,21 @@ import {
   drawCalloutBox,
   drawEditorialDivider,
   drawFooterBar,
-  drawOrderedBadge,
   drawRoundedRect,
   drawTokensLine,
   fitSingleLine,
-  getInlineCodeMetrics,
 } from './rendererDecor';
+import {
+  drawCodeBlockBox,
+  drawEditorialStampBadge,
+  drawInlineImageBlock,
+  drawInlineImageRow,
+  drawOrderedBadge,
+  drawTableBlock,
+  drawTaskCheckbox,
+  drawUnorderedBullet,
+  measureStampBadge,
+} from './rendererMedia';
 import { drawGhostWatermark } from './stageExtras';
 import { applyShowcaseTiltTransform } from './stageShowcase';
 import { resolveQrRenderState } from './qrcode';
@@ -78,7 +91,7 @@ export function renderPosterCanvas(
   const options = normalizeRenderOptions(backgroundOrOptions);
   const qrState = resolveQrRenderState(options.qrCode, options.qrImage, options.slideMeta);
   const W = ratio.width;
-  const fontStack = getFontStack(font);
+  const fontStack = getFontStack(font, typography.latinFontId);
   const rawBody = input.text.trim() || '请选中网页文字，或在此输入你喜欢的句子。';
   const plainCharCount = [...rawBody.replace(/[#>*=\-:\s]/g, '')].length;
 
@@ -220,7 +233,9 @@ export function renderPosterCanvas(
     stageOptions,
   );
 
+  const isDnaCover = Boolean(options.slideMeta?.isCover && typography.seriesDnaLock);
   const centerAlign =
+    isDnaCover ||
     typography.align === 'center' ||
     (typography.align === 'theme' && probeFrame.defaultCenter);
   const enableDropCap = Boolean(
@@ -266,7 +281,13 @@ export function renderPosterCanvas(
     fontStack,
     font.weight,
     boldWeight,
-    { availHeight: fixedAvailH, enableDropCap, isCover: options.slideMeta?.isCover },
+    {
+      availHeight: fixedAvailH,
+      enableDropCap,
+      isCover: options.slideMeta?.isCover,
+      inlineImages: options.inlineImages,
+      orderedListStyle: typography.orderedListStyle,
+    },
   );
 
   while (
@@ -286,7 +307,13 @@ export function renderPosterCanvas(
       fontStack,
       font.weight,
       boldWeight,
-      { availHeight: fixedAvailH, enableDropCap, isCover: options.slideMeta?.isCover },
+      {
+        availHeight: fixedAvailH,
+        enableDropCap,
+        isCover: options.slideMeta?.isCover,
+        inlineImages: options.inlineImages,
+        orderedListStyle: typography.orderedListStyle,
+      },
     );
   }
 
@@ -424,8 +451,35 @@ export function renderPosterCanvas(
     ratio.id === '16:9',
   );
 
+  // Precompute centered block-rail origin for each contiguous list group when centerAlign is active
+  const centeredListOriginX = new Map<number, number>();
+  if (effectiveCenterAlign) {
+    const groupMaxRowW = new Map<number, number>();
+    for (const item of laidOut.positioned) {
+      if (item.block.type !== 'list' || item.listGroupId === undefined) continue;
+      const maxLineW = item.lines.reduce((m, ln) => Math.max(m, ln.width), 0);
+      const rowW = item.indentX + maxLineW;
+      const prev = groupMaxRowW.get(item.listGroupId) ?? 0;
+      if (rowW > prev) groupMaxRowW.set(item.listGroupId, rowW);
+    }
+    for (const [gid, maxRowW] of groupMaxRowW.entries()) {
+      const clampedW = Math.min(frame.width, maxRowW);
+      centeredListOriginX.set(gid, frame.left + Math.max(0, Math.round((frame.width - clampedW) / 2)));
+    }
+  }
+
+  const cornerBadgeBlock = blocks.find(
+    (b): b is Extract<(typeof blocks)[number], { type: 'corner-badge' }> =>
+      b.type === 'corner-badge',
+  );
+  const activeCornerBadge =
+    cornerBadgeBlock?.badge ??
+    (typography.stampBadge ? parseStampBadgeSpec(typography.stampBadge) : null);
+
+  const layoutBlocks: { y: number; height: number; type: string }[] = [];
   let y = quoteStartY;
   for (const item of laidOut.positioned) {
+    const blockStartY = y;
     const {
       block,
       lines,
@@ -439,6 +493,24 @@ export function renderPosterCanvas(
       calloutHeaderH = 0,
       calloutPadX = 0,
       calloutPadY = 0,
+      markerOffsetX = 0,
+      markerSlotW = 0,
+      listGroupId,
+      codeLines,
+      codePadX = 22,
+      codePadY = 16,
+      codeHeaderH = 0,
+      codeGutterW = 0,
+      tableHeaders,
+      tableRows,
+      tableColWidths,
+      tableRowH = 40,
+      imageDrawW,
+      imageDrawH,
+      imageCaption,
+      imageCaptions,
+      imageRowGap = 14,
+      imageCaptionSize = 16,
     } = item;
 
     if (block.type === 'divider') {
@@ -446,6 +518,92 @@ export function renderPosterCanvas(
       const lineW = Math.min(220, frame.width * 0.36);
       const cx = effectiveCenterAlign ? W / 2 : frame.left + lineW / 2;
       drawEditorialDivider(ctx, cx, midY, lineW, effectiveTheme);
+      layoutBlocks.push({ y: blockStartY, height, type: block.type });
+      y += height + gapAfter;
+      continue;
+    }
+
+    if (block.type === 'table' && tableHeaders && tableRows && tableColWidths) {
+      drawTableBlock(
+        ctx,
+        frame.left,
+        y,
+        frame.width,
+        height,
+        tableHeaders,
+        tableRows,
+        block.alignments,
+        tableColWidths,
+        tableRowH,
+        bSize,
+        effectiveTheme,
+        fontStack,
+        font.weight,
+        boldWeight,
+      );
+      layoutBlocks.push({ y: blockStartY, height, type: block.type });
+      y += height + gapAfter;
+      continue;
+    }
+
+    if (block.type === 'codeblock' && codeLines) {
+      drawCodeBlockBox(
+        ctx,
+        frame.left,
+        y,
+        frame.width,
+        height,
+        block.lang,
+        codeLines,
+        bSize,
+        lineH,
+        codePadX,
+        codePadY,
+        codeHeaderH,
+        effectiveTheme,
+        codeGutterW,
+      );
+      layoutBlocks.push({ y: blockStartY, height, type: block.type });
+      y += height + gapAfter;
+      continue;
+    }
+
+    if (block.type === 'image' && imageDrawW && imageDrawH) {
+      const imgX = frame.left + Math.round((frame.width - imageDrawW) / 2);
+      drawInlineImageBlock(
+        ctx,
+        options.inlineImages?.[block.src],
+        imgX,
+        y,
+        imageDrawW,
+        imageDrawH,
+        imageCaption ?? '',
+        imageCaptionSize,
+        effectiveTheme,
+        fontStack,
+        block.layout,
+      );
+      layoutBlocks.push({ y: blockStartY, height, type: block.type });
+      y += height + gapAfter;
+      continue;
+    }
+
+    if (block.type === 'image-row' && imageDrawW && imageDrawH) {
+      drawInlineImageRow(
+        ctx,
+        options.inlineImages?.[block.items[0].src],
+        options.inlineImages?.[block.items[1].src],
+        frame.left,
+        y,
+        imageDrawW,
+        imageDrawH,
+        imageRowGap,
+        imageCaptions ?? ['', ''],
+        imageCaptionSize,
+        effectiveTheme,
+        fontStack,
+      );
+      layoutBlocks.push({ y: blockStartY, height, type: block.type });
       y += height + gapAfter;
       continue;
     }
@@ -467,11 +625,16 @@ export function renderPosterCanvas(
 
     const isHeading = block.type === 'heading';
     const isQuote = block.type === 'quote';
+    const isCompletedTask = block.type === 'list' && block.checked === true;
     const activeStack = isBilingual ? FALLBACK_LATIN_STACK : fontStack;
     const italicPrefix = isBilingual ? 'italic ' : '';
     const regularSpec = `${italicPrefix}${isHeading ? boldWeight : font.weight} ${bSize}px ${activeStack}`;
     const boldSpec = `${italicPrefix}${boldWeight} ${bSize}px ${activeStack}`;
-    const textColor = isQuote || isBilingual ? effectiveTheme.soft : effectiveTheme.ink;
+    const textColor = isCompletedTask
+      ? effectiveTheme.muted
+      : isQuote || isBilingual
+        ? effectiveTheme.soft
+        : effectiveTheme.ink;
 
     if (isQuote && !effectiveCenterAlign) {
       ctx.save();
@@ -481,16 +644,40 @@ export function renderPosterCanvas(
       ctx.restore();
     }
 
-    if (block.type === 'list' && !effectiveCenterAlign) {
-      if (block.ordered) {
-        drawOrderedBadge(ctx, block.marker, frame.left, y, bSize, lineH, effectiveTheme);
+    const listOriginX =
+      block.type === 'list' && effectiveCenterAlign && listGroupId !== undefined
+        ? (centeredListOriginX.get(listGroupId) ?? frame.left)
+        : frame.left;
+
+    if (block.type === 'list') {
+      const markerX = listOriginX + markerOffsetX;
+      if (block.checked !== undefined) {
+        drawTaskCheckbox(ctx, block.checked, markerX, y, bSize, lineH, effectiveTheme, markerSlotW);
+      } else if (block.ordered) {
+        drawOrderedBadge(
+          ctx,
+          block.marker,
+          markerX,
+          y,
+          bSize,
+          lineH,
+          effectiveTheme,
+          block.depth,
+          markerSlotW,
+          typography.orderedListStyle,
+          fontStack,
+        );
       } else {
-        ctx.save();
-        ctx.fillStyle = effectiveTheme.accent;
-        ctx.beginPath();
-        ctx.arc(frame.left + 9, y + lineH * 0.48, Math.max(3.5, bSize * 0.1), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        drawUnorderedBullet(
+          ctx,
+          markerX,
+          y,
+          bSize,
+          lineH,
+          effectiveTheme,
+          block.depth,
+          markerSlotW,
+        );
       }
     }
 
@@ -510,13 +697,18 @@ export function renderPosterCanvas(
       ctx.shadowOffsetY = 2;
     }
 
+    const lineCenterAlign = effectiveCenterAlign && block.type !== 'list';
+
     lines.forEach((ln, lineIdx) => {
       y += lineH;
       const baselineY = y - lineH * 0.28;
       const dropOffset = dropCap && lineIdx < 2 ? dropCap.width : 0;
-      const lx = effectiveCenterAlign
+      const lx = lineCenterAlign
         ? (W - ln.width) / 2
-        : frame.left + calloutPadX + indentX + dropOffset;
+        : (block.type === 'list' ? listOriginX : frame.left) +
+          calloutPadX +
+          indentX +
+          dropOffset;
       drawTokensLine(
         ctx,
         ln,
@@ -529,7 +721,8 @@ export function renderPosterCanvas(
         regularSpec,
         boldSpec,
         textColor,
-        effectiveCenterAlign,
+        lineCenterAlign,
+        isCompletedTask,
       );
     });
 
@@ -541,7 +734,23 @@ export function renderPosterCanvas(
       y += (2 - lines.length) * lineH;
     }
 
+    layoutBlocks.push({ y: blockStartY, height, type: block.type });
     y += calloutPadY + gapAfter;
+  }
+
+  if (activeCornerBadge && !isCinemaSub) {
+    const metrics = measureStampBadge(ctx, activeCornerBadge, Math.max(36, fontSize));
+    const badgeX = frame.right - metrics.width - (showSlideBadge ? 84 : 4);
+    const badgeY = frame.kickerY - 4;
+    drawEditorialStampBadge(
+      ctx,
+      activeCornerBadge,
+      badgeX,
+      badgeY,
+      Math.max(36, fontSize),
+      effectiveTheme,
+      true,
+    );
   }
 
   drawFooterBar(
@@ -613,5 +822,6 @@ export function renderPosterCanvas(
     pixelHeight: canvas.height,
     truncated: laidOut.truncated,
     effectiveFontSize: fontSize,
+    layoutBlocks,
   };
 }

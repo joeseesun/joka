@@ -156,6 +156,9 @@ export function getRepresentativeBgHex(bg: ResolvedBackground): string {
     if (bg.via) return normalizeHex(bg.via) ?? '#FFFFFF';
     return blendRgbHex(bg.from, bg.to);
   }
+  if (bg.kind === 'silk') {
+    return normalizeHex(bg.colorB) ?? '#1E1B4B';
+  }
   return normalizeHex(bg.bg) ?? '#FFFFFF';
 }
 
@@ -170,6 +173,9 @@ export function isBackgroundDark(bg: ResolvedBackground): boolean {
       ? lFrom * 0.3 + getRelativeLuminance(bg.via) * 0.4 + lTo * 0.3
       : (lFrom + lTo) * 0.5;
     return avg < DARK_LUMINANCE_THRESHOLD;
+  }
+  if (bg.kind === 'silk') {
+    return bg.dark;
   }
   if (bg.kind === 'scene') {
     return Boolean(bg.dark) || getRelativeLuminance(bg.bg) < DARK_LUMINANCE_THRESHOLD;

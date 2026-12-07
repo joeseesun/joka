@@ -1,16 +1,20 @@
 /**
  * [INPUT]: depends on PhotoMode from ../core/types and mediaStorage helpers from ../lib/mediaStorage
- * [OUTPUT]: exports useStudioMedia hook managing compressed photo, avatar, and custom QR image assets and upload/clear handlers
+ * [OUTPUT]: exports useStudioMedia hook managing compressed hero photo, inline Markdown card images, avatar, and custom QR image assets
  * [POS]: studio media asset state & persistence hook inside src/studio/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PhotoMode } from '../core/types';
 import {
+  compressImageDataUrl,
   compressImageFile,
+  createInlineImageRef,
   loadHtmlImage,
+  loadInlineImagesMap,
   loadMediaDataUrl,
   loadPhotoMode,
+  saveInlineImagesMap,
   saveMediaDataUrl,
   savePhotoMode,
 } from '../lib/mediaStorage';
@@ -28,6 +32,11 @@ export function useStudioMedia(
   const [photoOpenSignal, setPhotoOpenSignal] = useState(0);
   const [mediaLoaded, setMediaLoaded] = useState(false);
 
+  const [inlineImageUrls, setInlineImageUrls] = useState<Record<string, string>>({});
+  const [inlineImages, setInlineImages] = useState<Record<string, HTMLImageElement | null>>({});
+  const inlineUrlsRef = useRef<Record<string, string>>({});
+  inlineUrlsRef.current = inlineImageUrls;
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -37,10 +46,13 @@ export function useStudioMedia(
         loadMediaDataUrl('qr'),
         loadPhotoMode(),
       ]);
-      const [avatarImg, photoImg, qrImg] = await Promise.all([
+      const savedInline = loadInlineImagesMap();
+      const inlineEntries = Object.entries(savedInline);
+      const [avatarImg, photoImg, qrImg, loadedInlineImgs] = await Promise.all([
         loadHtmlImage(loadedAvatarUrl),
         loadHtmlImage(loadedPhotoUrl),
         loadHtmlImage(loadedQrUrl),
+        Promise.all(inlineEntries.map(async ([k, u]) => [k, await loadHtmlImage(u)] as const)),
       ]);
       if (!active) return;
       setAvatarDataUrl(loadedAvatarUrl);
@@ -50,12 +62,48 @@ export function useStudioMedia(
       setQrDataUrl(loadedQrUrl);
       setQrImage(qrImg);
       setPhotoMode(photoImg ? (loadedMode === 'none' ? 'top' : loadedMode) : 'none');
+
+      const nextUrls: Record<string, string> = {};
+      const nextImgs: Record<string, HTMLImageElement | null> = {};
+      for (const [k, img] of loadedInlineImgs) {
+        if (img && savedInline[k]) {
+          nextUrls[k] = savedInline[k]!;
+          nextImgs[k] = img;
+        }
+      }
+      setInlineImageUrls(nextUrls);
+      setInlineImages(nextImgs);
       setMediaLoaded(true);
     })();
     return () => {
       active = false;
     };
   }, []);
+
+  const applyPhotoDataUrl = useCallback(
+    async (rawDataUrl: string, notifyText?: string): Promise<boolean> => {
+      try {
+        const dataUrl = await compressImageDataUrl(rawDataUrl, 1280, 0.86);
+        const img = await loadHtmlImage(dataUrl);
+        if (!img) throw new Error('无法解析该图片');
+        setPhotoDataUrl(dataUrl);
+        setPhotoImage(img);
+        const nextMode = photoMode === 'none' ? 'top' : photoMode;
+        setPhotoMode(nextMode);
+        setPhotoOpenSignal((n) => n + 1);
+        await Promise.all([
+          saveMediaDataUrl('photo', dataUrl),
+          savePhotoMode(nextMode),
+        ]);
+        if (notifyText) onNotify(notifyText, 'success');
+        return true;
+      } catch (err) {
+        onNotify(err instanceof Error ? err.message : '加载配图失败', 'error');
+        return false;
+      }
+    },
+    [photoMode, onNotify],
+  );
 
   const handleUploadPhoto = useCallback(
     async (file: File) => {
@@ -91,6 +139,69 @@ export function useStudioMedia(
     setPhotoMode(nextMode);
     void savePhotoMode(nextMode);
   }, []);
+
+  const registerInlineImageDataUrl = useCallback(
+    async (rawDataUrl: string): Promise<string | null> => {
+      try {
+        const dataUrl = await compressImageDataUrl(rawDataUrl, 1280, 0.86);
+        const img = await loadHtmlImage(dataUrl);
+        if (!img) return null;
+        const ref = createInlineImageRef();
+        const nextUrls = { ...inlineUrlsRef.current, [ref]: dataUrl };
+        inlineUrlsRef.current = nextUrls;
+        setInlineImageUrls(nextUrls);
+        setInlineImages((prev) => ({ ...prev, [ref]: img }));
+        saveInlineImagesMap(nextUrls);
+        return ref;
+      } catch {
+        return null;
+      }
+    },
+    [],
+  );
+
+  const registerInlineImageFile = useCallback(
+    async (file: File): Promise<string | null> => {
+      try {
+        const dataUrl = await compressImageFile(file, 1280, 0.86);
+        const img = await loadHtmlImage(dataUrl);
+        if (!img) throw new Error('无法解析该图片');
+        const ref = createInlineImageRef();
+        const nextUrls = { ...inlineUrlsRef.current, [ref]: dataUrl };
+        inlineUrlsRef.current = nextUrls;
+        setInlineImageUrls(nextUrls);
+        setInlineImages((prev) => ({ ...prev, [ref]: img }));
+        saveInlineImagesMap(nextUrls);
+        return ref;
+      } catch (err) {
+        onNotify(err instanceof Error ? err.message : '插入图片失败', 'error');
+        return null;
+      }
+    },
+    [onNotify],
+  );
+
+  const removeInlineImage = useCallback((ref: string) => {
+    const nextUrls = { ...inlineUrlsRef.current };
+    delete nextUrls[ref];
+    inlineUrlsRef.current = nextUrls;
+    setInlineImageUrls(nextUrls);
+    setInlineImages((prev) => {
+      const next = { ...prev };
+      delete next[ref];
+      return next;
+    });
+    saveInlineImagesMap(nextUrls);
+  }, []);
+
+  const promoteInlineImageToPhoto = useCallback(
+    async (ref: string) => {
+      const url = inlineUrlsRef.current[ref];
+      if (!url) return;
+      await applyPhotoDataUrl(url, '已转为海报顶图，可在「配图与氛围取色」切换拍立得/氛围底');
+    },
+    [applyPhotoDataUrl],
+  );
 
   const handleUploadAvatar = useCallback(
     async (file: File) => {
@@ -148,6 +259,13 @@ export function useStudioMedia(
     qrImage,
     photoMode,
     photoOpenSignal,
+    inlineImageUrls,
+    inlineImages,
+    applyPhotoDataUrl,
+    registerInlineImageDataUrl,
+    registerInlineImageFile,
+    removeInlineImage,
+    promoteInlineImageToPhoto,
     handleUploadPhoto,
     handleClearPhoto,
     handleChangePhotoMode,

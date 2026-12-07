@@ -1,7 +1,7 @@
 /**
  * [INPUT]: depends on Studio/events and all IPC types from ../mygo (generated from studio.go),
  *          domFragmentToMarkdown/cleanPageAttribution from ../core/selectionExtract, PosterInput from ../core/types
- * [OUTPUT]: exports desktop capability wrappers (capture, single/folder export, export dir chooser/opener, window, settings, Keychain API keys, LLM/CLI AI, updater) with graceful browser fallbacks
+ * [OUTPUT]: exports desktop capability wrappers (capture, area OCR, silent copy notify, multi-grab basket, single/folder export, export dir chooser/opener, window, settings, Keychain API keys, LLM/CLI AI, updater) with graceful browser fallbacks
  * [POS]: the only file of the page that talks to Go. UI & hooks call it so core/ stays free of desktop APIs.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -13,6 +13,10 @@ import {
   type AIProviderConfig,
   type AITestResult,
   type AppInfo,
+  type BasketItemPreview,
+  type BasketSnapshot,
+  type Capture,
+  type CapturedImage,
   type Delivery,
   type FoundAgent,
   type Settings,
@@ -21,7 +25,12 @@ import {
   type UpdateProgressEvent,
   type UpdateSnapshot,
 } from '../mygo';
-import { cleanPageAttribution, domFragmentToMarkdown } from '../core/selectionExtract';
+import {
+  cleanPageAttribution,
+  domFragmentToMarkdownWithMeta,
+  selectPreferredCapturedText,
+  type ExtractedImageRef,
+} from '../core/selectionExtract';
 import type { PosterInput } from '../core/types';
 
 export type {
@@ -30,6 +39,10 @@ export type {
   AIProviderConfig,
   AITestResult,
   AppInfo,
+  BasketItemPreview,
+  BasketSnapshot,
+  Capture,
+  CapturedImage,
   Delivery,
   FoundAgent,
   Settings,
@@ -114,32 +127,102 @@ export function subscribeCaptures(onDelivery: (d: Delivery) => void): () => void
   }
 }
 
-function htmlToMarkdown(html: string): string {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  return domFragmentToMarkdown(doc.body);
+export interface CapturedPayload {
+  input: Pick<PosterInput, 'text' | 'attribution' | 'sourceUrl'> | null;
+  clipboardImages: CapturedImage[];
+  htmlImages: ExtractedImageRef[];
+  sourceUrl?: string;
 }
 
-/** 把一次划词转成海报输入：优先用富文本（保留粗体、列表），出处取页面标题或 App 名。 */
-export function deliveryToInput(
-  d: Delivery,
-): Pick<PosterInput, 'text' | 'attribution' | 'sourceUrl'> | null {
-  const { capture } = d;
-  const rich = capture.html ? htmlToMarkdown(capture.html) : '';
-  const text = (rich.trim() ? rich : capture.text).trim();
-  if (!text) return null;
+export function fetchImageNative(rawURL: string, referer = ''): Promise<CapturedImage> {
+  return Studio.fetchImage(rawURL, referer);
+}
+
+export function htmlToMarkdownResult(html: string, baseUrl?: string) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  return domFragmentToMarkdownWithMeta(doc.body, baseUrl);
+}
+
+/** 把单次 Capture 转成海报输入（兼容纯文本、富文本与图文/纯图选区），严格保留原文换行。 */
+export function captureToPayload(capture: Capture): CapturedPayload | null {
+  const sourceUrl = capture.source.url || undefined;
+  const rich = capture.html ? htmlToMarkdownResult(capture.html, sourceUrl) : null;
+  const text = selectPreferredCapturedText(capture.text ?? '', rich);
+  const clipboardImages = capture.images ?? [];
+  const htmlImages = rich?.images ?? [];
+
+  if (!text && clipboardImages.length === 0 && htmlImages.length === 0) {
+    return null;
+  }
+
   const { source } = capture;
   return {
-    text,
-    attribution: cleanPageAttribution({ title: source.title || source.app }),
-    sourceUrl: source.url || undefined,
+    input: text
+      ? {
+          text,
+          attribution: cleanPageAttribution({ title: source.title || source.app }),
+          sourceUrl,
+        }
+      : null,
+    clipboardImages,
+    htmlImages,
+    sourceUrl,
   };
 }
 
+/** 把一次划词转成海报输入（兼容纯文本、富文本与图文/纯图选区），严格保留原文换行。 */
+export function deliveryToPayload(d: Delivery): CapturedPayload | null {
+  return captureToPayload(d.capture);
+}
+
+/** 兼容旧签名：仅提取文本与出处。 */
+export function deliveryToInput(
+  d: Delivery,
+): Pick<PosterInput, 'text' | 'attribution' | 'sourceUrl'> | null {
+  return deliveryToPayload(d)?.input ?? null;
+}
+
 export const NOTICE_TEXT: Record<string, string> = {
-  'no-access': '需要「辅助功能」权限，才能读取其他 App 里选中的文字',
+  'no-access': '需要「辅助功能」权限，才能读取其他 App 里选中的文字或图片',
   private: '密码管理器里的内容不会被读取',
-  empty: '没有读到选中的文字。先选中一段文字，再按快捷键',
+  empty: '没有读到选中的文字或图片。先选中内容，再按快捷键',
+  'ocr-empty': '未在截图区域识别到文字，请尝试放大选区或更换清晰区域',
 };
+
+/* ============================================================
+ * 静默成图反馈、离线区域 OCR 与多段摘录篮
+ * ============================================================ */
+
+export function triggerAreaOCRNative(): Promise<void> {
+  return Studio.triggerAreaOCR();
+}
+
+export function notifySilentCopiedNative(ok: boolean): void {
+  void Studio.notifySilentCopied(ok).catch(() => {});
+}
+
+export const getBasketStatusNative = (): Promise<BasketSnapshot> =>
+  Studio.basketStatus().catch(() => ({ count: 0, items: [] }));
+
+export const flushBasketNative = (): Promise<number> =>
+  Studio.flushBasketToStudio().catch(() => 0);
+
+export const clearBasketNative = (): Promise<BasketSnapshot> =>
+  Studio.clearBasket().catch(() => ({ count: 0, items: [] }));
+
+export const removeBasketItemNative = (id: string): Promise<BasketSnapshot> =>
+  Studio.removeBasketItem(id).catch(() => ({ count: 0, items: [] }));
+
+export function subscribeBasketUpdated(
+  onBasket: (snap: BasketSnapshot) => void,
+): () => void {
+  void getBasketStatusNative().then(onBasket);
+  try {
+    return events.basketUpdated.on(onBasket);
+  } catch {
+    return () => {};
+  }
+}
 
 /* ============================================================
  * 窗口、快捷键与系统状态
@@ -156,7 +239,7 @@ export const grantAccess = (): Promise<boolean> => Studio.grantAccess();
 
 export const getAppInfoNative = (): Promise<AppInfo> =>
   Studio.appInfo().catch(() => ({
-    version: '0.5.1',
+    version: '0.6.0',
     openAtLogin: false,
     updaterEnabled: false,
     platform: typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) ? 'windows' : 'darwin',
@@ -209,6 +292,9 @@ export function prettyShortcut(a: string): string {
 export const getNativeSettings = (): Promise<Settings> =>
   Studio.getSettings().catch(() => ({
     shortcut: 'Alt+CmdOrCtrl+P',
+    silentShortcut: 'Alt+Shift+CmdOrCtrl+P',
+    ocrShortcut: 'Alt+Shift+CmdOrCtrl+S',
+    basketShortcut: 'Alt+CmdOrCtrl+A',
     dockMode: 'auto',
     autoCheckUpdate: true,
     autoDownloadUpdate: true,
@@ -249,7 +335,7 @@ export const checkUpdateNative = (): Promise<UpdateCheckResult> =>
   Studio.checkUpdate().catch(() => ({
     enabled: false,
     available: false,
-    currentVersion: '0.5.1',
+    currentVersion: '0.6.0',
   }));
 
 export const installUpdateNative = (): Promise<void> => Studio.installUpdate();
@@ -262,7 +348,7 @@ export const getUpdateStatusNative = (): Promise<UpdateSnapshot> =>
   Studio.getUpdateStatus().catch(() => ({
     enabled: false,
     phase: 'idle',
-    currentVersion: '0.5.1',
+    currentVersion: '0.6.0',
   }));
 
 export const skipUpdateVersionNative = (version: string): Promise<void> =>

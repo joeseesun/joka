@@ -46,6 +46,7 @@ interface LookbookModalProps {
   qrImage?: HTMLImageElement | null;
   avatarImage?: HTMLImageElement | null;
   photoImage?: HTMLImageElement | null;
+  inlineImages?: Record<string, HTMLImageElement | null>;
   photoMode?: PhotoMode;
   fonts: PosterFont[];
   fallbackFont: PosterFont;
@@ -77,6 +78,7 @@ export function LookbookModal({
   qrImage,
   avatarImage,
   photoImage,
+  inlineImages,
   photoMode,
   fonts,
   fallbackFont,
@@ -151,10 +153,11 @@ export function LookbookModal({
       qrImage,
       avatarImage,
       photoImage,
+      inlineImages,
       photoMode,
       thumbCache: new Map(),
     }),
-    [input, ratio, baseTypography, author, qrCode, qrImage, avatarImage, photoImage, photoMode],
+    [input, ratio, baseTypography, author, qrCode, qrImage, avatarImage, photoImage, inlineImages, photoMode],
   );
 
   if (!open) return null;

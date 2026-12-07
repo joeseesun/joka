@@ -5,9 +5,10 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { POSTER_FONTS, loadPosterFont } from '../core/fonts';
+import { POSTER_FONTS, loadLatinFont, loadPosterFont } from '../core/fonts';
 import { renderPosterCanvas } from '../core/renderer';
 import type {
+  LayoutBlockRect,
   PhotoMode,
   PosterFont,
   PosterInput,
@@ -31,6 +32,7 @@ export function usePosterRender({
   resolvedBackground,
   avatarImage,
   photoImage,
+  inlineImages,
   qrImage,
   photoMode,
 }: {
@@ -44,6 +46,7 @@ export function usePosterRender({
   resolvedBackground: ResolvedBackground | null;
   avatarImage: HTMLImageElement | null;
   photoImage: HTMLImageElement | null;
+  inlineImages?: Record<string, HTMLImageElement | null>;
   qrImage: HTMLImageElement | null;
   photoMode: PhotoMode;
 }) {
@@ -55,6 +58,8 @@ export function usePosterRender({
   const [truncated, setTruncated] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const layoutBlocksRef = useRef<LayoutBlockRect[]>([]);
+  const logicalDimensionsRef = useRef({ width: 0, height: 0 });
   const resolvedFontRef = useRef<PosterFont>(POSTER_FONTS[0]!);
   const previewTokenRef = useRef(0);
   const previewUrlRef = useRef<string | null>(null);
@@ -101,6 +106,7 @@ export function usePosterRender({
           qrImage,
           avatarImage,
           photoImage,
+          inlineImages,
           photoMode,
           slideMeta:
             activeSlide.total > 1
@@ -109,6 +115,8 @@ export function usePosterRender({
         },
       );
       resolvedFontRef.current = font;
+      layoutBlocksRef.current = res.layoutBlocks ?? [];
+      logicalDimensionsRef.current = { width: res.logicalWidth, height: res.logicalHeight };
       setPreviewFontName(fontName);
       setDimensions({ width: res.pixelWidth, height: res.pixelHeight });
       setTruncated(res.truncated);
@@ -120,7 +128,12 @@ export function usePosterRender({
     };
 
     const render = async () => {
+      const latinId = prefs.typography.latinFontId ?? 'auto';
       if (!activeFont.sources?.length) {
+        if (latinId !== 'auto') {
+          await loadLatinFont(latinId);
+          if (request.signal.aborted) return;
+        }
         setLoadingFontId(null);
         draw(activeFont, activeFont.name, true);
         return;
@@ -131,7 +144,10 @@ export function usePosterRender({
         draw(fallbackFont, '系统字体', false);
       }, FONT_PREVIEW_DELAY_MS);
       const sampleText = [input.text, input.attribution, input.kicker].join(' ');
-      const loadedFamily = await loadPosterFont(activeFont, sampleText, request.signal);
+      const [loadedFamily] = await Promise.all([
+        loadPosterFont(activeFont, sampleText, request.signal),
+        latinId !== 'auto' ? loadLatinFont(latinId) : Promise.resolve(null),
+      ]);
       if (request.signal.aborted) return;
       window.clearTimeout(fallbackTimer);
       setLoadingFontId(null);
@@ -164,6 +180,7 @@ export function usePosterRender({
     resolvedBackground,
     avatarImage,
     photoImage,
+    inlineImages,
     qrImage,
     photoMode,
     publishPreview,
@@ -171,6 +188,8 @@ export function usePosterRender({
 
   return {
     canvasRef,
+    layoutBlocksRef,
+    logicalDimensionsRef,
     resolvedFontRef,
     loadingFontId,
     previewUrl,

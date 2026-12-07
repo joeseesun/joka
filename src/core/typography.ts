@@ -4,7 +4,12 @@
  * [POS]: pure Chinese/English typesetting engine with bold/code-aware measurement, CJK kinsoku, optical punctuation kerning, and orphan-line balancing inside core/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
-import type { PosterLayoutKind, PosterRatioId } from './types';
+import type {
+  PosterLayoutKind,
+  PosterRatioId,
+  RedactStyle,
+  StampBadgeSpec,
+} from './types';
 import type { InlineRun } from './markdown';
 
 export interface TextRun {
@@ -18,6 +23,12 @@ export interface StyledToken {
   highlight: boolean;
   isSpace: boolean;
   code?: boolean;
+  italic?: boolean;
+  strike?: boolean;
+  link?: boolean;
+  redact?: RedactStyle;
+  badge?: StampBadgeSpec;
+  isBreak?: boolean;
 }
 
 export interface LayoutLine {
@@ -31,7 +42,13 @@ export interface LayoutOutput {
   truncated: boolean;
 }
 
-export type TokenMeasureFn = (text: string, bold: boolean, code?: boolean) => number;
+export type TokenMeasureFn = (
+  text: string,
+  bold: boolean,
+  code?: boolean,
+  italic?: boolean,
+  badge?: StampBadgeSpec,
+) => number;
 
 const NO_START =
   /^[，。、：；！？）」』》〉】〕〗”’,.!?;:\])…—~·%‰°℃℉]/;
@@ -73,7 +90,7 @@ export function cleanExtractedText(raw: string): string {
  * `` `code` ``, `==highlight==`, and `**bold**` markers and line breaks.
  */
 export function applyPanguSpacing(text: string): string {
-  const parts = text.split(/(`[^`\n]+?`|==.+?==|\*\*.+?\*\*)/g);
+  const parts = text.split(/(\|\|[^|\n]+?\|\||::badge\[[^\]\n]+?\]|`[^`\n]+?`|==.+?==|\*\*.+?\*\*)/g);
   const spaceBetween = (segment: string) =>
     segment
       .replace(/([\u4e00-\u9fff\u3400-\u4dbf])([A-Za-z0-9@#&])/g, '$1 $2')
@@ -81,7 +98,11 @@ export function applyPanguSpacing(text: string): string {
 
   return parts
     .map((part) => {
-      if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      if (
+        (part.startsWith('`') && part.endsWith('`') && part.length > 2) ||
+        (part.startsWith('||') && part.endsWith('||') && part.length > 4) ||
+        (part.startsWith('::badge[') && part.endsWith(']'))
+      ) {
         return part;
       }
       if (
@@ -120,14 +141,44 @@ export function parseRichRuns(paragraph: string): TextRun[] {
   return runs.length > 0 ? runs : [{ text: paragraph, highlight: false }];
 }
 
-const TOKEN_PATTERN = /[A-Za-z0-9'’_\-./]+|[ \t]+|./gu;
+const TOKEN_PATTERN = /\n|[A-Za-z0-9'’_\-./]+|[ \t]+|./gu;
 
 export function tokenizeInlineRuns(runs: InlineRun[]): StyledToken[] {
   const tokens: StyledToken[] = [];
   for (const run of runs) {
+    if (run.redact) {
+      tokens.push({
+        text: run.text,
+        bold: false,
+        highlight: false,
+        isSpace: false,
+        redact: run.redact,
+      });
+      continue;
+    }
+    if (run.badge) {
+      tokens.push({
+        text: run.badge.label,
+        bold: true,
+        highlight: false,
+        isSpace: false,
+        badge: run.badge,
+      });
+      continue;
+    }
     if (run.code) {
-      const codePieces = run.text.split(/(\s+)/).filter(Boolean);
+      const codePieces = run.text.split(/(\n|[ \t]+)/).filter(Boolean);
       for (const piece of codePieces) {
+        if (piece === '\n') {
+          tokens.push({
+            text: '\n',
+            bold: false,
+            highlight: false,
+            isSpace: false,
+            isBreak: true,
+          });
+          continue;
+        }
         const isSpace = /^[ \t]+$/.test(piece);
         tokens.push({
           text: piece,
@@ -141,12 +192,26 @@ export function tokenizeInlineRuns(runs: InlineRun[]): StyledToken[] {
     }
     const pieces = run.text.match(TOKEN_PATTERN) ?? [];
     for (const piece of pieces) {
-      tokens.push({
+      if (piece === '\n') {
+        tokens.push({
+          text: '\n',
+          bold: false,
+          highlight: false,
+          isSpace: false,
+          isBreak: true,
+        });
+        continue;
+      }
+      const tok: StyledToken = {
         text: piece,
         bold: run.bold,
         highlight: run.highlight,
         isSpace: /^[ \t]+$/.test(piece),
-      });
+      };
+      if (run.italic) tok.italic = true;
+      if (run.strike) tok.strike = true;
+      if (run.link) tok.link = true;
+      tokens.push(tok);
     }
   }
   return tokens;
@@ -164,7 +229,7 @@ export function measureTokenList(
   letterSpacing: number,
 ): number {
   if (tokens.length === 0) return 0;
-  const widths = tokens.map((t) => measureText(t.text, t.bold, t.code));
+  const widths = tokens.map((t) => measureText(t.text, t.bold, t.code, t.italic, t.badge));
   let total = 0;
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i]!;
@@ -269,8 +334,9 @@ function visibleTokenCharCount(line: LayoutLine): number {
 }
 
 /**
- * Lays out inline styled runs (bold + highlight) with CJK kinsoku rules and
- * orphan-line balancing for a single block.
+ * Splits a token stream into hard-line segments separated by explicit `\n` break tokens,
+ * then wraps each segment independently so user line breaks are strictly preserved while
+ * long wrapped segments still benefit from orphan-line balancing.
  */
 export function layoutStyledRuns(
   measureText: TokenMeasureFn,
@@ -280,43 +346,91 @@ export function layoutStyledRuns(
   maxLines?: number,
   firstLinesIndent?: { count: number; width: number },
 ): LayoutOutput {
-  const tokens = tokenizeInlineRuns(runs);
-  if (tokens.length === 0) return { lines: [], truncated: false };
+  const allTokens = tokenizeInlineRuns(runs);
+  if (allTokens.length === 0) return { lines: [], truncated: false };
 
-  let result = wrapSingleTokenSequence(
-    tokens,
-    measureText,
-    maxWidth,
-    letterSpacing,
-    maxLines,
-    firstLinesIndent,
-  );
-
-  if (
-    !firstLinesIndent &&
-    !result.truncated &&
-    result.lines.length >= 2 &&
-    result.lines.length <= 8
-  ) {
-    const lastLine = result.lines[result.lines.length - 1]!;
-    const lastChars = visibleTokenCharCount(lastLine);
-    if (lastChars <= 2) {
-      const balanced = wrapSingleTokenSequence(
-        tokens,
-        measureText,
-        maxWidth * 0.91,
-        letterSpacing,
-        maxLines,
-      );
-      if (
-        !balanced.truncated &&
-        balanced.lines.length === result.lines.length &&
-        visibleTokenCharCount(balanced.lines[balanced.lines.length - 1]!) > lastChars
-      ) {
-        result = balanced;
-      }
+  // Split by explicit hard line breaks (`\n`)
+  const segments: StyledToken[][] = [[]];
+  for (const tok of allTokens) {
+    if (tok.isBreak) {
+      segments.push([]);
+    } else {
+      segments[segments.length - 1]!.push(tok);
     }
   }
+
+  const combinedLines: LayoutLine[] = [];
+  let truncated = false;
+
+  for (let sIdx = 0; sIdx < segments.length; sIdx++) {
+    const segTokens = segments[sIdx]!;
+    const remainingLimit =
+      maxLines !== undefined ? maxLines - combinedLines.length : undefined;
+    if (remainingLimit !== undefined && remainingLimit <= 0) {
+      if (segTokens.length > 0) truncated = true;
+      break;
+    }
+    if (segTokens.length === 0) continue;
+
+    const indentRemaining =
+      firstLinesIndent && combinedLines.length < firstLinesIndent.count
+        ? {
+            count: firstLinesIndent.count - combinedLines.length,
+            width: firstLinesIndent.width,
+          }
+        : undefined;
+
+    let segResult = wrapSingleTokenSequence(
+      segTokens,
+      measureText,
+      maxWidth,
+      letterSpacing,
+      remainingLimit,
+      indentRemaining,
+    );
+
+    if (
+      !indentRemaining &&
+      !segResult.truncated &&
+      segResult.lines.length >= 2 &&
+      segResult.lines.length <= 8
+    ) {
+      const lastLine = segResult.lines[segResult.lines.length - 1]!;
+      const lastChars = visibleTokenCharCount(lastLine);
+      if (lastChars <= 2) {
+        const balanced = wrapSingleTokenSequence(
+          segTokens,
+          measureText,
+          maxWidth * 0.91,
+          letterSpacing,
+          remainingLimit,
+        );
+        if (
+          !balanced.truncated &&
+          balanced.lines.length === segResult.lines.length &&
+          visibleTokenCharCount(balanced.lines[balanced.lines.length - 1]!) > lastChars
+        ) {
+          segResult = balanced;
+        }
+      }
+    }
+
+    combinedLines.push(...segResult.lines);
+    if (segResult.truncated) {
+      truncated = true;
+      break;
+    }
+    if (
+      maxLines !== undefined &&
+      combinedLines.length >= maxLines &&
+      segments.slice(sIdx + 1).some((s) => s.length > 0)
+    ) {
+      truncated = true;
+      break;
+    }
+  }
+
+  const result: LayoutOutput = { lines: combinedLines, truncated };
 
   if (result.truncated && result.lines.length > 0) {
     const last = result.lines[result.lines.length - 1]!;
@@ -391,9 +505,13 @@ export function layoutParagraphs(
 
 export function stripHighlightMarkers(text: string): string {
   return text
+    .replace(/^!\[([^\]]*)\]\([^)\s]+\)$/gm, '$1')
+    .replace(/\[([^\]\n]+?)\]\((?:https?:\/\/|mailto:)[^)\s]+\)/g, '$1')
     .replace(/`([^`\n]+?)`/g, '$1')
     .replace(/==([^=\n]+?)==/g, '$1')
-    .replace(/\*\*([^*\n]+?)\*\*/g, '$1');
+    .replace(/\*\*([^*\n]+?)\*\*/g, '$1')
+    .replace(/~~([^~\n]+?)~~/g, '$1')
+    .replace(/\*([^\s*\n](?:[^*\n]*[^\s*\n])?)\*/g, '$1');
 }
 
 export function computeAutoFontSize(

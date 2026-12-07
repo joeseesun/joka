@@ -9,8 +9,13 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -34,10 +39,31 @@ const (
 
 // Delivery is one shortcut press, as the studio receives it.
 type Delivery struct {
-	Seq     int          `json:"seq"`
-	Capture grab.Capture `json:"capture"`
-	Notice  string       `json:"notice"`
+	Seq          int            `json:"seq"`
+	Mode         string         `json:"mode,omitempty"` // "" | "silent" | "ocr" | "basket"
+	Capture      grab.Capture   `json:"capture"`
+	BasketItems  []grab.Capture `json:"basketItems,omitempty"`
+	OCRPlainText string         `json:"ocrPlainText,omitempty"`
+	IsOCRTable   bool           `json:"isOcrTable,omitempty"`
+	Notice       string         `json:"notice"`
 }
+
+// BasketItemPreview is a lightweight summary of one collected item in the Multi-Grab Basket.
+type BasketItemPreview struct {
+	ID         string `json:"id"`
+	Preview    string `json:"preview"`
+	SourceApp  string `json:"sourceApp"`
+	ImageCount int    `json:"imageCount"`
+}
+
+// BasketSnapshot reports the current Multi-Grab Collector Basket state.
+type BasketSnapshot struct {
+	Count int                 `json:"count"`
+	Items []BasketItemPreview `json:"items"`
+}
+
+// BasketUpdated tells the page whenever the Multi-Grab Collector Basket changes.
+var BasketUpdated = mygo.NewEvent[BasketSnapshot]("basketUpdated")
 
 // Status is what the studio shows about the shortcut and the permission.
 type Status struct {
@@ -82,11 +108,184 @@ var Captured = mygo.NewEvent[int]("captured")
 
 // Studio is the API of the poster studio page.
 type Studio struct {
-	mu          sync.Mutex
-	seq         int
-	pending     *Delivery
-	shortcut    string
-	shortcutErr string
+	mu           sync.Mutex
+	seq          int
+	pending      *Delivery
+	shortcut     string
+	shortcutErr  string
+	auxShortcuts []string
+	basket       []basketEntry
+}
+
+type basketEntry struct {
+	id      string
+	hash    string
+	capture grab.Capture
+}
+
+const maxBasketItems = 12
+
+func hashCapture(c grab.Capture) string {
+	h := sha256.New()
+	h.Write([]byte(strings.TrimSpace(c.Text)))
+	h.Write([]byte{0})
+	h.Write([]byte(strings.TrimSpace(c.HTML)))
+	for _, img := range c.Images {
+		h.Write([]byte{1})
+		if len(img.Data) > 128 {
+			h.Write([]byte(img.Data[:128]))
+		} else {
+			h.Write([]byte(img.Data))
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func (s *Studio) basketSnapshotLocked() BasketSnapshot {
+	items := make([]BasketItemPreview, 0, len(s.basket))
+	for _, e := range s.basket {
+		preview := strings.TrimSpace(e.capture.Text)
+		if preview == "" && len(e.capture.Images) > 0 {
+			preview = fmt.Sprintf("[图片 × %d]", len(e.capture.Images))
+		}
+		preview = strings.ReplaceAll(preview, "\n", " ")
+		runes := []rune(preview)
+		if len(runes) > 42 {
+			preview = string(runes[:41]) + "…"
+		}
+		items = append(items, BasketItemPreview{
+			ID:         e.id,
+			Preview:    preview,
+			SourceApp:  e.capture.Source.App,
+			ImageCount: len(e.capture.Images),
+		})
+	}
+	return BasketSnapshot{Count: len(items), Items: items}
+}
+
+func (s *Studio) emitBasketLocked() BasketSnapshot {
+	snap := s.basketSnapshotLocked()
+	updateTrayBasketCount(snap.Count)
+	if studioWin != nil {
+		_ = BasketUpdated.Emit(studioWin, snap)
+	}
+	return snap
+}
+
+func (s *Studio) addToBasket(c grab.Capture) (int, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	h := hashCapture(c)
+	for _, e := range s.basket {
+		if e.hash == h {
+			return len(s.basket), false
+		}
+	}
+	if len(s.basket) >= maxBasketItems {
+		s.basket = s.basket[1:]
+	}
+	s.basket = append(s.basket, basketEntry{
+		id:      fmt.Sprintf("b-%d", time.Now().UnixNano()),
+		hash:    h,
+		capture: c,
+	})
+	snap := s.emitBasketLocked()
+	return snap.Count, true
+}
+
+// BasketStatus returns the current collected basket items.
+func (s *Studio) BasketStatus() BasketSnapshot {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.basketSnapshotLocked()
+}
+
+// RemoveBasketItem deletes one collected item from the basket by ID.
+func (s *Studio) RemoveBasketItem(id string) BasketSnapshot {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.basket[:0]
+	for _, e := range s.basket {
+		if e.id != id {
+			next = append(next, e)
+		}
+	}
+	s.basket = next
+	return s.emitBasketLocked()
+}
+
+// ClearBasket empties all collected items in the basket.
+func (s *Studio) ClearBasket() BasketSnapshot {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.basket = nil
+	return s.emitBasketLocked()
+}
+
+// FlushBasketToStudio stitches all basket items into a multi-slide delivery and clears the basket.
+func (s *Studio) FlushBasketToStudio() int {
+	s.mu.Lock()
+	if len(s.basket) == 0 {
+		s.mu.Unlock()
+		return 0
+	}
+	items := make([]grab.Capture, 0, len(s.basket))
+	for _, e := range s.basket {
+		items = append(items, e.capture)
+	}
+	s.basket = nil
+	s.emitBasketLocked()
+	s.mu.Unlock()
+
+	s.deliver(Delivery{
+		Mode:        "basket",
+		BasketItems: items,
+		Capture:     items[0],
+	})
+	showStudio()
+	return len(items)
+}
+
+// TriggerAreaOCR starts an interactive macOS area screenshot + offline Vision OCR capture.
+func (s *Studio) TriggerAreaOCR() {
+	captureAreaOCR()
+}
+
+// NotifySilentCopied updates the tray feedback briefly after a headless silent copy completes.
+func (s *Studio) NotifySilentCopied(ok bool) {
+	pulseTraySilentFeedback(ok)
+}
+
+func (s *Studio) registerAuxShortcuts(cfg Settings) {
+	s.mu.Lock()
+	for _, old := range s.auxShortcuts {
+		mygo.GlobalShortcut.Unregister(old)
+	}
+	s.auxShortcuts = nil
+	s.mu.Unlock()
+
+	pairs := []struct {
+		acc string
+		fn  func()
+	}{
+		{cfg.SilentShortcut, captureSilentSelection},
+		{cfg.OCRShortcut, captureAreaOCR},
+		{cfg.BasketShortcut, collectSelectionToBasket},
+	}
+	var registered []string
+	for _, p := range pairs {
+		acc := strings.TrimSpace(p.acc)
+		if acc == "" || acc == cfg.Shortcut {
+			continue
+		}
+		if err := mygo.GlobalShortcut.Register(acc, p.fn); err == nil {
+			registered = append(registered, acc)
+		}
+	}
+	s.mu.Lock()
+	s.auxShortcuts = registered
+	s.mu.Unlock()
+	updateTrayAuxShortcuts(cfg)
 }
 
 func (s *Studio) deliver(d Delivery) {
@@ -540,4 +739,60 @@ func (s *Studio) AITest(ctx context.Context, cfg AIProviderConfig) AITestResult 
 		reply = reply[:36]
 	}
 	return AITestResult{OK: true, Reply: reply, LatencyMs: elapsed}
+}
+
+const maxRemoteImageBytes = 12 * 1024 * 1024
+
+// FetchImage downloads an HTTP(S) image on behalf of the page so selected web images
+// bypass WKWebView CORS / hotlink restrictions and never taint Canvas exports.
+func (s *Studio) FetchImage(ctx context.Context, rawURL, referer string) (grab.CapturedImage, error) {
+	trimmed := strings.TrimSpace(rawURL)
+	parsed, err := url.Parse(trimmed)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return grab.CapturedImage{}, errors.New("仅支持 http/https 图片地址")
+	}
+	settings := loadSettings()
+	client := newHTTPClient(settings.Proxy, 12*time.Second)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, trimmed, nil)
+	if err != nil {
+		return grab.CapturedImage{}, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15")
+	req.Header.Set("Accept", "image/avif,image/webp,image/png,image/jpeg,image/*,*/*;q=0.8")
+	if ref := strings.TrimSpace(referer); ref != "" {
+		if refURL, rErr := url.Parse(ref); rErr == nil && (refURL.Scheme == "http" || refURL.Scheme == "https") {
+			req.Header.Set("Referer", ref)
+		}
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return grab.CapturedImage{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return grab.CapturedImage{}, fmt.Errorf("图片下载失败（HTTP %d）", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxRemoteImageBytes+1))
+	if err != nil {
+		return grab.CapturedImage{}, err
+	}
+	if len(body) == 0 {
+		return grab.CapturedImage{}, errors.New("图片内容为空")
+	}
+	if len(body) > maxRemoteImageBytes {
+		return grab.CapturedImage{}, errors.New("图片体积超过 12MB 限制")
+	}
+	mime := strings.TrimSpace(strings.Split(resp.Header.Get("Content-Type"), ";")[0])
+	if !strings.HasPrefix(mime, "image/") {
+		detected := http.DetectContentType(body)
+		if strings.HasPrefix(detected, "image/") {
+			mime = detected
+		} else {
+			return grab.CapturedImage{}, fmt.Errorf("目标内容不是有效图片（%s）", detected)
+		}
+	}
+	return grab.CapturedImage{
+		MimeType: mime,
+		Data:     base64.StdEncoding.EncodeToString(body),
+	}, nil
 }

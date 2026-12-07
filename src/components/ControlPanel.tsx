@@ -60,6 +60,7 @@ interface ControlPanelProps {
   qrDataUrl: string | null;
   photoMode: PhotoMode;
   photoOpenSignal: number;
+  inlineImageUrls: Record<string, string>;
   onChangeInput: (updater: (prev: PosterInput) => PosterInput) => void;
   onChangePrefs: (updater: (prev: UserPrefs) => UserPrefs) => void;
   onSelectFont: (fontId: string) => void;
@@ -77,6 +78,11 @@ interface ControlPanelProps {
   onClearPhoto: () => Promise<void>;
   onChangePhotoMode: (mode: PhotoMode) => void;
   onExtractPaletteFromPhoto: () => void;
+  onExtractSilkFromPhoto?: () => void;
+  onTriggerAreaOCR?: () => void;
+  onRegisterInlineImageFile: (file: File) => Promise<string | null>;
+  onPromoteInlineImageToPhoto: (ref: string) => Promise<void>;
+  onRemoveInlineImage: (ref: string) => void;
   onUploadAvatar: (file: File) => Promise<void>;
   onClearAvatar: () => Promise<void>;
   onUploadQrImage: (file: File) => Promise<void>;
@@ -123,6 +129,7 @@ export function ControlPanel({
   qrDataUrl,
   photoMode,
   photoOpenSignal,
+  inlineImageUrls,
   onChangeInput,
   onChangePrefs,
   onSelectFont,
@@ -140,6 +147,11 @@ export function ControlPanel({
   onClearPhoto,
   onChangePhotoMode,
   onExtractPaletteFromPhoto,
+  onExtractSilkFromPhoto,
+  onTriggerAreaOCR,
+  onRegisterInlineImageFile,
+  onPromoteInlineImageToPhoto,
+  onRemoveInlineImage,
   onUploadAvatar,
   onClearAvatar,
   onUploadQrImage,
@@ -613,7 +625,11 @@ export function ControlPanel({
             selectedFontId={prefs.fontId}
             loadingFontId={loadingFontId}
             fontScale={prefs.typography.fontScale}
+            latinFontId={prefs.typography.latinFontId ?? 'auto'}
+            seriesDnaLock={prefs.typography.seriesDnaLock ?? true}
             onChangeFontScale={(s) => updateTypo('fontScale', s)}
+            onChangeLatinFont={(id) => updateTypo('latinFontId', id)}
+            onChangeSeriesDnaLock={(locked) => updateTypo('seriesDnaLock', locked)}
             onSelectFont={onSelectFont}
             onImportFont={onImportFont}
             onDeleteCustomFont={onDeleteCustomFont}
@@ -629,6 +645,7 @@ export function ControlPanel({
             qrDataUrl={qrDataUrl}
             photoMode={photoMode}
             photoOpenSignal={photoOpenSignal}
+            inlineImageUrls={inlineImageUrls}
             draftHistory={draftHistory}
             onChangeInput={onChangeInput}
             onChangePrefs={onChangePrefs}
@@ -639,6 +656,11 @@ export function ControlPanel({
             onClearPhoto={onClearPhoto}
             onChangePhotoMode={onChangePhotoMode}
             onExtractPaletteFromPhoto={onExtractPaletteFromPhoto}
+            onExtractSilkFromPhoto={onExtractSilkFromPhoto}
+            onTriggerAreaOCR={onTriggerAreaOCR}
+            onRegisterInlineImageFile={onRegisterInlineImageFile}
+            onPromoteInlineImageToPhoto={onPromoteInlineImageToPhoto}
+            onRemoveInlineImage={onRemoveInlineImage}
             onUploadAvatar={onUploadAvatar}
             onClearAvatar={onClearAvatar}
             onUploadQrImage={onUploadQrImage}

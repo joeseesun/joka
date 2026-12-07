@@ -1,25 +1,31 @@
 /**
- * [INPUT]: depends on PosterFont and FontCategory from ../core/types, FONT_CATEGORIES, FALLBACK_SANS_STACK, FALLBACK_SERIF_STACK, and loadPosterFont from ../core/fonts
- * [OUTPUT]: exports FontPicker component with category tabs, live font-name glyph previews, and local font import
- * [POS]: font selection & custom TTF/OTF/WOFF2 uploader inside components/
+ * [INPUT]: depends on PosterFont, FontCategory, LatinFontId from ../core/types, FONT_CATEGORIES, LATIN_FONT_PRESETS, FALLBACK_SANS_STACK, FALLBACK_SERIF_STACK, and loadPosterFont from ../core/fonts, ToggleSwitch from ./ui/ToggleSwitch
+ * [OUTPUT]: exports FontPicker component with Visual DNA Latin/CJK pairing, series DNA lock, category tabs, live font-name glyph previews, and local font import
+ * [POS]: font selection, Visual DNA pairing, & custom TTF/OTF/WOFF2 uploader inside components/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Check, Loader2, Trash2, Upload } from 'lucide-react';
-import type { FontCategory, PosterFont } from '../core/types';
+import type { FontCategory, LatinFontId, PosterFont } from '../core/types';
 import {
   FALLBACK_SANS_STACK,
   FALLBACK_SERIF_STACK,
   FONT_CATEGORIES,
+  LATIN_FONT_PRESETS,
   loadPosterFont,
 } from '../core/fonts';
+import { ToggleSwitch } from './ui/ToggleSwitch';
 
 interface FontPickerProps {
   fonts: PosterFont[];
   selectedFontId: string;
   loadingFontId: string | null;
   fontScale?: number;
+  latinFontId?: LatinFontId;
+  seriesDnaLock?: boolean;
   onChangeFontScale?: (scale: number) => void;
+  onChangeLatinFont?: (id: LatinFontId) => void;
+  onChangeSeriesDnaLock?: (locked: boolean) => void;
   onSelectFont: (id: string) => void;
   onImportFont: (file: File) => Promise<void>;
   onDeleteCustomFont: (id: string) => Promise<void>;
@@ -36,7 +42,11 @@ export function FontPicker({
   selectedFontId,
   loadingFontId,
   fontScale,
+  latinFontId = 'auto',
+  seriesDnaLock = true,
   onChangeFontScale,
+  onChangeLatinFont,
+  onChangeSeriesDnaLock,
   onSelectFont,
   onImportFont,
   onDeleteCustomFont,
@@ -149,6 +159,49 @@ export function FontPicker({
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {onChangeLatinFont && (
+        <div className="space-y-2.5 rounded-xl border border-[#E6E3F0] bg-[#FAF9FE] p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-semibold text-[#181426]">
+              Visual DNA · 西文与数字配对
+            </span>
+            <span className="rounded bg-[#F0EBFF] px-1.5 py-0.5 text-[10px] font-medium text-[#6D28D9]">
+              混排增强
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {LATIN_FONT_PRESETS.map((lp) => {
+              const active = latinFontId === lp.id;
+              return (
+                <button
+                  key={lp.id}
+                  type="button"
+                  onClick={() => onChangeLatinFont(lp.id)}
+                  className={`flex flex-col rounded-lg border px-2 py-1.5 text-left transition ${
+                    active
+                      ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
+                      : 'border-[#E6E3F0] bg-white text-[#181426] hover:border-[#D4CEE6] hover:bg-[#F9F8FD]'
+                  }`}
+                >
+                  <span className="truncate text-[11.5px] font-semibold">{lp.name}</span>
+                  <span className="truncate text-[10px] text-[#8C85A3]">{lp.tag}</span>
+                </button>
+              );
+            })}
+          </div>
+          {onChangeSeriesDnaLock && (
+            <label className="flex cursor-pointer items-center justify-between gap-2 border-t border-[#ECE9F5] pt-2 text-[11.5px] text-[#57506E]">
+              <span>多图封面与内页 DNA 视觉锁定</span>
+              <ToggleSwitch
+                checked={seriesDnaLock}
+                onChange={onChangeSeriesDnaLock}
+                ariaLabel="多图封面与内页 DNA 视觉锁定"
+              />
+            </label>
+          )}
         </div>
       )}
 

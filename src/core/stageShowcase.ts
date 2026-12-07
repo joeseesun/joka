@@ -22,6 +22,7 @@ import {
   drawPaperTexture,
 } from './textures';
 import { drawSceneBackground } from './sceneBackgrounds';
+import { drawSilkFlowBackground } from './silkBackdrop';
 import { drawStackedPaperUnderlay } from './stageExtras';
 
 function roundedRect(
@@ -442,6 +443,8 @@ export function paintStageBackdrop(
       }
     } else if (backgroundOverride.kind === 'scene') {
       drawSceneBackground(ctx, W, H, backgroundOverride.presetId);
+    } else if (backgroundOverride.kind === 'silk') {
+      drawSilkFlowBackground(ctx, W, H, backgroundOverride);
     } else {
       drawAuraMeshBackground(
         ctx,
@@ -475,7 +478,11 @@ export function paintStageBackdrop(
     ctx.fillRect(0, 0, W, H);
   }
 
+  // Silk flow fields stay pure photographic satin: suppress paper grain/texture noise
+  const isSilkBackdrop = backgroundOverride?.kind === 'silk';
+
   if (
+    !isSilkBackdrop &&
     paperTexture !== 'none' &&
     (theme.category === 'literary' ||
       theme.category === 'mood' ||
@@ -497,7 +504,7 @@ export function paintStageBackdrop(
     }
   }
 
-  if (paperTexture !== 'auto' && paperTexture !== 'none') {
+  if (!isSilkBackdrop && paperTexture !== 'auto' && paperTexture !== 'none') {
     drawPaperTexture(ctx, W, H, paperTexture, backdropIsDark);
   }
 }

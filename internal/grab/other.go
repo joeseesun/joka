@@ -29,4 +29,4 @@ func (noSystem) WaitModifiersUp(time.Duration)   {}
 func (noSystem) ChangeCount() int                { return 0 }
 func (noSystem) Backup() Clip                    { return noClip{} }
 func (noSystem) SendCopy()                       {}
-func (noSystem) ReadClipboard() (string, string) { return "", "" }
+func (noSystem) ReadClipboard() (string, string, []CapturedImage) { return "", "", nil }

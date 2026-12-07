@@ -12,12 +12,15 @@ import {
   FolderDown,
   GalleryHorizontalEnd,
   HeartHandshake,
+  Inbox,
   Keyboard,
   Loader2,
   MoreHorizontal,
   Redo2,
   RefreshCw,
+  ScanText,
   Settings,
+  Trash2,
   Undo2,
   X,
 } from 'lucide-react';
@@ -51,6 +54,10 @@ interface StudioHeaderProps {
   exportFormat: ExportFormat;
   canUndo: boolean;
   canRedo: boolean;
+  basketCount?: number;
+  onFlushBasket?: () => void;
+  onClearBasket?: () => void;
+  onTriggerAreaOCR?: () => void;
   updateState: UpdateState;
   dismissedUpdateKey: string | null;
   onDismissUpdatePill: (key: string) => void;
@@ -85,6 +92,10 @@ export function StudioHeader({
   exportFormat,
   canUndo,
   canRedo,
+  basketCount = 0,
+  onFlushBasket,
+  onClearBasket,
+  onTriggerAreaOCR,
   updateState,
   dismissedUpdateKey,
   onDismissUpdatePill,
@@ -142,6 +153,33 @@ export function StudioHeader({
                 </kbd>
               </button>
             </Tooltip>
+          </div>
+        )}
+
+        {basketCount > 0 && onFlushBasket && (
+          <div className="joka-no-drag inline-flex items-center gap-0.5 rounded-full border border-[#DDD6FE] bg-[#F5F0FF] p-0.5 text-[11px] font-semibold text-[#6D28D9]">
+            <Tooltip content="把摘录篮全部片段合成多图组图" side="bottom">
+              <button
+                type="button"
+                onClick={onFlushBasket}
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 transition hover:bg-white"
+              >
+                <Inbox size={12} />
+                <span>摘录篮 {basketCount} · 合成组图</span>
+              </button>
+            </Tooltip>
+            {onClearBasket && (
+              <Tooltip content="清空摘录篮" side="bottom">
+                <button
+                  type="button"
+                  aria-label="清空摘录篮"
+                  onClick={onClearBasket}
+                  className="rounded-full p-1 text-[#8C85A3] transition hover:bg-white hover:text-rose-600"
+                >
+                  <Trash2 size={11} />
+                </button>
+              </Tooltip>
+            )}
           </div>
         )}
 
@@ -223,6 +261,22 @@ export function StudioHeader({
         <Popover label="更多" trigger={<MoreHorizontal size={14} />}>
           {(close) => (
             <>
+              {onTriggerAreaOCR && (
+                <button
+                  type="button"
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    onTriggerAreaOCR();
+                    close();
+                  }}
+                >
+                  <ScanText size={13} className="text-[#7C3AED]" />
+                  <span className="flex-1">区域截屏离线 OCR</span>
+                  <kbd className="rounded bg-[#F5F4FA] px-1.5 py-0.5 font-mono text-[10px] text-[#8C85A3]">
+                    ⌥⇧⌘S
+                  </kbd>
+                </button>
+              )}
               <button
                 type="button"
                 className={MENU_ITEM}

@@ -4,13 +4,20 @@
  * [POS]: pure image color quantization helper inside core/ for photo-to-gradient mood extraction
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
-import { rgbToHex } from './color';
+import { getRelativeLuminance, rgbToHex } from './color';
+import { deriveSilkPaletteFromHex } from './silkBackdrop';
 
 export interface ExtractedPalette {
   dominantHex: string;
   secondaryHex: string;
   accentHex: string;
   meshColors: [string, string, string];
+  silk?: {
+    colorA: string;
+    colorB: string;
+    colorC: string;
+    dark: boolean;
+  };
 }
 
 interface ColorBucket {
@@ -103,11 +110,15 @@ export function extractPaletteFromPixels(rgba: Uint8ClampedArray): ExtractedPale
     .sort((a, b) => b.sat * Math.sqrt(b.count) - a.sat * Math.sqrt(a.count));
   const accent = accentCandidates[0] ?? secondary;
 
+  const imageIsLight = getRelativeLuminance(dominant.hex) >= 0.42;
+  const silk = deriveSilkPaletteFromHex(accent.hex, imageIsLight);
+
   return {
     dominantHex: dominant.hex,
     secondaryHex: secondary.hex,
     accentHex: accent.hex,
     meshColors: [dominant.hex, secondary.hex, accent.hex],
+    silk,
   };
 }
 

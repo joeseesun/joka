@@ -37,6 +37,7 @@ export interface LookbookRenderContext {
   qrImage?: HTMLImageElement | null;
   avatarImage?: HTMLImageElement | null;
   photoImage?: HTMLImageElement | null;
+  inlineImages?: Record<string, HTMLImageElement | null>;
   photoMode?: PhotoMode;
   /** key: recipeId|family → 已缩放缩略图 */
   thumbCache: Map<string, HTMLCanvasElement>;
@@ -131,6 +132,7 @@ function renderRecipe(
     qrImage: ctx.qrImage,
     avatarImage: ctx.avatarImage,
     photoImage: ctx.photoImage,
+    inlineImages: ctx.inlineImages,
     photoMode: ctx.photoMode,
   }).canvas;
 }

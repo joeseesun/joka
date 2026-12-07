@@ -1,7 +1,7 @@
 /**
  * [INPUT]: depends on AuthorProfile, HighlightStyle, PosterTheme from ./types, ContentFrame from ./backgrounds, CalloutKind/InlineRun from ./markdown, LayoutLine/StyledToken/getCjkPunctuationKerning from ./typography, drawEditorialQrWidget/ResolvedQrRenderState from ./qrcode, and FALLBACK_MONO_STACK/FALLBACK_SANS_STACK from ./fonts
- * [OUTPUT]: exports DropCapMeta, getInlineCodeMetrics, fitSingleLine, drawRoundedRect, extractDropCap, drawOrderedBadge, drawEditorialDivider, drawCalloutBox, drawTokensLine, drawFooterBar
- * [POS]: contiguous highlight span brush engine, inline code badges, GitHub-style callout boxes, CJK punctuation kerning, hanging punctuation, ordered editorial badges, theme-matched dividers, drop cap, and author/QR footer drawing helpers inside core/
+ * [OUTPUT]: exports DropCapMeta, getInlineCodeMetrics, fitSingleLine, drawRoundedRect, extractDropCap, drawEditorialDivider, drawCalloutBox, drawTokensLine, drawFooterBar
+ * [POS]: contiguous highlight span brush engine, inline code/italic/strike/link styling, callout boxes, CJK punctuation kerning, hanging punctuation, theme-matched dividers, drop cap, and author/QR footer drawing helpers inside core/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import type { AuthorProfile, HighlightStyle, PosterTheme } from './types';
@@ -18,6 +18,11 @@ import {
 } from './qrcode';
 import { FALLBACK_MONO_STACK, FALLBACK_SANS_STACK } from './fonts';
 import { resolvePosterDate } from './dateFormat';
+import {
+  drawEditorialStampBadge,
+  drawRedactedSpan,
+  measureStampBadge,
+} from './rendererMedia';
 
 export interface DropCapMeta {
   char: string;
@@ -179,28 +184,6 @@ function drawHighlightSpan(
   ctx.restore();
 }
 
-export function drawOrderedBadge(
-  ctx: CanvasRenderingContext2D,
-  marker: string,
-  x: number,
-  y: number,
-  bSize: number,
-  lineH: number,
-  theme: PosterTheme,
-): void {
-  const num = parseInt(marker, 10);
-  const label = Number.isFinite(num) ? String(num).padStart(2, '0') : marker;
-  const baselineY = y + lineH - lineH * 0.28;
-  ctx.save();
-  ctx.font = `700 ${Math.round(bSize * 0.72)}px ${FALLBACK_SANS_STACK}`;
-  ctx.fillStyle = theme.accent;
-  ctx.fillText(label, x - 2, baselineY - 1);
-  const w = ctx.measureText(label).width;
-  ctx.globalAlpha = 0.45;
-  ctx.fillRect(x - 2, baselineY + 4, w, 2);
-  ctx.restore();
-}
-
 export function drawEditorialDivider(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -303,6 +286,7 @@ export function drawTokensLine(
   boldFontSpec: string,
   defaultColor: string,
   centerAlign = false,
+  forceStrike = false,
 ): void {
   const firstVisible = line.tokens.find((t) => !t.isSpace);
   const hangShift =
@@ -312,10 +296,26 @@ export function drawTokensLine(
 
   const { codeFontSize, padX } = getInlineCodeMetrics(fontSize);
   const codeFontSpec = `500 ${codeFontSize}px ${FALLBACK_MONO_STACK}`;
+  const italicRegularSpec = regularFontSpec.startsWith('italic ')
+    ? regularFontSpec
+    : `italic ${regularFontSpec}`;
+  const italicBoldSpec = boldFontSpec.startsWith('italic ')
+    ? boldFontSpec
+    : `italic ${boldFontSpec}`;
+
+  const tokenFontSpec = (tok: StyledToken) => {
+    if (tok.code) return codeFontSpec;
+    if (tok.italic) return tok.bold ? italicBoldSpec : italicRegularSpec;
+    return tok.bold ? boldFontSpec : regularFontSpec;
+  };
 
   const rawWidths = line.tokens.map((tok) => {
-    ctx.font = tok.code ? codeFontSpec : tok.bold ? boldFontSpec : regularFontSpec;
+    if (tok.badge) {
+      return measureStampBadge(ctx, tok.badge, fontSize).width + 4;
+    }
+    ctx.font = tokenFontSpec(tok);
     const baseW = ctx.measureText(tok.text).width;
+    if (tok.redact) return Math.max(Math.round(fontSize * 1.4), baseW);
     return tok.code && !tok.isSpace ? baseW + padX * 2 : baseW;
   });
 
@@ -406,18 +406,57 @@ export function drawTokensLine(
     highlightStyle !== 'circle' &&
     Boolean(theme.highlightTextColor);
   for (const item of measured) {
+    if (item.tok.redact) {
+      drawRedactedSpan(ctx, item.tok.redact, item.x, baselineY, item.width, fontSize, theme);
+      continue;
+    }
+    if (item.tok.badge) {
+      drawEditorialStampBadge(
+        ctx,
+        item.tok.badge,
+        item.x + 2,
+        baselineY - fontSize * 0.32,
+        fontSize,
+        theme,
+        true,
+      );
+      continue;
+    }
     if (item.tok.code && !item.tok.isSpace) {
       ctx.font = codeFontSpec;
       ctx.fillStyle = defaultColor;
       ctx.fillText(item.tok.text, item.x + padX, baselineY - Math.round(fontSize * 0.02));
       continue;
     }
-    ctx.font = item.tok.bold ? boldFontSpec : regularFontSpec;
-    ctx.fillStyle =
+    ctx.font = tokenFontSpec(item.tok);
+    const glyphColor =
       item.tok.highlight && useContrastText
         ? theme.highlightTextColor!
-        : defaultColor;
+        : item.tok.link
+          ? theme.accent
+          : defaultColor;
+    ctx.fillStyle = glyphColor;
     ctx.fillText(item.tok.text, item.x, baselineY);
+
+    if (item.tok.link && !item.tok.isSpace) {
+      ctx.save();
+      ctx.fillStyle = theme.accent;
+      ctx.globalAlpha = 0.5;
+      ctx.fillRect(item.x, baselineY + Math.max(2, fontSize * 0.08), item.width, Math.max(1.2, fontSize * 0.035));
+      ctx.restore();
+    }
+    if ((forceStrike || item.tok.strike) && !item.tok.isSpace) {
+      ctx.save();
+      ctx.fillStyle = glyphColor;
+      ctx.globalAlpha = forceStrike ? 0.55 : 0.72;
+      ctx.fillRect(
+        item.x,
+        baselineY - fontSize * 0.3,
+        item.width,
+        Math.max(1.5, fontSize * 0.045),
+      );
+      ctx.restore();
+    }
   }
 }
 

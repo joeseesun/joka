@@ -1,18 +1,33 @@
 /**
- * [INPUT]: depends on react and subscribeCaptures/deliveryToInput/getNativeStatus/NOTICE_TEXT from ../native/bridge
- * [OUTPUT]: exports useNativeCapture, which fills the poster with each shortcut capture and tracks the native Status
+ * [INPUT]: depends on react, clipClassifier from ../core/clipClassifier, and capture/basket/OCR helpers from ../native/bridge
+ * [OUTPUT]: exports useNativeCapture, handling normal capture (with ClipClassifier routing), silent headless copy, offline area OCR (with table fallback), and Multi-Grab Collector Basket stitching
  * [POS]: the studio hook between App.tsx and Go's capture flow. It subscribes only after prefs and drafts load,
  *        so a saved draft never overwrites a fresh capture.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import {
+  classifyCapturedContent,
+  formatClassifiedContent,
+} from '../core/clipClassifier';
 import type { PosterInput } from '../core/types';
 import type { ToastMessage } from '../components/ui/Toast';
 import {
   NOTICE_TEXT,
-  deliveryToInput,
+  captureToPayload,
+  clearBasketNative,
+  deliveryToPayload,
+  fetchImageNative,
+  flushBasketNative,
   getNativeStatus,
+  notifySilentCopiedNative,
+  removeBasketItemNative,
+  subscribeBasketUpdated,
   subscribeCaptures,
+  triggerAreaOCRNative,
+  type BasketSnapshot,
+  type Capture,
+  type CapturedImage,
   type Status,
 } from '../native/bridge';
 
@@ -20,13 +35,73 @@ interface Options {
   ready: boolean;
   setInput: Dispatch<SetStateAction<PosterInput>>;
   onCaptured: () => void;
-  showToast: (text: string, tone?: ToastMessage['tone']) => void;
+  onEnableCarousel?: () => void;
+  onSetQrUrl?: (url: string) => void;
+  onSilentRenderAndCopy?: (silentInput: PosterInput) => Promise<boolean>;
+  onApplyCapturedPhoto: (dataUrl: string, notifyText?: string) => Promise<boolean>;
+  onRegisterInlineImageDataUrl: (dataUrl: string) => Promise<string | null>;
+  showToast: (
+    text: string,
+    tone?: ToastMessage['tone'],
+    action?: { label: string; onAction: () => void },
+  ) => void;
 }
 
-export function useNativeCapture({ ready, setInput, onCaptured, showToast }: Options) {
+function capturedImageToDataUrl(img: CapturedImage): string {
+  return `data:${img.mimeType || 'image/png'};base64,${img.data}`;
+}
+
+async function resolveRemoteOrDataImage(
+  src: string,
+  referer: string | undefined,
+  fallbackClipImage: CapturedImage | undefined,
+): Promise<string | null> {
+  if (src.startsWith('data:image/')) return src;
+  if (/^https?:\/\//i.test(src)) {
+    try {
+      const fetched = await fetchImageNative(src, referer ?? '');
+      if (fetched?.data) return capturedImageToDataUrl(fetched);
+    } catch {
+      // Fallback to clipboard bitmap if a single selected image was also placed on pasteboard
+    }
+  }
+  if (fallbackClipImage?.data) {
+    return capturedImageToDataUrl(fallbackClipImage);
+  }
+  return null;
+}
+
+export function useNativeCapture({
+  ready,
+  setInput,
+  onCaptured,
+  onEnableCarousel,
+  onSetQrUrl,
+  onSilentRenderAndCopy,
+  onApplyCapturedPhoto,
+  onRegisterInlineImageDataUrl,
+  showToast,
+}: Options) {
   const [nativeStatus, setNativeStatus] = useState<Status | null>(null);
-  const callbacks = useRef({ onCaptured, showToast });
-  callbacks.current = { onCaptured, showToast };
+  const [basket, setBasket] = useState<BasketSnapshot>({ count: 0, items: [] });
+  const callbacks = useRef({
+    onCaptured,
+    onEnableCarousel,
+    onSetQrUrl,
+    onSilentRenderAndCopy,
+    onApplyCapturedPhoto,
+    onRegisterInlineImageDataUrl,
+    showToast,
+  });
+  callbacks.current = {
+    onCaptured,
+    onEnableCarousel,
+    onSetQrUrl,
+    onSilentRenderAndCopy,
+    onApplyCapturedPhoto,
+    onRegisterInlineImageDataUrl,
+    showToast,
+  };
 
   const refreshStatus = useCallback(() => {
     getNativeStatus().then(setNativeStatus, () => setNativeStatus(null));
@@ -41,18 +116,414 @@ export function useNativeCapture({ ready, setInput, onCaptured, showToast }: Opt
 
   useEffect(() => {
     if (!ready) return;
-    return subscribeCaptures((d) => {
-      const next = deliveryToInput(d);
-      if (next) {
-        setInput((prev) => ({ ...prev, ...next }));
-        callbacks.current.onCaptured();
-        callbacks.current.showToast('已用选中的文字生成海报', 'success');
-      } else if (d.notice && NOTICE_TEXT[d.notice]) {
-        callbacks.current.showToast(NOTICE_TEXT[d.notice]!, 'info');
+    return subscribeBasketUpdated((snap) => setBasket(snap));
+  }, [ready]);
+
+  const flushBasket = useCallback(async () => {
+    await flushBasketNative();
+  }, []);
+
+  const clearBasket = useCallback(async () => {
+    const snap = await clearBasketNative();
+    setBasket(snap);
+    callbacks.current.showToast('已清空多段摘录篮', 'info');
+  }, []);
+
+  const removeBasketItem = useCallback(async (id: string) => {
+    const snap = await removeBasketItemNative(id);
+    setBasket(snap);
+  }, []);
+
+  const triggerAreaOCR = useCallback(async () => {
+    try {
+      await triggerAreaOCRNative();
+    } catch {
+      callbacks.current.showToast('当前环境不支持原生屏幕截屏 OCR', 'error');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+
+    const resolveCaptureTextAndImages = async (
+      capture: Capture,
+    ): Promise<{
+      text: string;
+      attribution: string;
+      sourceUrl?: string;
+      embeddedCount: number;
+    } | null> => {
+      const payload = captureToPayload(capture);
+      if (!payload) return null;
+      const { input, clipboardImages, htmlImages, sourceUrl } = payload;
+      let finalText = input?.text ?? '';
+      let embeddedCount = 0;
+
+      if (htmlImages.length > 0) {
+        const seen = new Map<string, string>();
+        for (let idx = 0; idx < Math.min(4, htmlImages.length); idx++) {
+          const hImg = htmlImages[idx]!;
+          if (seen.has(hImg.src)) continue;
+          const fallbackClip =
+            htmlImages.length === 1 ? clipboardImages[0] : clipboardImages[idx];
+          const dataUrl = await resolveRemoteOrDataImage(hImg.src, sourceUrl, fallbackClip);
+          if (dataUrl) {
+            const ref = await callbacks.current.onRegisterInlineImageDataUrl(dataUrl);
+            if (ref) {
+              seen.set(hImg.src, ref);
+              embeddedCount += 1;
+            }
+          }
+        }
+        for (const [origSrc, localRef] of seen.entries()) {
+          finalText = finalText.split(`(${origSrc})`).join(`(${localRef})`);
+        }
+        finalText = finalText
+          .split('\n')
+          .filter((line) => {
+            const m = line.trim().match(/^!\[[^\]]*\]\(([^)\s]+)\)$/);
+            if (!m?.[1]) return true;
+            return m[1].startsWith('joka-img://');
+          })
+          .join('\n')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+      } else if (clipboardImages.length > 0) {
+        const appended: string[] = [];
+        for (const clipImg of clipboardImages.slice(0, 4)) {
+          const ref = await callbacks.current.onRegisterInlineImageDataUrl(
+            capturedImageToDataUrl(clipImg),
+          );
+          if (ref) {
+            appended.push(`![${clipImg.alt ?? ''}](${ref})`);
+            embeddedCount += 1;
+          }
+        }
+        if (appended.length > 0) {
+          finalText = finalText ? `${finalText}\n\n${appended.join('\n\n')}` : appended.join('\n\n');
+        }
       }
-      if (d.notice === 'no-access') refreshStatus();
+
+      if (!finalText) return null;
+      const cls = classifyCapturedContent(finalText, capture.source.bundleId);
+      if (cls.kind === 'code') {
+        finalText = formatClassifiedContent(finalText, cls);
+      }
+
+      return {
+        text: finalText,
+        attribution: input?.attribution ?? (capture.source.title || capture.source.app || ''),
+        sourceUrl,
+        embeddedCount,
+      };
+    };
+
+    return subscribeCaptures((d) => {
+      // Mode A (#70): Headless Silent Capture-to-Clipboard
+      if (d.mode === 'silent') {
+        const payload = deliveryToPayload(d);
+        if (!payload?.input) {
+          notifySilentCopiedNative(false);
+          return;
+        }
+        void (async () => {
+          const rawText = payload.input!.text;
+          const cls = classifyCapturedContent(rawText, d.capture.source.bundleId);
+          const formattedText =
+            cls.kind === 'code' || cls.kind === 'color'
+              ? formatClassifiedContent(rawText, cls)
+              : rawText;
+          const ok = await callbacks.current.onSilentRenderAndCopy?.({
+            text: formattedText,
+            attribution: payload.input!.attribution,
+            kicker: '',
+            sourceUrl: payload.input!.sourceUrl,
+          });
+          notifySilentCopiedNative(Boolean(ok));
+        })();
+        return;
+      }
+
+      // Mode B (#14): Multi-Grab Collector Basket stitch -> carousel slides
+      if (d.mode === 'basket' && d.basketItems && d.basketItems.length > 0) {
+        void (async () => {
+          const slideTexts: string[] = [];
+          let firstAttribution = '';
+          let firstSourceUrl: string | undefined;
+          let totalImgs = 0;
+
+          for (const item of d.basketItems!) {
+            const resolved = await resolveCaptureTextAndImages(item);
+            if (!resolved) continue;
+            slideTexts.push(resolved.text);
+            totalImgs += resolved.embeddedCount;
+            if (!firstAttribution && resolved.attribution) {
+              firstAttribution = resolved.attribution;
+            }
+            if (!firstSourceUrl && resolved.sourceUrl) {
+              firstSourceUrl = resolved.sourceUrl;
+            }
+          }
+
+          if (slideTexts.length === 0) return;
+          const stitched = slideTexts.join('\n\n===\n\n');
+          setInput((prev) => ({
+            ...prev,
+            text: stitched,
+            attribution: firstAttribution || prev.attribution,
+            sourceUrl: firstSourceUrl ?? prev.sourceUrl,
+          }));
+          if (slideTexts.length > 1) {
+            callbacks.current.onEnableCarousel?.();
+          }
+          callbacks.current.onCaptured();
+          callbacks.current.showToast(
+            totalImgs > 0
+              ? `已将 ${slideTexts.length} 条摘录合成多图组图（含 ${totalImgs} 张插图）`
+              : `已将 ${slideTexts.length} 条摘录合成多图组图`,
+            'success',
+          );
+        })();
+        return;
+      }
+
+      // Mode C (#12 + R31): Offline Apple Vision Area Screenshot OCR
+      if (d.mode === 'ocr') {
+        if (!d.capture.text?.trim()) {
+          const noticeMsg = d.notice ? NOTICE_TEXT[d.notice] : undefined;
+          if (noticeMsg) callbacks.current.showToast(noticeMsg, 'info');
+          return;
+        }
+        const ocrText = d.capture.text.trim();
+        const plainFallback = d.ocrPlainText?.trim();
+        setInput((prev) => ({
+          ...prev,
+          text: ocrText,
+          attribution: prev.attribution || '屏幕截图摘录',
+        }));
+        callbacks.current.onCaptured();
+        if (d.isOcrTable && plainFallback) {
+          callbacks.current.showToast(
+            '已离线 OCR 识别并自动重建为 Markdown 表格',
+            'success',
+            {
+              label: '切回纯文本',
+              onAction: () => {
+                setInput((prev) => ({ ...prev, text: plainFallback }));
+              },
+            },
+          );
+        } else {
+          callbacks.current.showToast('已从屏幕选区离线 OCR 识别文字，可直接编辑排版', 'success');
+        }
+        return;
+      }
+
+      // Mode D: Standard Capture (text / HTML / mixed images / pure image + R33 ClipClassifier)
+      const payload = deliveryToPayload(d);
+      if (!payload) {
+        if (d.notice && NOTICE_TEXT[d.notice]) {
+          callbacks.current.showToast(NOTICE_TEXT[d.notice]!, 'info');
+        }
+        if (d.notice === 'no-access') refreshStatus();
+        return;
+      }
+
+      void (async () => {
+        const { input, clipboardImages, htmlImages, sourceUrl } = payload;
+
+        // Case 1: Pure image selection (Finder / Preview / WeChat / single web image)
+        const onlyHtmlImageLines =
+          input !== null &&
+          htmlImages.length > 0 &&
+          input.text
+            .split('\n')
+            .every((l) => !l.trim() || /^!\[[^\]]*\]\([^)\s]+\)$/.test(l.trim()));
+
+        if ((!input || onlyHtmlImageLines) && (clipboardImages.length > 0 || htmlImages.length > 0)) {
+          const dataUrls: { url: string; alt: string }[] = [];
+          if (clipboardImages.length > 0) {
+            for (const clipImg of clipboardImages.slice(0, 4)) {
+              dataUrls.push({
+                url: capturedImageToDataUrl(clipImg),
+                alt: clipImg.alt ?? '',
+              });
+            }
+          } else {
+            for (const hImg of htmlImages.slice(0, 4)) {
+              const resolved = await resolveRemoteOrDataImage(hImg.src, sourceUrl, undefined);
+              if (resolved) dataUrls.push({ url: resolved, alt: hImg.alt });
+            }
+          }
+
+          if (dataUrls.length === 1) {
+            const ok = await callbacks.current.onApplyCapturedPhoto(
+              dataUrls[0]!.url,
+              '已将选中的图片加入海报配图（可在「内容 → 配图与氛围取色」切换样式）',
+            );
+            if (!ok) {
+              callbacks.current.showToast('读取选中图片失败，请尝试直接拖入画布', 'error');
+            }
+            return;
+          }
+
+          if (dataUrls.length > 1) {
+            const mdLines: string[] = [];
+            for (const item of dataUrls) {
+              const ref = await callbacks.current.onRegisterInlineImageDataUrl(item.url);
+              if (ref) mdLines.push(`![${item.alt}](${ref})`);
+            }
+            if (mdLines.length > 0) {
+              callbacks.current.onCaptured();
+              setInput((prev) => ({
+                ...prev,
+                text: prev.text.trim()
+                  ? `${prev.text.trim()}\n\n${mdLines.join('\n\n')}`
+                  : mdLines.join('\n\n'),
+              }));
+              callbacks.current.showToast(`已将选中的 ${mdLines.length} 张图片插入卡片排版`, 'success');
+              return;
+            }
+          }
+        }
+
+        if (!input) {
+          if (d.notice && NOTICE_TEXT[d.notice]) {
+            callbacks.current.showToast(NOTICE_TEXT[d.notice]!, 'info');
+          }
+          return;
+        }
+
+        // Case 2 & 3: Text (or mixed text + images) selection
+        let finalText = input.text;
+        let embeddedCount = 0;
+
+        if (htmlImages.length > 0) {
+          const seen = new Map<string, string>();
+          for (let idx = 0; idx < Math.min(4, htmlImages.length); idx++) {
+            const hImg = htmlImages[idx]!;
+            if (seen.has(hImg.src)) continue;
+            const fallbackClip =
+              htmlImages.length === 1 ? clipboardImages[0] : clipboardImages[idx];
+            const dataUrl = await resolveRemoteOrDataImage(hImg.src, sourceUrl, fallbackClip);
+            if (dataUrl) {
+              const ref = await callbacks.current.onRegisterInlineImageDataUrl(dataUrl);
+              if (ref) {
+                seen.set(hImg.src, ref);
+                embeddedCount += 1;
+              }
+            }
+          }
+          for (const [origSrc, localRef] of seen.entries()) {
+            finalText = finalText.split(`(${origSrc})`).join(`(${localRef})`);
+          }
+          finalText = finalText
+            .split('\n')
+            .filter((line) => {
+              const m = line.trim().match(/^!\[[^\]]*\]\(([^)\s]+)\)$/);
+              if (!m?.[1]) return true;
+              return m[1].startsWith('joka-img://');
+            })
+            .join('\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+        } else if (clipboardImages.length > 0) {
+          const appended: string[] = [];
+          for (const clipImg of clipboardImages.slice(0, 4)) {
+            const ref = await callbacks.current.onRegisterInlineImageDataUrl(
+              capturedImageToDataUrl(clipImg),
+            );
+            if (ref) {
+              appended.push(`![${clipImg.alt ?? ''}](${ref})`);
+              embeddedCount += 1;
+            }
+          }
+          if (appended.length > 0) {
+            finalText = `${finalText}\n\n${appended.join('\n\n')}`;
+          }
+        }
+
+        // R33: Deterministic ClipClassifier routing
+        const rawUnformatted = finalText || input.text;
+        const cls = embeddedCount === 0
+          ? classifyCapturedContent(rawUnformatted, d.capture.source.bundleId)
+          : { kind: 'text' as const, score: 0 };
+
+        if (cls.kind === 'code') {
+          const wrapped = formatClassifiedContent(rawUnformatted, cls);
+          setInput((prev) => ({
+            ...prev,
+            ...input,
+            text: wrapped,
+          }));
+          callbacks.current.onCaptured();
+          callbacks.current.showToast(
+            `识别为 ${cls.language ? cls.language.toUpperCase() : '代码'} 片段，已自动启用语法高亮与行号`,
+            'success',
+            {
+              label: '还原纯文本',
+              onAction: () => setInput((prev) => ({ ...prev, text: rawUnformatted })),
+            },
+          );
+          return;
+        }
+
+        if (cls.kind === 'color') {
+          const swatchMd = formatClassifiedContent(rawUnformatted, cls);
+          setInput((prev) => ({
+            ...prev,
+            ...input,
+            text: swatchMd,
+          }));
+          callbacks.current.onCaptured();
+          callbacks.current.showToast(
+            '检测到色值色板，已自动排版为配色灵感卡',
+            'success',
+            {
+              label: '还原纯文本',
+              onAction: () => setInput((prev) => ({ ...prev, text: rawUnformatted })),
+            },
+          );
+          return;
+        }
+
+        setInput((prev) => ({
+          ...prev,
+          ...input,
+          text: rawUnformatted,
+        }));
+        callbacks.current.onCaptured();
+
+        if (cls.kind === 'url' && cls.url && callbacks.current.onSetQrUrl) {
+          const capturedUrl = cls.url;
+          callbacks.current.showToast(
+            '检测到链接，已载入正文',
+            'success',
+            {
+              label: '设为底栏二维码',
+              onAction: () => callbacks.current.onSetQrUrl?.(capturedUrl),
+            },
+          );
+          return;
+        }
+
+        callbacks.current.showToast(
+          embeddedCount > 0
+            ? `已用选中的图文生成海报（含 ${embeddedCount} 张插图）`
+            : '已用选中的文字生成海报',
+          'success',
+        );
+      })();
     });
   }, [ready, setInput, refreshStatus]);
 
-  return { nativeStatus, refreshStatus };
+  return {
+    nativeStatus,
+    refreshStatus,
+    basket,
+    flushBasket,
+    clearBasket,
+    removeBasketItem,
+    triggerAreaOCR,
+  };
 }

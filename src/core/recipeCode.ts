@@ -12,7 +12,9 @@ import type {
   DecorMarkStyle,
   FramePresentation,
   HighlightStyle,
+  LatinFontId,
   LightOverlayKind,
+  OrderedListStyle,
   PaddingPreset,
   PaperTextureKind,
   PosterBackground,
@@ -30,7 +32,7 @@ const RECIPE_PREFIX = 'INKCARD:v1:';
 
 const VALID_THEMES = new Set<string>(POSTER_THEMES.map((t) => t.id));
 const VALID_RATIOS = new Set<string>(POSTER_RATIOS.map((r) => r.id));
-const VALID_BG_MODES = new Set<BackgroundMode>(['theme', 'solid', 'gradient', 'mesh', 'scene']);
+const VALID_BG_MODES = new Set<BackgroundMode>(['theme', 'solid', 'gradient', 'mesh', 'scene', 'silk']);
 const VALID_HIGHLIGHTS = new Set<HighlightStyle>([
   'pill',
   'marker',
@@ -83,6 +85,20 @@ const VALID_SLIDE_NUMBERS = new Set<SlideNumberStyle>([
   'compact',
   'dots',
   'none',
+]);
+const VALID_ORDERED_LIST_STYLES = new Set<OrderedListStyle>([
+  'underline',
+  'editorial',
+  'pill',
+  'outline',
+]);
+const VALID_LATIN_FONTS = new Set<LatinFontId>([
+  'auto',
+  'newsreader',
+  'playfair',
+  'inter',
+  'jetbrains-mono',
+  'barlow',
 ]);
 
 function utf8ToBase64(str: string): string {
@@ -208,6 +224,18 @@ export function decodeRecipeCode(raw: string): RecipePayload | null {
         parsed.slideNumberStyle && VALID_SLIDE_NUMBERS.has(parsed.slideNumberStyle)
           ? parsed.slideNumberStyle
           : 'padded',
+      orderedListStyle:
+        parsed.orderedListStyle && VALID_ORDERED_LIST_STYLES.has(parsed.orderedListStyle)
+          ? parsed.orderedListStyle
+          : 'underline',
+      latinFontId:
+        parsed.latinFontId && VALID_LATIN_FONTS.has(parsed.latinFontId)
+          ? parsed.latinFontId
+          : 'auto',
+      seriesDnaLock:
+        typeof parsed.seriesDnaLock === 'boolean' ? parsed.seriesDnaLock : true,
+      stampBadge:
+        typeof parsed.stampBadge === 'string' ? parsed.stampBadge.trim().slice(0, 24) : '',
       paperStack: Boolean(parsed.paperStack),
       bookmarkRibbon: Boolean(parsed.bookmarkRibbon),
       watermarkGlyph: Boolean(parsed.watermarkGlyph),

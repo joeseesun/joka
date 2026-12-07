@@ -50,18 +50,47 @@ export interface AppInfo {
   defaultExportDir: string;
 }
 
+/** BasketItemPreview is a lightweight summary of one collected item in the Multi-Grab Basket. */
+export interface BasketItemPreview {
+  id: string;
+  preview: string;
+  sourceApp: string;
+  imageCount: number;
+}
+
+/** BasketSnapshot reports the current Multi-Grab Collector Basket state. */
+export interface BasketSnapshot {
+  count: number;
+  items: BasketItemPreview[];
+}
+
 /** Capture is the selection of the frontmost app, as the studio receives it. */
 export interface Capture {
   text: string;
   /** rich selection from browsers, Mail and Notes; the page turns it into Markdown */
   html: string;
+  /** clipboard bitmap images or selected Finder image files */
+  images?: CapturedImage[];
   source: Source;
+}
+
+/** CapturedImage is one image captured from the clipboard or a selected image file. */
+export interface CapturedImage {
+  mimeType: string;
+  /** base64-encoded image bytes */
+  data: string;
+  alt?: string;
 }
 
 /** Delivery is one shortcut press, as the studio receives it. */
 export interface Delivery {
   seq: number;
+  /** "" | "silent" | "ocr" | "basket" */
+  mode?: string;
   capture: Capture;
+  basketItems?: Capture[];
+  ocrPlainText?: string;
+  isOcrTable?: boolean;
   notice: string;
 }
 
@@ -89,6 +118,9 @@ export interface FoundAgent {
 /** Settings are the Go-side studio preferences persisted in Application Support/Joka/settings.json. */
 export interface Settings {
   shortcut: string;
+  silentShortcut?: string;
+  ocrShortcut?: string;
+  basketShortcut?: string;
   dockMode?: string;
   activeProvider?: string;
   activeModel?: string;
@@ -171,14 +203,25 @@ export const Studio = {
   aiTest: bind<[AIProviderConfig], AITestResult>("Studio.AITest", (cfg: AIProviderConfig) => [cfg]),
   /** AppInfo reports version, login item, updater capability, OS platform, and default downloads dir. */
   appInfo: bind<[], AppInfo>("Studio.AppInfo", () => []),
+  /** BasketStatus returns the current collected basket items. */
+  basketStatus: bind<[], BasketSnapshot>("Studio.BasketStatus", () => []),
   /** CheckUpdate checks the signed GitHub release feed for a newer version. */
   checkUpdate: bind<[], UpdateCheckResult>("Studio.CheckUpdate", () => []),
   /** ChooseExportDir lets the user pick a default directory for saving posters. */
   chooseExportDir: bind<[], string>("Studio.ChooseExportDir", () => []),
+  /** ClearBasket empties all collected items in the basket. */
+  clearBasket: bind<[], BasketSnapshot>("Studio.ClearBasket", () => []),
   /** CopyImage puts a PNG poster on the clipboard. */
   copyImage: bind<[string], void>("Studio.CopyImage", (png: string) => [png]),
   /** DetectAgents scans the machine for installed local AI CLI tools and their login states. */
   detectAgents: bind<[], FoundAgent[]>("Studio.DetectAgents", () => []),
+  /**
+   * FetchImage downloads an HTTP(S) image on behalf of the page so selected web images
+   * bypass WKWebView CORS / hotlink restrictions and never taint Canvas exports.
+   */
+  fetchImage: bind<[string, string], CapturedImage>("Studio.FetchImage", (rawURL: string, referer: string) => [rawURL, referer]),
+  /** FlushBasketToStudio stitches all basket items into a multi-slide delivery and clears the basket. */
+  flushBasketToStudio: bind<[], number>("Studio.FlushBasketToStudio", () => []),
   /** GetSettings returns the current Go-side settings. */
   getSettings: bind<[], Settings>("Studio.GetSettings", () => []),
   /** GetUpdateStatus returns the current auto-updater snapshot for initial frontend hydration. */
@@ -198,12 +241,16 @@ export const Studio = {
   installUpdate: bind<[], void>("Studio.InstallUpdate", () => []),
   /** ListProviderModels fetches available model IDs from an OpenAI/Anthropic compatible endpoint. */
   listProviderModels: bind<[AIProviderConfig], string[]>("Studio.ListProviderModels", (cfg: AIProviderConfig) => [cfg]),
+  /** NotifySilentCopied updates the tray feedback briefly after a headless silent copy completes. */
+  notifySilentCopied: bind<[boolean], void>("Studio.NotifySilentCopied", (ok: boolean) => [ok]),
   /** OpenExternal opens an HTTP(S) URL in the system default browser. */
   openExternal: bind<[string], void>("Studio.OpenExternal", (rawURL: string) => [rawURL]),
   /** OpenFolder opens a folder in Finder/Explorer, defaulting to the configured export directory. */
   openFolder: bind<[string], void>("Studio.OpenFolder", (path: string) => [path]),
   /** RelaunchApp restarts Joka so a staged update takes effect immediately. */
   relaunchApp: bind<[], void>("Studio.RelaunchApp", () => []),
+  /** RemoveBasketItem deletes one collected item from the basket by ID. */
+  removeBasketItem: bind<[string], BasketSnapshot>("Studio.RemoveBasketItem", (id: string) => [id]),
   /** Reveal shows a saved poster in Finder. */
   reveal: bind<[string], void>("Studio.Reveal", (path: string) => [path]),
   /**
@@ -233,12 +280,16 @@ export const Studio = {
   status: bind<[], Status>("Studio.Status", () => []),
   /** Take returns the capture that waits for the page, once; nil when none waits. */
   take: bind<[], Delivery | null>("Studio.Take", () => []),
+  /** TriggerAreaOCR starts an interactive macOS area screenshot + offline Vision OCR capture. */
+  triggerAreaOCR: bind<[], void>("Studio.TriggerAreaOCR", () => []),
 } as const;
 
 // ---- Events ----
 
 /** Events sent by the Go side. Subscribe with `events.name.on(listener)`. */
 export const events = {
+  /** BasketUpdated tells the page whenever the Multi-Grab Collector Basket changes. */
+  basketUpdated: event<BasketSnapshot>("basketUpdated"),
   /** Captured tells the page a new Delivery waits: it calls Studio.Take. */
   captured: event<number>("captured"),
   /** UpdateProgress tells the page how far the update download has progressed. */

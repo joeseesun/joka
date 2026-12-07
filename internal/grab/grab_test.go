@@ -18,16 +18,17 @@ func (c fakeClip) Restore() { *c.restored = true }
 func (c fakeClip) Discard() {}
 
 type fake struct {
-	src      Source
-	trusted  bool
-	ax       string
-	axOK     bool
-	copyText string
-	copyHTML string
-	answers  bool // the app answers ⌘C
-	count    int
-	copies   int
-	restored bool
+	src        Source
+	trusted    bool
+	ax         string
+	axOK       bool
+	copyText   string
+	copyHTML   string
+	copyImages []CapturedImage
+	answers    bool // the app answers ⌘C
+	count      int
+	copies     int
+	restored   bool
 }
 
 func (f *fake) Begin() func()                 { return func() {} }
@@ -37,8 +38,8 @@ func (f *fake) SelectedText() (string, bool)  { return f.ax, f.axOK }
 func (f *fake) WaitModifiersUp(time.Duration) {}
 func (f *fake) ChangeCount() int              { return f.count }
 func (f *fake) Backup() Clip                  { return fakeClip{&f.restored} }
-func (f *fake) ReadClipboard() (string, string) {
-	return f.copyText, f.copyHTML
+func (f *fake) ReadClipboard() (string, string, []CapturedImage) {
+	return f.copyText, f.copyHTML, f.copyImages
 }
 func (f *fake) SendCopy() {
 	f.copies++
@@ -86,6 +87,38 @@ func TestNoAccessibilityAnswerSendsCopy(t *testing.T) {
 	c, _ := Grab(f)
 	if c.Text != "from slack" || f.copies != 1 {
 		t.Fatalf("got %+v, copies %d", c, f.copies)
+	}
+}
+
+func TestFinderImageSelectionCopiesImagesEvenWithEmptyAX(t *testing.T) {
+	f := &fake{
+		src:        Source{BundleID: "com.apple.finder", App: "Finder"},
+		trusted:    true,
+		ax:         "",
+		axOK:       true,
+		answers:    true,
+		copyImages: []CapturedImage{{MimeType: "image/png", Data: "iVBORw0KGgo=", Alt: "cover"}},
+	}
+	c, err := Grab(f)
+	if err != nil || len(c.Images) != 1 || c.Images[0].Alt != "cover" || !f.restored {
+		t.Fatalf("got %+v %v restored=%v", c, err, f.restored)
+	}
+}
+
+func TestBrowserMixedTextAndImageCapture(t *testing.T) {
+	f := &fake{
+		src:        Source{BundleID: "com.google.Chrome"},
+		trusted:    true,
+		ax:         "第一行\n第二行",
+		axOK:       true,
+		answers:    true,
+		copyText:   "第一行\n第二行",
+		copyHTML:   "<p>第一行<br>第二行</p><img src=\"https://example.com/a.png\">",
+		copyImages: []CapturedImage{{MimeType: "image/png", Data: "AAAA"}},
+	}
+	c, err := Grab(f)
+	if err != nil || c.Text != "第一行\n第二行" || len(c.Images) != 1 || !f.restored {
+		t.Fatalf("got %+v %v restored=%v", c, err, f.restored)
 	}
 }
 

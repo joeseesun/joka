@@ -9,8 +9,10 @@ package main
 import (
 	"context"
 	_ "embed"
+	"fmt"
 	"log"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 )
@@ -18,11 +20,25 @@ import (
 //go:embed resources/tray.png
 var trayIcon []byte
 
-var trayMenu *mygo.Menu
+var (
+	trayMenu *mygo.Menu
+	trayInst *mygo.Tray
+)
 
 func setupTray() {
 	trayMenu = mygo.NewMenu([]*mygo.MenuItem{
-		{ID: "capture", Label: "从选中文字生成海报", Click: func(*mygo.MenuItem, *mygo.Window) { captureSelection() }},
+		{ID: "capture", Label: "从选中文字/图片生成海报", Click: func(*mygo.MenuItem, *mygo.Window) { captureSelection() }},
+		{ID: "silent", Label: "静默出图直接复制", Click: func(*mygo.MenuItem, *mygo.Window) { captureSilentSelection() }},
+		{ID: "ocr", Label: "区域截屏 OCR 转卡片", Click: func(*mygo.MenuItem, *mygo.Window) { captureAreaOCR() }},
+		mygo.Separator(),
+		{ID: "basket-add", Label: "收集选中内容到摘录篮", Click: func(*mygo.MenuItem, *mygo.Window) { collectSelectionToBasket() }},
+		{ID: "basket-flush", Label: "摘录篮：一键成组图", Click: func(*mygo.MenuItem, *mygo.Window) {
+			if studio.FlushBasketToStudio() == 0 {
+				showStudio()
+			}
+		}},
+		{ID: "basket-clear", Label: "清空摘录篮", Click: func(*mygo.MenuItem, *mygo.Window) { studio.ClearBasket() }},
+		mygo.Separator(),
 		{Label: "打开工作室", Click: func(*mygo.MenuItem, *mygo.Window) { showStudio() }},
 		{Label: "打开导出文件夹", Click: func(*mygo.MenuItem, *mygo.Window) { _ = studio.OpenFolder("") }},
 		mygo.Separator(),
@@ -44,15 +60,18 @@ func setupTray() {
 		mygo.Separator(),
 		{Label: "退出 Joka", Role: mygo.RoleQuit},
 	})
-	if _, err := mygo.NewTray(mygo.TrayOptions{
+	t, err := mygo.NewTray(mygo.TrayOptions{
 		ID:             "joka",
 		Icon:           trayIcon,
 		IconIsTemplate: true,
 		ToolTip:        "Joka · 划词生成海报",
 		Menu:           trayMenu,
-	}); err != nil {
+	})
+	if err != nil {
 		log.Print("tray: ", err)
+		return
 	}
+	trayInst = t
 }
 
 // updateTrayShortcut shows the current shortcut next to the capture item.
@@ -63,6 +82,62 @@ func updateTrayShortcut(accelerator string) {
 	if item := trayMenu.ItemByID("capture"); item != nil {
 		item.SetSubtitle(prettyAccelerator(accelerator))
 	}
+}
+
+func updateTrayAuxShortcuts(cfg Settings) {
+	if trayMenu == nil {
+		return
+	}
+	if item := trayMenu.ItemByID("silent"); item != nil {
+		item.SetSubtitle(prettyAccelerator(cfg.SilentShortcut))
+	}
+	if item := trayMenu.ItemByID("ocr"); item != nil {
+		item.SetSubtitle(prettyAccelerator(cfg.OCRShortcut))
+	}
+	if item := trayMenu.ItemByID("basket-add"); item != nil {
+		item.SetSubtitle(prettyAccelerator(cfg.BasketShortcut))
+	}
+}
+
+func updateTrayBasketCount(count int) {
+	if trayMenu != nil {
+		if item := trayMenu.ItemByID("basket-flush"); item != nil {
+			if count > 0 {
+				item.SetLabel(fmt.Sprintf("摘录篮（%d 条）· 一键成组图", count))
+				item.SetBadge(fmt.Sprintf("%d", count))
+			} else {
+				item.SetLabel("摘录篮：一键成组图")
+				item.SetBadge("")
+			}
+		}
+	}
+	if trayInst != nil {
+		if count > 0 {
+			trayInst.SetTitle(fmt.Sprintf(" %d", count))
+		} else {
+			trayInst.SetTitle("")
+		}
+	}
+}
+
+func pulseTraySilentFeedback(ok bool) {
+	if trayInst == nil {
+		return
+	}
+	if ok {
+		trayInst.SetTitle(" ✓")
+	} else {
+		trayInst.SetTitle(" ×")
+	}
+	go func() {
+		time.Sleep(1600 * time.Millisecond)
+		snap := studio.BasketStatus()
+		if snap.Count > 0 {
+			trayInst.SetTitle(fmt.Sprintf(" %d", snap.Count))
+		} else {
+			trayInst.SetTitle("")
+		}
+	}()
 }
 
 // updateTrayUpdateStatus reflects background update readiness inside the menu bar tray.
