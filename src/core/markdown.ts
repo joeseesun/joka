@@ -10,6 +10,7 @@ import type {
   StampBadgeColor,
   StampBadgeSpec,
 } from './types';
+import { parseMermaidDiagram, type ParsedDiagram } from './diagram';
 import { applyPanguSpacing } from './typography';
 
 export interface InlineRun {
@@ -88,6 +89,7 @@ export type MarkdownBlock =
       runs: InlineRun[];
     }
   | { type: 'codeblock'; lang: string; lines: string[] }
+  | { type: 'diagram'; diagram: ParsedDiagram }
   | {
       type: 'table';
       headers: InlineRun[][];
@@ -379,6 +381,13 @@ export function parseMarkdownBlocks(
         codeLines.push(candidate.replace(/\t/g, '  '));
       }
       if (codeLines.length > 0) {
+        if (/^(?:mermaid|flow|flowchart|diagram)$/i.test(lang)) {
+          const parsedDiagram = parseMermaidDiagram(codeLines);
+          if (parsedDiagram) {
+            blocks.push({ type: 'diagram', diagram: parsedDiagram });
+            continue;
+          }
+        }
         blocks.push({ type: 'codeblock', lang, lines: codeLines });
       }
       continue;

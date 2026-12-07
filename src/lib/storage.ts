@@ -19,6 +19,7 @@ import type {
   LightOverlayKind,
   OrderedListStyle,
   PaperTextureKind,
+  PhotoFilterKind,
   PosterBackground,
   PosterInput,
   PosterThemeId,
@@ -120,6 +121,12 @@ const VALID_ORDERED_LIST_STYLES = new Set<OrderedListStyle>([
   'editorial',
   'pill',
   'outline',
+]);
+const VALID_PHOTO_FILTERS = new Set<PhotoFilterKind>([
+  'none',
+  'atkinson',
+  'floyd',
+  'risograph',
 ]);
 const VALID_LATIN_FONTS = new Set<LatinFontId>([
   'auto',
@@ -350,6 +357,11 @@ export function mergePrefs(raw?: Partial<UserPrefs> | null): UserPrefs {
         typeof raw.typography?.stampBadge === 'string'
           ? raw.typography.stampBadge.trim().slice(0, 24)
           : DEFAULT_TYPOGRAPHY.stampBadge,
+      sketchStyle: Boolean(raw.typography?.sketchStyle),
+      photoFilter:
+        raw.typography?.photoFilter && VALID_PHOTO_FILTERS.has(raw.typography.photoFilter)
+          ? raw.typography.photoFilter
+          : DEFAULT_TYPOGRAPHY.photoFilter,
       paperTexture:
         raw.typography?.paperTexture &&
         VALID_PAPER_TEXTURES.has(raw.typography.paperTexture)

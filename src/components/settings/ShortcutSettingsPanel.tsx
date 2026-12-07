@@ -21,6 +21,9 @@ import { prettyShortcut, type Status } from '../../native/bridge';
 interface ShortcutSettingsPanelProps {
   nativeStatus: Status | null;
   shortcutValue: string;
+  silentShortcut?: string;
+  ocrShortcut?: string;
+  basketShortcut?: string;
   onSetGlobalShortcut: (accelerator: string) => Promise<void>;
   customShortcuts: ShortcutMap;
   onSaveCustomShortcuts: (next: ShortcutMap) => Promise<void>;
@@ -32,6 +35,9 @@ const DEFAULT_CAPTURE = 'Alt+CmdOrCtrl+P';
 export function ShortcutSettingsPanel({
   nativeStatus,
   shortcutValue,
+  silentShortcut = 'Alt+Shift+CmdOrCtrl+P',
+  ocrShortcut = 'Alt+Shift+CmdOrCtrl+S',
+  basketShortcut = 'Alt+CmdOrCtrl+A',
   onSetGlobalShortcut,
   customShortcuts,
   onSaveCustomShortcuts,
@@ -205,6 +211,24 @@ export function ShortcutSettingsPanel({
             {globalError || `当前快捷键未生效：${nativeStatus?.shortcutError}`}
           </p>
         )}
+
+        <div className="grid grid-cols-1 gap-1.5 border-t border-[#E6E3F0] pt-2.5 sm:grid-cols-3">
+          {[
+            { label: '静默成图进剪贴板', acc: silentShortcut },
+            { label: '区域截屏离线 OCR', acc: ocrShortcut },
+            { label: '加入多段摘录篮', acc: basketShortcut },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="flex items-center justify-between gap-2 rounded-lg border border-[#ECE9F5] bg-white px-2.5 py-1.5 text-[11px]"
+            >
+              <span className="truncate font-medium text-[#57506E]">{item.label}</span>
+              <kbd className="shrink-0 whitespace-nowrap font-mono font-semibold text-[#181426]">
+                {prettyShortcut(item.acc)}
+              </kbd>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* 工作室内快捷键 */}

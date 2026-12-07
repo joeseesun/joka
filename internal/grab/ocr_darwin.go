@@ -30,12 +30,17 @@ function run(argv) {
   req.recognitionLevel = $.VNRequestTextRecognitionLevelAccurate;
   req.usesLanguageCorrection = true;
   req.recognitionLanguages = ObjC.wrap(["zh-Hans", "zh-Hant", "en-US"]);
-  if (req.respondsToSelector("setAutomaticallyDetectsLanguage:")) {
-    req.automaticallyDetectsLanguage = true;
-  }
+  try {
+    if (req.respondsToSelector("setAutomaticallyDetectsLanguage:")) {
+      req.automaticallyDetectsLanguage = true;
+    }
+  } catch (e) {}
   var handler = $.VNImageRequestHandler.alloc.initWithURLOptions(url, $({}));
   var err = Ref();
-  handler.performRequestsError(ObjC.wrap([req]), err);
+  var ok = handler.performRequestsError(ObjC.wrap([req]), err);
+  if (!ok && err[0]) {
+    throw new Error(ObjC.unwrap(err[0].localizedDescription));
+  }
   var results = req.results;
   var out = [];
   if (results) {
@@ -61,7 +66,7 @@ function run(argv) {
 // RecognizeTextFromFile runs Apple's native offline Vision OCR on an image file in a short-lived
 // process so Vision's ~135MB Espresso neural weights are immediately reclaimed by macOS on exit.
 func RecognizeTextFromFile(ctx context.Context, imagePath string) (OCRStructuredResult, error) {
-	ocrCtx, cancel := context.WithTimeout(ctx, 18*time.Second)
+	ocrCtx, cancel := context.WithTimeout(ctx, 35*time.Second)
 	defer cancel()
 
 	cmd := exec.CommandContext(ocrCtx, "/usr/bin/osascript", "-l", "JavaScript", "-e", jxaVisionOCRScript, imagePath)
@@ -81,6 +86,26 @@ func RecognizeTextFromFile(ctx context.Context, imagePath string) (OCRStructured
 		return OCRStructuredResult{}, fmt.Errorf("Vision OCR 结果解析失败: %w", err)
 	}
 	return FormatOCRObservations(obs), nil
+}
+
+// CaptureAreaScreenshotPNG invokes macOS native interactive crosshair screenshot (`screencapture -i -x`)
+// and returns the raw PNG bytes so Joka can frame the screenshot directly inside a silk mockup card (O21).
+func CaptureAreaScreenshotPNG(ctx context.Context) ([]byte, error) {
+	tmpFile := filepath.Join(os.TempDir(), fmt.Sprintf("joka-shot-%d.png", time.Now().UnixNano()))
+	defer os.Remove(tmpFile)
+
+	cmd := exec.CommandContext(ctx, "/usr/sbin/screencapture", "-i", "-x", tmpFile)
+	if err := cmd.Run(); err != nil {
+		if _, statErr := os.Stat(tmpFile); os.IsNotExist(statErr) {
+			return nil, ErrOCRCanceled
+		}
+		return nil, err
+	}
+	info, err := os.Stat(tmpFile)
+	if err != nil || info.Size() == 0 {
+		return nil, ErrOCRCanceled
+	}
+	return os.ReadFile(tmpFile)
 }
 
 // CaptureAreaOCR invokes macOS native interactive crosshair screenshot (`screencapture -i -x`),

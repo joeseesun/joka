@@ -19,6 +19,12 @@ import {
 import { FALLBACK_MONO_STACK, FALLBACK_SANS_STACK } from './fonts';
 import { resolvePosterDate } from './dateFormat';
 import {
+  roughEllipse,
+  roughHighlightBand,
+  roughLine,
+  roughRoundedRect,
+} from './roughDraw';
+import {
   drawEditorialStampBadge,
   drawRedactedSpan,
   measureStampBadge,
@@ -107,10 +113,45 @@ function drawHighlightSpan(
   baselineY: number,
   fontSize: number,
   theme: PosterTheme,
+  sketchStyle = false,
 ): void {
   const width = Math.max(8, endX - startX);
   const padX = Math.max(4, fontSize * 0.12);
   ctx.save();
+
+  if (sketchStyle) {
+    const seed = Math.round(startX * 3 + baselineY * 5);
+    if (style === 'circle') {
+      roughEllipse(
+        ctx,
+        (startX + endX) / 2,
+        baselineY - fontSize * 0.34,
+        width / 2 + padX + 4,
+        fontSize * 0.68,
+        { color: theme.accent, lineWidth: Math.max(2, fontSize * 0.065), seed },
+      );
+    } else if (style === 'underline') {
+      const uy = baselineY + fontSize * 0.16;
+      roughLine(ctx, startX - 2, uy, endX + 2, uy, {
+        color: theme.accent,
+        lineWidth: Math.max(2.6, fontSize * 0.08),
+        roughness: 1.5,
+        seed,
+      });
+    } else {
+      roughHighlightBand(
+        ctx,
+        startX - padX,
+        baselineY - fontSize * 0.82,
+        width + padX * 2,
+        fontSize * 1.04,
+        theme.highlightBg,
+        seed,
+      );
+    }
+    ctx.restore();
+    return;
+  }
 
   if (style === 'underline') {
     const uy = baselineY + fontSize * 0.17;
@@ -190,14 +231,24 @@ export function drawEditorialDivider(
   midY: number,
   lineW: number,
   theme: PosterTheme,
+  sketchStyle = false,
 ): void {
   ctx.save();
-  ctx.strokeStyle = theme.rule;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(cx - lineW / 2, midY);
-  ctx.lineTo(cx + lineW / 2, midY);
-  ctx.stroke();
+  if (sketchStyle) {
+    roughLine(ctx, cx - lineW / 2, midY, cx + lineW / 2, midY, {
+      color: theme.rule,
+      lineWidth: 1.7,
+      roughness: 1.5,
+      seed: Math.round(cx + midY),
+    });
+  } else {
+    ctx.strokeStyle = theme.rule;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - lineW / 2, midY);
+    ctx.lineTo(cx + lineW / 2, midY);
+    ctx.stroke();
+  }
 
   ctx.fillStyle = theme.accent;
   if (theme.category === 'literary' || theme.layout === 'calendar' || theme.layout === 'forest') {
@@ -226,6 +277,7 @@ export function drawCalloutBox(
   title: string,
   fontSize: number,
   theme: PosterTheme,
+  sketchStyle = false,
 ): void {
   const isDark = Boolean(theme.dark);
   const accentColor =
@@ -244,9 +296,17 @@ export function drawCalloutBox(
   drawRoundedRect(ctx, x, y, width, height, 12);
   ctx.fill();
 
-  ctx.strokeStyle = theme.rule;
-  ctx.lineWidth = 1;
-  ctx.stroke();
+  if (sketchStyle) {
+    roughRoundedRect(ctx, x, y, width, height, 12, {
+      color: theme.rule,
+      lineWidth: 1.4,
+      seed: Math.round(x + y),
+    });
+  } else {
+    ctx.strokeStyle = theme.rule;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
 
   ctx.fillStyle = accentColor;
   drawRoundedRect(ctx, x + 1, y + 10, 4.5, Math.max(24, height - 20), 2.25);
@@ -287,6 +347,7 @@ export function drawTokensLine(
   defaultColor: string,
   centerAlign = false,
   forceStrike = false,
+  sketchStyle = false,
 ): void {
   const firstVisible = line.tokens.find((t) => !t.isSpace);
   const hangShift =
@@ -375,6 +436,7 @@ export function drawTokensLine(
       baselineY,
       fontSize,
       theme,
+      sketchStyle,
     );
   }
 

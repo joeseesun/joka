@@ -6,6 +6,7 @@
  */
 import type { ExportFormat, PosterInput } from '../core/types';
 import { copyPngNative, saveFolderNative, savePngNative } from '../native/bridge';
+import { embedRecipeInPngBlob, type EmbeddedPngRecipe } from './pngRecipe';
 
 export interface CopyResult {
   ok: boolean;
@@ -207,9 +208,14 @@ function canvasToBlob(
 
 export async function copyCanvasToClipboard(
   canvas: HTMLCanvasElement,
+  embeddedRecipe?: EmbeddedPngRecipe,
 ): Promise<CopyResult> {
   try {
-    await copyPngNative(await canvasToBlob(canvas, 'png'));
+    let blob = await canvasToBlob(canvas, 'png');
+    if (embeddedRecipe) {
+      blob = await embedRecipeInPngBlob(blob, embeddedRecipe);
+    }
+    await copyPngNative(blob);
     return { ok: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -223,8 +229,12 @@ export async function downloadCanvasAsFile(
   inputOrHint: ExportNamingInput | PosterInput | string,
   format: ExportFormat = 'png',
   slideInfo?: SingleSlideNamingInfo,
+  embeddedRecipe?: EmbeddedPngRecipe,
 ): Promise<string | null> {
-  const blob = await canvasToBlob(canvas, format);
+  let blob = await canvasToBlob(canvas, format);
+  if (format === 'png' && embeddedRecipe) {
+    blob = await embedRecipeInPngBlob(blob, embeddedRecipe);
+  }
   const filename = buildSingleExportName(inputOrHint, format, new Date(), slideInfo);
   return savePngNative(filename, blob);
 }
@@ -232,8 +242,9 @@ export async function downloadCanvasAsFile(
 export async function downloadCanvasAsPng(
   canvas: HTMLCanvasElement,
   inputOrHint: ExportNamingInput | PosterInput | string,
+  embeddedRecipe?: EmbeddedPngRecipe,
 ): Promise<string | null> {
-  return downloadCanvasAsFile(canvas, inputOrHint, 'png');
+  return downloadCanvasAsFile(canvas, inputOrHint, 'png', undefined, embeddedRecipe);
 }
 
 export async function downloadCanvasesAsFolder(
@@ -241,6 +252,7 @@ export async function downloadCanvasesAsFolder(
   inputOrHint: ExportNamingInput | PosterInput | string,
   format: ExportFormat = 'png',
   slides?: ExportSlideSummary[],
+  embeddedRecipe?: EmbeddedPngRecipe,
 ): Promise<string | null> {
   const slideList =
     slides && slides.length === canvases.length
@@ -252,10 +264,16 @@ export async function downloadCanvasesAsFolder(
     format,
   );
   const files = await Promise.all(
-    canvases.map(async (canvas, idx) => ({
-      name: fileNames[idx]!,
-      blob: await canvasToBlob(canvas, format),
-    })),
+    canvases.map(async (canvas, idx) => {
+      let blob = await canvasToBlob(canvas, format);
+      if (format === 'png' && embeddedRecipe) {
+        blob = await embedRecipeInPngBlob(blob, embeddedRecipe);
+      }
+      return {
+        name: fileNames[idx]!,
+        blob,
+      };
+    }),
   );
   return saveFolderNative(folderName, files);
 }

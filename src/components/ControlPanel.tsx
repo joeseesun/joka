@@ -80,6 +80,7 @@ interface ControlPanelProps {
   onExtractPaletteFromPhoto: () => void;
   onExtractSilkFromPhoto?: () => void;
   onTriggerAreaOCR?: () => void;
+  onTriggerAreaScreenshot?: () => void;
   onRegisterInlineImageFile: (file: File) => Promise<string | null>;
   onPromoteInlineImageToPhoto: (ref: string) => Promise<void>;
   onRemoveInlineImage: (ref: string) => void;
@@ -149,6 +150,7 @@ export function ControlPanel({
   onExtractPaletteFromPhoto,
   onExtractSilkFromPhoto,
   onTriggerAreaOCR,
+  onTriggerAreaScreenshot,
   onRegisterInlineImageFile,
   onPromoteInlineImageToPhoto,
   onRemoveInlineImage,
@@ -658,6 +660,7 @@ export function ControlPanel({
             onExtractPaletteFromPhoto={onExtractPaletteFromPhoto}
             onExtractSilkFromPhoto={onExtractSilkFromPhoto}
             onTriggerAreaOCR={onTriggerAreaOCR}
+            onTriggerAreaScreenshot={onTriggerAreaScreenshot}
             onRegisterInlineImageFile={onRegisterInlineImageFile}
             onPromoteInlineImageToPhoto={onPromoteInlineImageToPhoto}
             onRemoveInlineImage={onRemoveInlineImage}

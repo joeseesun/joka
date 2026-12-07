@@ -692,6 +692,8 @@ export const DEFAULT_TYPOGRAPHY: PosterTypography = {
   latinFontId: 'auto',
   seriesDnaLock: true,
   stampBadge: '',
+  sketchStyle: false,
+  photoFilter: 'none',
   paperTexture: 'auto',
   cardRadius: 'theme',
   framePresentation: 'flat',

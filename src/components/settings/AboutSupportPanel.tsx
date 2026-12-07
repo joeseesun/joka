@@ -4,19 +4,23 @@
  * [POS]: Settings › 关于与支持 tab modeled on SubCast's About section
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
+import { useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
+  FileText,
   Github,
   Globe,
   Loader2,
   MessageCircle,
   RefreshCw,
 } from 'lucide-react';
+import changelogRaw from '../../../CHANGELOG.md?raw';
 import logoMark from '../../assets/logo.png';
 import followQr from '../../assets/follow-qr.jpg';
 import rewardQr from '../../assets/reward-qr.png';
-import { formatBytes } from '../../lib/releaseNotes';
+import { formatBytes, parseChangelogVersions } from '../../lib/releaseNotes';
 import { openExternalNative, type AppInfo } from '../../native/bridge';
 import type { UpdateState } from '../../studio/useStudioIntegrations';
 import { ReleaseNotesView } from '../ui/ReleaseNotesView';
@@ -59,6 +63,13 @@ export function AboutSupportPanel({
   const pct = progress?.percent ?? 0;
   const downloaded = progress?.downloaded ?? 0;
   const total = progress?.total ?? 0;
+  const changelogEntries = useMemo(() => parseChangelogVersions(changelogRaw), []);
+  const [selectedLogVersion, setSelectedLogVersion] = useState<string>(
+    () => changelogEntries[0]?.version ?? appInfo.version,
+  );
+  const [changelogOpen, setChangelogOpen] = useState(true);
+  const activeLogEntry =
+    changelogEntries.find((e) => e.version === selectedLogVersion) ?? changelogEntries[0];
 
   return (
     <div className="space-y-4">
@@ -217,6 +228,56 @@ export function AboutSupportPanel({
           </label>
         </div>
       </section>
+
+      {/* 版本更新日志（始终可查阅） */}
+      {changelogEntries.length > 0 && activeLogEntry && (
+        <section className="overflow-hidden rounded-xl border border-[#ECE9F5] bg-white">
+          <button
+            type="button"
+            onClick={() => setChangelogOpen((v) => !v)}
+            className="flex w-full items-center justify-between gap-2 bg-[#F7F6FC] px-4 py-2.5 text-left transition hover:bg-[#F2EFFA]"
+          >
+            <div className="flex items-center gap-2">
+              <FileText size={13} className="text-[#7C3AED]" />
+              <h4 className="text-[13px] font-bold text-[#181426]">版本更新日志</h4>
+              <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#6D28D9] ring-1 ring-[#DFD5FA]">
+                v{activeLogEntry.version}
+              </span>
+            </div>
+            <ChevronDown
+              size={14}
+              className={`text-[#8C85A3] transition-transform ${changelogOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+
+          {changelogOpen && (
+            <div className="space-y-3 border-t border-[#ECE9F5] p-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {changelogEntries.map((entry) => {
+                  const active = entry.version === activeLogEntry.version;
+                  return (
+                    <button
+                      key={entry.version}
+                      type="button"
+                      onClick={() => setSelectedLogVersion(entry.version)}
+                      className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold transition ${
+                        active
+                          ? 'bg-[#7C3AED] text-white'
+                          : 'bg-[#F5F4FA] text-[#57506E] hover:bg-[#EDE9FE] hover:text-[#6D28D9]'
+                      }`}
+                    >
+                      v{entry.version}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="max-h-52 overflow-y-auto rounded-lg border border-[#ECE9F5] bg-[#FAF9FE] p-3">
+                <ReleaseNotesView notes={activeLogEntry.notes} />
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 常用跳转 */}
       <div className="flex flex-wrap gap-2">

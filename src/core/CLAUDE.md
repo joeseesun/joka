@@ -7,7 +7,10 @@ dateFormat.ts: 本地日历日期解析与 YYYY-MM-DD 格式化器（防 UTC 时
 palettes.ts: 定义 8 款流光背板、12 款纯色、12 款渐变、10 款精选设计背景、7 款点睛色、5 款正文墨色与 5 款一键质感氛围预设（由 themes.ts 重导出）
 sceneBackgrounds.ts: 10 款程序化设计师背景（丝绸流体/建筑蓝图/等高地形/日蚀光环/孔版双色/窗畔柔光/星际地平/美术馆水磨/远山墨韵/玻璃折光）Canvas 2D 绘制器
 color.ts: 纯函数色彩空间转换（HEX/RGB/HSV）、线性渐变几何坐标与基于 WCAG 相对亮度的主题对比度自适应（含点睛色与正文文字色派生）
-markdown.ts: 出版级 Markdown 块级与行内解析器（保留单换行、H1-H3 标题、合并多行引用、> [!TIP] 提示块、:: 双语、嵌套无序/有序/中文序号/任务清单、围栏代码块、GFM 表格、隐私打码 ||#/@/~/*||、行内/角落贴纸徽章 ::badge[...] / ::badge-corner[...]、正文内嵌图片 ![alt](src)、--- 分割线、**加粗**、*斜体*、~~删除线~~、==高亮==、`代码` 与纯净链接）
+markdown.ts: 出版级 Markdown 块级与行内解析器（保留单换行、H1-H3 标题、合并多行引用、> [!TIP] 提示块、:: 双语、嵌套无序/有序/中文序号/任务清单、围栏代码块、纯矢量 Mermaid 流程图块、GFM 表格、隐私打码 ||#/@/~/*||、行内/角落贴纸徽章 ::badge[...] / ::badge-corner[...]、正文内嵌图片 ![alt](src)、--- 分割线、**加粗**、*斜体*、~~删除线~~、==高亮==、`代码` 与纯净链接）
+roughDraw.ts: 零依赖确定性双遍手绘纸感笔触引擎（roughLine / roughRoundedRect / roughEllipse / roughHighlightBand），支持边框、高光、提示框、表格、分隔符与流程图无闪烁 2x 导出
+diagram.ts: 零依赖纯 Canvas Mermaid 流程图解析器（TD/LR、5 种节点形状、虚实粗带标签连线）、DAG 分层排版器与主题色板/手绘纸感双模式矢量绘制器
+ditherFilter.ts: 零依赖纯像素 Ditherpunk（Atkinson 1984 初代 Mac / Floyd-Steinberg 复古版画）与 Risograph 双色孔版抖动滤镜（含 LRU 离屏画布缓存）
 syntaxHighlight.ts: 零依赖多语言代码语法高亮分词器（JS/TS/Python/Go/Rust/Swift/Shell/JSON/Diff，含明暗双套色板与 Diff +/- 行识别）
 silkBackdrop.ts: 双域扭曲 fBm 有机丝绸流场底板引擎（4 套预设 + 1/4 分辨率 LRU 缓存）与 70° 互补色/明暗反转色板派生器
 clipClassifier.ts: 零 LLM 确定性内容路由器（IDE Bundle ID + 符号密度/关键词/缩进打分 + 1 行终端过滤、URL、色板、Markdown 识别）与离线正则敏感信息自动脱敏器

@@ -31,7 +31,7 @@ const NAV_ITEMS: {
   { id: 'ai', label: 'AI 模型', desc: '本机 Agent 与 API', icon: Cpu },
   { id: 'shortcuts', label: '快捷键', desc: '全局划词与工作室', icon: Keyboard },
   { id: 'general', label: '通用设置', desc: '启动、导出与代理', icon: SlidersHorizontal },
-  { id: 'about', label: '关于与支持', desc: '在线更新与赞赏', icon: HeartHandshake },
+  { id: 'about', label: '关于与支持', desc: '更新日志、更新与赞赏', icon: HeartHandshake },
 ];
 
 interface SettingsModalProps {
@@ -189,6 +189,9 @@ export function SettingsModal(props: SettingsModalProps) {
               <ShortcutSettingsPanel
                 nativeStatus={props.nativeStatus}
                 shortcutValue={props.nativeSettings.shortcut || 'Alt+CmdOrCtrl+P'}
+                silentShortcut={props.nativeSettings.silentShortcut || 'Alt+Shift+CmdOrCtrl+P'}
+                ocrShortcut={props.nativeSettings.ocrShortcut || 'Alt+Shift+CmdOrCtrl+S'}
+                basketShortcut={props.nativeSettings.basketShortcut || 'Alt+CmdOrCtrl+A'}
                 onSetGlobalShortcut={props.onSetGlobalShortcut}
                 customShortcuts={props.customShortcuts}
                 onSaveCustomShortcuts={props.onSaveCustomShortcuts}

@@ -569,15 +569,15 @@ export function drawLightOverlay(
 /** Draws an image cover-cropped inside a rounded rectangle. */
 export function drawCoverImage(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  img: HTMLImageElement | HTMLCanvasElement,
   x: number,
   y: number,
   w: number,
   h: number,
   radius = 0,
 ): void {
-  const iw = img.naturalWidth || img.width || 1;
-  const ih = img.naturalHeight || img.height || 1;
+  const iw = ('naturalWidth' in img ? img.naturalWidth : img.width) || img.width || 1;
+  const ih = ('naturalHeight' in img ? img.naturalHeight : img.height) || img.height || 1;
   const scale = Math.max(w / iw, h / ih);
   const drawW = iw * scale;
   const drawH = ih * scale;

@@ -9,7 +9,7 @@ import { defineConfig } from "mygo-cli";
 export default defineConfig({
   name: "Joka",
   identifier: "ai.qiaomu.joka",
-  version: "0.6.0",
+  version: "0.7.0",
   updates: {
     publicKey: "43Csuc8DqsWHsWd9W28+bDR49SRWXwG1Dt2+XteiMBQ=",
     github: "joeseesun/joka",

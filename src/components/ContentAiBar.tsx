@@ -26,42 +26,42 @@ export function ContentAiBar({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#DFD5FA] bg-[#F7F5FF] p-1.5">
+      <div className="flex items-center gap-1 rounded-xl border border-[#DFD5FA] bg-[#F7F5FF] p-1.5">
         <button
           type="button"
           onClick={() => onOpenAiStudio('writeXhs')}
-          className="inline-flex items-center gap-1 rounded-lg bg-[#7C3AED] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#6D28D9]"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-[#7C3AED] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#6D28D9]"
         >
-          <Feather size={11} />
+          <Feather size={11} className="shrink-0" />
           <span>AI 写多图</span>
         </button>
         <button
           type="button"
           onClick={() => onOpenAiStudio('splitXhs')}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#DDD6FE] bg-white px-2.5 py-1 text-[11px] font-medium text-[#6D28D9] transition hover:bg-[#F4F0FF]"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#DDD6FE] bg-white px-2 py-1 text-[11px] font-medium text-[#6D28D9] transition hover:bg-[#F4F0FF]"
         >
-          <Layers size={11} />
+          <Layers size={11} className="shrink-0" />
           <span>拆小红书多图</span>
         </button>
         <button
           type="button"
           onClick={() => onOpenAiStudio('xhsCaption')}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#57506E] transition hover:border-[#C4B5FD] hover:text-[#181426]"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#57506E] transition hover:border-[#C4B5FD] hover:text-[#181426]"
         >
-          <Tag size={11} />
+          <Tag size={11} className="shrink-0" />
           <span>配文标签</span>
         </button>
 
         <button
           type="button"
           onClick={() => setHistoryOpen((v) => !v)}
-          className={`ml-auto inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
+          className={`ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
             historyOpen
               ? 'border-[#7C3AED] bg-white text-[#6D28D9]'
               : 'border-[#E6E3F0] bg-white text-[#57506E] hover:text-[#181426]'
           }`}
         >
-          <History size={11} />
+          <History size={11} className="shrink-0" />
           <span>草稿{draftHistory.length > 0 ? ` (${draftHistory.length})` : ''}</span>
         </button>
       </div>

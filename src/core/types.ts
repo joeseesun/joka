@@ -122,6 +122,8 @@ export type ExportFormat = 'png' | 'jpeg' | 'webp';
 
 export type PhotoMode = 'none' | 'top' | 'polaroid' | 'backdrop' | 'cinema-sub';
 
+export type PhotoFilterKind = 'none' | 'atkinson' | 'floyd' | 'risograph';
+
 export type SealStyle = 'zhuwen' | 'baiwen';
 
 export type QrCodeMode = 'text' | 'image';
@@ -171,6 +173,8 @@ export interface SavedLook {
   latinFontId?: LatinFontId;
   seriesDnaLock?: boolean;
   stampBadge?: string;
+  sketchStyle?: boolean;
+  photoFilter?: PhotoFilterKind;
   paperStack?: boolean;
   bookmarkRibbon?: boolean;
   watermarkGlyph?: boolean;
@@ -363,6 +367,8 @@ export interface PosterTypography {
   latinFontId: LatinFontId;
   seriesDnaLock: boolean;
   stampBadge: string;
+  sketchStyle: boolean;
+  photoFilter: PhotoFilterKind;
   paperTexture: PaperTextureKind;
   cardRadius: CardRadiusPreset;
   framePresentation: FramePresentation;

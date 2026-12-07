@@ -30,6 +30,7 @@ func setupTray() {
 		{ID: "capture", Label: "从选中文字/图片生成海报", Click: func(*mygo.MenuItem, *mygo.Window) { captureSelection() }},
 		{ID: "silent", Label: "静默出图直接复制", Click: func(*mygo.MenuItem, *mygo.Window) { captureSilentSelection() }},
 		{ID: "ocr", Label: "区域截屏 OCR 转卡片", Click: func(*mygo.MenuItem, *mygo.Window) { captureAreaOCR() }},
+		{ID: "shot", Label: "区域截屏直出丝绸卡", Click: func(*mygo.MenuItem, *mygo.Window) { captureAreaScreenshot() }},
 		mygo.Separator(),
 		{ID: "basket-add", Label: "收集选中内容到摘录篮", Click: func(*mygo.MenuItem, *mygo.Window) { collectSelectionToBasket() }},
 		{ID: "basket-flush", Label: "摘录篮：一键成组图", Click: func(*mygo.MenuItem, *mygo.Window) {

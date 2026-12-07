@@ -32,9 +32,12 @@ import (
 
 // Notices explain why a capture holds no text.
 const (
-	NoticeNoAccess = "no-access" // Accessibility is not granted
-	NoticePrivate  = "private"   // a password manager is in front
-	NoticeEmpty    = "empty"     // nothing is selected
+	NoticeNoAccess    = "no-access"     // Accessibility is not granted
+	NoticePrivate     = "private"       // a password manager is in front
+	NoticeEmpty       = "empty"         // nothing is selected
+	NoticeOCREmpty    = "ocr-empty"     // area screenshot contained no recognizable text
+	NoticeOCRNoScreen = "ocr-no-screen" // macOS Screen Recording permission not granted
+	NoticeOCRError    = "ocr-error"     // OCR process returned an error
 )
 
 // Delivery is one shortcut press, as the studio receives it.
@@ -46,6 +49,7 @@ type Delivery struct {
 	OCRPlainText string         `json:"ocrPlainText,omitempty"`
 	IsOCRTable   bool           `json:"isOcrTable,omitempty"`
 	Notice       string         `json:"notice"`
+	ErrorMessage string         `json:"errorMessage,omitempty"`
 }
 
 // BasketItemPreview is a lightweight summary of one collected item in the Multi-Grab Basket.
@@ -67,9 +71,10 @@ var BasketUpdated = mygo.NewEvent[BasketSnapshot]("basketUpdated")
 
 // Status is what the studio shows about the shortcut and the permission.
 type Status struct {
-	Shortcut      string `json:"shortcut"`      // an accelerator, as "Alt+Shift+P"
-	ShortcutError string `json:"shortcutError"` // why the shortcut could not be registered
-	Trusted       bool   `json:"trusted"`       // Accessibility is granted
+	Shortcut               string `json:"shortcut"`               // an accelerator, as "Alt+Shift+P"
+	ShortcutError          string `json:"shortcutError"`          // why the shortcut could not be registered
+	Trusted                bool   `json:"trusted"`                // Accessibility is granted
+	ScreenRecordingTrusted bool   `json:"screenRecordingTrusted"` // Screen Recording is granted (macOS OCR)
 }
 
 // AppInfo exposes read-only runtime metadata to the settings & about panels.
@@ -251,6 +256,11 @@ func (s *Studio) TriggerAreaOCR() {
 	captureAreaOCR()
 }
 
+// TriggerAreaScreenshot starts an interactive macOS area screenshot framed straight into a silk card (O21).
+func (s *Studio) TriggerAreaScreenshot() {
+	captureAreaScreenshot()
+}
+
 // NotifySilentCopied updates the tray feedback briefly after a headless silent copy completes.
 func (s *Studio) NotifySilentCopied(ok bool) {
 	pulseTraySilentFeedback(ok)
@@ -288,15 +298,25 @@ func (s *Studio) registerAuxShortcuts(cfg Settings) {
 	updateTrayAuxShortcuts(cfg)
 }
 
-func (s *Studio) deliver(d Delivery) {
+func (s *Studio) queueDelivery(d Delivery) int {
 	s.mu.Lock()
 	s.seq++
 	d.Seq = s.seq
 	s.pending = &d
+	seq := d.Seq
 	s.mu.Unlock()
+	return seq
+}
+
+func (s *Studio) notifyCaptured(seq int) {
 	if studioWin != nil {
-		_ = Captured.Emit(studioWin, d.Seq)
+		_ = Captured.Emit(studioWin, seq)
 	}
+}
+
+func (s *Studio) deliver(d Delivery) {
+	seq := s.queueDelivery(d)
+	s.notifyCaptured(seq)
 }
 
 // Take returns the capture that waits for the page, once; nil when none waits.
@@ -308,11 +328,32 @@ func (s *Studio) Take() *Delivery {
 	return d
 }
 
-// Status reports the shortcut and whether Accessibility is granted.
+// Status reports the shortcut and whether Accessibility / Screen Recording are granted.
 func (s *Studio) Status() Status {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return Status{Shortcut: s.shortcut, ShortcutError: s.shortcutErr, Trusted: permissionflow.Allowed(permissionflow.Accessibility)}
+	screenOK := true
+	if runtime.GOOS == "darwin" {
+		screenOK = permissionflow.Allowed(permissionflow.ScreenRecording)
+	}
+	return Status{
+		Shortcut:               s.shortcut,
+		ShortcutError:          s.shortcutErr,
+		Trusted:                permissionflow.Allowed(permissionflow.Accessibility),
+		ScreenRecordingTrusted: screenOK,
+	}
+}
+
+// GrantScreenRecording opens System Settings at Screen Recording, with Joka ready to enable.
+func (s *Studio) GrantScreenRecording(ctx context.Context) (bool, error) {
+	if runtime.GOOS != "darwin" {
+		return true, nil
+	}
+	st, err := permissionflow.Request(ctx, permissionflow.ScreenRecording)
+	if err == nil && st != permissionflow.Granted {
+		st, err = permissionflow.Guide(ctx, permissionflow.ScreenRecording, permissionflow.GuideOptions{Name: "Joka"})
+	}
+	return st == permissionflow.Granted, err
 }
 
 // SetShortcut replaces the global shortcut and remembers it.

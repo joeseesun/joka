@@ -113,18 +113,37 @@ export async function openFolderNative(path?: string): Promise<void> {
  * 划词：Go 抓取选区后发 captured 事件，页面再 take 一次
  * ============================================================ */
 
-/** 订阅划词结果。挂载时先取一次，接住页面加载前到达的那次划词。 */
+/** 订阅划词与 OCR 结果。挂载、窗口获焦及页面恢复可见时都会检查一次待取队列，防止窗口隐藏期间漏接事件。 */
 export function subscribeCaptures(onDelivery: (d: Delivery) => void): () => void {
+  let inflight = false;
   const take = async () => {
-    const d = await Studio.take().catch(() => null);
-    if (d) onDelivery(d);
+    if (inflight) return;
+    inflight = true;
+    try {
+      const d = await Studio.take().catch(() => null);
+      if (d) onDelivery(d);
+    } finally {
+      inflight = false;
+    }
   };
   void take();
+  const onFocus = () => void take();
+  const onVis = () => {
+    if (!document.hidden) void take();
+  };
+  window.addEventListener('focus', onFocus);
+  document.addEventListener('visibilitychange', onVis);
+  let unsub = () => {};
   try {
-    return events.captured.on(() => void take());
+    unsub = events.captured.on(() => void take());
   } catch {
-    return () => {};
+    unsub = () => {};
   }
+  return () => {
+    unsub();
+    window.removeEventListener('focus', onFocus);
+    document.removeEventListener('visibilitychange', onVis);
+  };
 }
 
 export interface CapturedPayload {
@@ -187,7 +206,12 @@ export const NOTICE_TEXT: Record<string, string> = {
   private: '密码管理器里的内容不会被读取',
   empty: '没有读到选中的文字或图片。先选中内容，再按快捷键',
   'ocr-empty': '未在截图区域识别到文字，请尝试放大选区或更换清晰区域',
+  'ocr-no-screen': '截屏 OCR 需要「屏幕录制」权限才能读取其他窗口文字（开启后请重启 Joka）',
+  'ocr-error': '离线截屏 OCR 识别失败，请重试',
 };
+
+export const grantScreenRecordingNative = (): Promise<boolean> =>
+  Studio.grantScreenRecording();
 
 /* ============================================================
  * 静默成图反馈、离线区域 OCR 与多段摘录篮
@@ -195,6 +219,10 @@ export const NOTICE_TEXT: Record<string, string> = {
 
 export function triggerAreaOCRNative(): Promise<void> {
   return Studio.triggerAreaOCR();
+}
+
+export function triggerAreaScreenshotNative(): Promise<void> {
+  return Studio.triggerAreaScreenshot();
 }
 
 export function notifySilentCopiedNative(ok: boolean): void {
@@ -239,7 +267,7 @@ export const grantAccess = (): Promise<boolean> => Studio.grantAccess();
 
 export const getAppInfoNative = (): Promise<AppInfo> =>
   Studio.appInfo().catch(() => ({
-    version: '0.6.0',
+    version: '0.7.0',
     openAtLogin: false,
     updaterEnabled: false,
     platform: typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) ? 'windows' : 'darwin',
@@ -335,7 +363,7 @@ export const checkUpdateNative = (): Promise<UpdateCheckResult> =>
   Studio.checkUpdate().catch(() => ({
     enabled: false,
     available: false,
-    currentVersion: '0.6.0',
+    currentVersion: '0.7.0',
   }));
 
 export const installUpdateNative = (): Promise<void> => Studio.installUpdate();
@@ -348,7 +376,7 @@ export const getUpdateStatusNative = (): Promise<UpdateSnapshot> =>
   Studio.getUpdateStatus().catch(() => ({
     enabled: false,
     phase: 'idle',
-    currentVersion: '0.6.0',
+    currentVersion: '0.7.0',
   }));
 
 export const skipUpdateVersionNative = (version: string): Promise<void> =>

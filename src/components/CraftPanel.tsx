@@ -498,14 +498,23 @@ export function CraftPanel({
 
       {/* 5. Tactile Physical Props */}
       <div className="space-y-1.5">
-        <span className="text-[11px] font-medium text-[#57506E]">物理质感细节</span>
+        <span className="text-[11px] font-medium text-[#57506E]">物理质感与手绘笔触</span>
         <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateTypography('sketchStyle', !typography.sketchStyle)
+            }
+            className={`whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${pillClass(Boolean(typography.sketchStyle))}`}
+          >
+            手绘纸感笔触
+          </button>
           <button
             type="button"
             onClick={() =>
               onUpdateTypography('watermarkGlyph', !typography.watermarkGlyph)
             }
-            className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${pillClass(typography.watermarkGlyph)}`}
+            className={`whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${pillClass(typography.watermarkGlyph)}`}
           >
             巨字淡影
           </button>

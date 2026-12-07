@@ -342,7 +342,7 @@ export function drawCinemaSubtitleStage(
   ctx: CanvasRenderingContext2D,
   W: number,
   H: number,
-  photoImage: HTMLImageElement,
+  photoImage: HTMLImageElement | HTMLCanvasElement,
   isWide: boolean,
 ): ContentFrame {
   drawCoverImage(ctx, photoImage, 0, 0, W, H, 0);
@@ -383,7 +383,7 @@ export function paintStageBackdrop(
   options: {
     isTransparentStage: boolean;
     isBackdropPhoto: boolean;
-    photoImage: HTMLImageElement | null;
+    photoImage: HTMLImageElement | HTMLCanvasElement | null;
     backdropIsDark: boolean;
     paperTexture: PaperTextureKind;
   },

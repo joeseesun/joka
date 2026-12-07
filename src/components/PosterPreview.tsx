@@ -450,7 +450,7 @@ export function PosterPreview({
                 setFontPopoverOpen(false);
                 setSlicePopoverOpen((v) => !v);
               }}
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ring-1 transition disabled:opacity-50 ${
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 font-medium ring-1 transition disabled:opacity-50 ${
                 slicePopoverOpen
                   ? 'bg-[#7C3AED] text-white ring-[#7C3AED]'
                   : 'bg-[#F5F0FF] text-[#6D28D9] ring-[#DDD6FE] hover:bg-[#EDE9FE]'

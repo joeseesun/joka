@@ -32,6 +32,7 @@ import {
   downloadCanvasAsFile,
   downloadCanvasesAsFolder,
 } from '../lib/export';
+import type { EmbeddedPngRecipe } from '../lib/pngRecipe';
 import { revealNative } from '../native/bridge';
 import type { ToastMessage } from '../components/ui/Toast';
 
@@ -87,16 +88,32 @@ export function usePosterExport({
   const exportingSingleRef = useRef(false);
   const exportingAllRef = useRef(false);
 
+  const buildRecipe = useCallback(
+    (): EmbeddedPngRecipe => ({
+      v: 1,
+      input,
+      prefs: {
+        themeId: prefs.themeId,
+        fontId: prefs.fontId,
+        ratioId: prefs.ratioId,
+        typography: prefs.typography,
+        author: prefs.author,
+        qrCode: prefs.qrCode,
+      },
+    }),
+    [input, prefs],
+  );
+
   const handleCopy = useCallback(async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const result = await copyCanvasToClipboard(canvas);
+    const result = await copyCanvasToClipboard(canvas, buildRecipe());
     if (result.ok) {
-      showToast('已复制高清海报到剪贴板，可直接粘贴到小红书 / X / 微信', 'success');
+      showToast('已复制高清海报到剪贴板（PNG 内嵌配方，拖回可一键还原）', 'success');
     } else {
       showToast(`复制失败：${result.reason ?? '未知错误'}`, 'error');
     }
-  }, [canvasRef, showToast]);
+  }, [canvasRef, buildRecipe, showToast]);
 
   const handleDownload = useCallback(async () => {
     const canvas = canvasRef.current;
@@ -114,6 +131,7 @@ export function usePosterExport({
           text: activeSlide.text,
           isCover: activeSlide.isCover,
         },
+        buildRecipe(),
       );
       if (!path) return;
       showToast(`已保存 ${fileNameOf(path)}`, 'success', {
@@ -191,6 +209,7 @@ export function usePosterExport({
         input,
         prefs.typography.exportFormat,
         slides,
+        buildRecipe(),
       );
       if (!path) return;
       showToast(`已导出 ${slides.length} 张组图到文件夹：${fileNameOf(path)}`, 'success', {

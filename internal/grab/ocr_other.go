@@ -17,3 +17,8 @@ import (
 func CaptureAreaOCR(context.Context) (OCRStructuredResult, error) {
 	return OCRStructuredResult{}, errors.New("当前系统暂不支持离线截屏 OCR")
 }
+
+// CaptureAreaScreenshotPNG is currently implemented on macOS via screencapture.
+func CaptureAreaScreenshotPNG(context.Context) ([]byte, error) {
+	return nil, errors.New("当前系统暂不支持原生区域截屏套卡")
+}

@@ -5,9 +5,10 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useEffect, useRef, useState } from 'react';
-import { ImagePlus, Layers, Palette, Stamp, Trash2, User } from 'lucide-react';
+import { Camera, ImagePlus, Layers, Palette, Stamp, Trash2, User } from 'lucide-react';
 import type {
   AuthorProfile,
+  PhotoFilterKind,
   PhotoMode,
   PosterInput,
   PosterTypography,
@@ -25,6 +26,13 @@ const PHOTO_MODES: { id: PhotoMode; label: string }[] = [
   { id: 'polaroid', label: '拍立得' },
   { id: 'backdrop', label: '氛围底' },
   { id: 'cinema-sub', label: '电影字幕' },
+];
+
+const PHOTO_FILTERS: { id: PhotoFilterKind; label: string }[] = [
+  { id: 'none', label: '原图' },
+  { id: 'atkinson', label: '初代Mac' },
+  { id: 'floyd', label: '复古版画' },
+  { id: 'risograph', label: '孔版双色' },
 ];
 
 interface AuthorPanelProps {
@@ -49,6 +57,7 @@ interface AuthorPanelProps {
   onChangePhotoMode: (mode: PhotoMode) => void;
   onExtractPaletteFromPhoto: () => void;
   onExtractSilkFromPhoto?: () => void;
+  onTriggerAreaScreenshot?: () => void;
   onUploadAvatar: (file: File) => Promise<void>;
   onClearAvatar: () => Promise<void>;
   onUploadQrImage: (file: File) => Promise<void>;
@@ -77,6 +86,7 @@ export function AuthorPanel({
   onChangePhotoMode,
   onExtractPaletteFromPhoto,
   onExtractSilkFromPhoto,
+  onTriggerAreaScreenshot,
   onUploadAvatar,
   onClearAvatar,
   onUploadQrImage,
@@ -127,14 +137,26 @@ export function AuthorPanel({
         />
 
         {!photoDataUrl ? (
-          <button
-            type="button"
-            onClick={() => photoInputRef.current?.click()}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#D6CFE8] bg-[#F7F6FC] py-3 text-[12px] font-medium text-[#57506E] transition hover:border-[#7C3AED] hover:text-[#6D28D9]"
-          >
-            <ImagePlus size={14} />
-            <span>上传配图（或直接拖入 / Cmd+V 粘贴）</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => photoInputRef.current?.click()}
+              className="flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-dashed border-[#D6CFE8] bg-[#F7F6FC] px-2 py-2.5 text-[11.5px] font-medium text-[#57506E] transition hover:border-[#7C3AED] hover:text-[#6D28D9]"
+            >
+              <ImagePlus size={14} className="shrink-0" />
+              <span>上传配图 / 拖入或粘贴</span>
+            </button>
+            {onTriggerAreaScreenshot && (
+              <button
+                type="button"
+                onClick={onTriggerAreaScreenshot}
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-[#DDD6FE] bg-[#F5F0FF] px-2.5 py-2.5 text-[11.5px] font-semibold text-[#6D28D9] transition hover:bg-[#EDE9FE]"
+              >
+                <Camera size={13} className="shrink-0" />
+                <span>截屏套卡</span>
+              </button>
+            )}
+          </div>
         ) : (
           <div className="space-y-2.5">
             <div className="flex items-center gap-2.5">
@@ -147,14 +169,14 @@ export function AuthorPanel({
                 <button
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
-                  className="rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#181426] hover:bg-[#F7F6FC]"
+                  className="shrink-0 whitespace-nowrap rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#181426] hover:bg-[#F7F6FC]"
                 >
                   更换配图
                 </button>
                 <button
                   type="button"
                   onClick={onExtractPaletteFromPhoto}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#DDD6FE] bg-[#F5F0FF] px-2.5 py-1 text-[11px] font-medium text-[#6D28D9] hover:bg-[#EDE9FE]"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#DDD6FE] bg-[#F5F0FF] px-2.5 py-1 text-[11px] font-medium text-[#6D28D9] hover:bg-[#EDE9FE]"
                 >
                   <Palette size={11} />
                   <span>提取渐变配色</span>
@@ -163,7 +185,7 @@ export function AuthorPanel({
                   <button
                     type="button"
                     onClick={onExtractSilkFromPhoto}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#CFFAFE] bg-[#ECFEFF] px-2.5 py-1 text-[11px] font-medium text-[#0E7490] hover:bg-[#CFFAFE]"
+                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#CFFAFE] bg-[#ECFEFF] px-2.5 py-1 text-[11px] font-medium text-[#0E7490] hover:bg-[#CFFAFE]"
                   >
                     <Layers size={11} />
                     <span>互补丝绸底板</span>
@@ -188,7 +210,7 @@ export function AuthorPanel({
                     key={m.id}
                     type="button"
                     onClick={() => onChangePhotoMode(m.id)}
-                    className={`rounded-lg border py-1 text-[10px] font-medium transition ${
+                    className={`whitespace-nowrap rounded-lg border py-1 text-[10px] font-medium transition ${
                       active
                         ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
                         : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC]'
@@ -198,6 +220,31 @@ export function AuthorPanel({
                   </button>
                 );
               })}
+            </div>
+
+            <div className="space-y-1">
+              <span className="text-[10.5px] font-medium text-[#8C85A3]">
+                复古像素抖动滤镜（Ditherpunk / 孔版印刷）
+              </span>
+              <div className="grid grid-cols-4 gap-1">
+                {PHOTO_FILTERS.map((flt) => {
+                  const active = (typography.photoFilter ?? 'none') === flt.id;
+                  return (
+                    <button
+                      key={flt.id}
+                      type="button"
+                      onClick={() => onChangeTypography('photoFilter', flt.id)}
+                      className={`whitespace-nowrap rounded-lg border py-1 text-[10px] font-medium transition ${
+                        active
+                          ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
+                          : 'border-[#E6E3F0] bg-white text-[#57506E] hover:bg-[#F7F6FC]'
+                      }`}
+                    >
+                      {flt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         )}

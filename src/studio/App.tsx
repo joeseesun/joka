@@ -25,9 +25,12 @@ import {
   getPrefs,
   getSavedLooks,
   loadDraft,
+  mergePrefs,
   saveDraft,
   savePrefs,
 } from '../lib/storage';
+import { extractRecipeFromPngBlob } from '../lib/pngRecipe';
+import { loadHtmlImage } from '../lib/mediaStorage';
 import {
   deleteCustomFont,
   hydrateCustomFonts,
@@ -243,8 +246,40 @@ export default function App() {
 
   const inputRef = useRef(input);
   inputRef.current = input;
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
   const silentRenderCopyRef = useRef<((silentInput: PosterInput) => Promise<boolean>) | null>(
     null,
+  );
+  const extractSilkRef = useRef<((img: HTMLImageElement | null) => void) | null>(null);
+
+  const handleImageFileOrRecipe = useCallback(
+    async (file: File) => {
+      if (file.type === 'image/png' || file.name.toLowerCase().endsWith('.png')) {
+        const recipe = await extractRecipeFromPngBlob(file);
+        if (recipe) {
+          const prevInput = inputRef.current;
+          const prevPrefs = prefsRef.current;
+          if (prevInput.text.trim() && prevInput.text !== SAMPLE_POSTER_INPUT.text) {
+            void recordDraftSnapshot(prevInput, 'PNG 配方还原前备份');
+          }
+          setInput(recipe.input);
+          setPrefs(mergePrefs({ ...prevPrefs, ...recipe.prefs }));
+          setSlideIndex(0);
+          showToast('已从 Joka 原图瞬间还原文字与全部版式配方', 'success', {
+            label: '改为仅作配图',
+            onAction: () => {
+              setInput(prevInput);
+              setPrefs(prevPrefs);
+              void handleUploadPhoto(file);
+            },
+          });
+          return;
+        }
+      }
+      await handleUploadPhoto(file);
+    },
+    [handleUploadPhoto, recordDraftSnapshot, setPrefs, showToast],
   );
 
   const {
@@ -254,6 +289,7 @@ export default function App() {
     flushBasket,
     clearBasket,
     triggerAreaOCR,
+    triggerAreaScreenshot,
   } = useNativeCapture({
     ready,
     setInput,
@@ -283,6 +319,24 @@ export default function App() {
       return silentRenderCopyRef.current(silentInput);
     },
     onApplyCapturedPhoto: applyPhotoDataUrl,
+    onApplyScreenshotSilkCard: async (dataUrl) => {
+      const ok = await applyPhotoDataUrl(dataUrl);
+      if (!ok) {
+        showToast('读取区域截图失败，请重试', 'error');
+        return;
+      }
+      handleChangePhotoMode('top');
+      try {
+        const imgEl = await loadHtmlImage(dataUrl);
+        if (imgEl) extractSilkRef.current?.(imgEl);
+      } catch {
+        // Keep current backdrop if silk extraction fails
+      }
+      showToast('已将区域截屏装入互补丝绸样机卡，可直接配文导出', 'success', {
+        label: '切为拍立得',
+        onAction: () => handleChangePhotoMode('polaroid'),
+      });
+    },
     onRegisterInlineImageDataUrl: registerInlineImageDataUrl,
     showToast,
   });
@@ -337,12 +391,12 @@ export default function App() {
       const file = imgItem?.getAsFile();
       if (file) {
         e.preventDefault();
-        void handleUploadPhoto(file);
+        void handleImageFileOrRecipe(file);
       }
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [ready, handleUploadPhoto]);
+  }, [ready, handleImageFileOrRecipe]);
 
   const {
     canvasRef,
@@ -383,6 +437,7 @@ export default function App() {
     setActiveLookId,
     showToast,
   });
+  extractSilkRef.current = handleExtractSilkFromPhoto;
 
   const closeLookbook = useCallback(() => setLookbookOpen(false), []);
 
@@ -429,6 +484,8 @@ export default function App() {
         paperStack: DEFAULT_TYPOGRAPHY.paperStack,
         bookmarkRibbon: DEFAULT_TYPOGRAPHY.bookmarkRibbon,
         watermarkGlyph: DEFAULT_TYPOGRAPHY.watermarkGlyph,
+        sketchStyle: DEFAULT_TYPOGRAPHY.sketchStyle,
+        photoFilter: DEFAULT_TYPOGRAPHY.photoFilter,
       },
     }));
     showToast('已重置色彩、装饰与质感细节', 'info');
@@ -609,6 +666,7 @@ export default function App() {
         onFlushBasket={() => void flushBasket()}
         onClearBasket={() => void clearBasket()}
         onTriggerAreaOCR={() => void triggerAreaOCR()}
+        onTriggerAreaScreenshot={() => void triggerAreaScreenshot()}
         updateState={updateState}
         dismissedUpdateKey={dismissedUpdateKey}
         onDismissUpdatePill={dismissUpdatePill}
@@ -688,7 +746,7 @@ export default function App() {
           }
           onSmartSliceExport={(r) => void handleSmartSliceExport(r)}
           exportingAll={exportingAll}
-          onDropImageFile={(file) => void handleUploadPhoto(file)}
+          onDropImageFile={(file) => void handleImageFileOrRecipe(file)}
         />
 
         <ControlPanel
@@ -725,6 +783,7 @@ export default function App() {
           onExtractPaletteFromPhoto={() => handleExtractPaletteFromPhoto(photoImage)}
           onExtractSilkFromPhoto={() => handleExtractSilkFromPhoto(photoImage)}
           onTriggerAreaOCR={() => void triggerAreaOCR()}
+          onTriggerAreaScreenshot={() => void triggerAreaScreenshot()}
           onRegisterInlineImageFile={registerInlineImageFile}
           onPromoteInlineImageToPhoto={promoteInlineImageToPhoto}
           onRemoveInlineImage={removeInlineImage}

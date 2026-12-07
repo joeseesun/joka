@@ -379,7 +379,7 @@ export function drawPhotoBanner(
   ctx: CanvasRenderingContext2D,
   scaled: ContentFrame,
   H: number,
-  photoImage: HTMLImageElement,
+  photoImage: HTMLImageElement | HTMLCanvasElement,
   photoMode: PhotoMode,
 ): ContentFrame {
   if (photoMode !== 'top' && photoMode !== 'polaroid') return scaled;

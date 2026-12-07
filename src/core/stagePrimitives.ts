@@ -18,7 +18,7 @@ import { drawCardElevationFill } from './decorMarks';
 
 export interface StagePaintOptions {
   transparentCard?: boolean;
-  photoImage?: HTMLImageElement | null;
+  photoImage?: HTMLImageElement | HTMLCanvasElement | null;
   photoMode?: PhotoMode;
   sealText?: string;
   sealStyle?: SealStyle;

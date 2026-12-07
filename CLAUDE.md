@@ -9,14 +9,14 @@ Go 1.27 + MyGo 0.11（系统 WKWebView/WebView2 + 类型化 IPC，无 cgo）+ pu
 海报引擎移植自墨卡 InkCard（qiaomu-pic-share），抓取逻辑移植自乔木闪记 Jot（qiaomu-ob-helper-jot），设置与本机 CLI Agent 体系参考 SubCast。
 
 <directory>
-internal/grab/ - 划词抓取与离线 OCR：策略（grab.go）、macOS purego 实现（darwin.go，含密码管理 ConcealedType 拦截）、区域截屏离线 Vision OCR（ocr_darwin.go）与 2D 表格重建器（ocr_table.go）
+internal/grab/ - 划词抓取与离线 OCR：策略（grab.go）、macOS purego 实现（darwin.go，含密码管理 ConcealedType 拦截）、区域截屏直出 PNG 与离线 Vision OCR（ocr_darwin.go）与 2D 表格重建器（ocr_table.go）
 src/assets/ - 工作室品牌视觉资产（logo.png、follow-qr.jpg、reward-qr.png）
-src/core/ - 海报领域类型、Markdown（含表格/隐私打码/贴纸徽章）、语法高亮、丝绸流场引擎、ClipClassifier 智能路由、零断行长图切片、Visual DNA 中西文配对、32 款主题与 Canvas 渲染器（不依赖桌面 API）
-src/lib/ - kv 持久化、偏好/草稿/历史快照/配方存储、本地字体、自定义快捷键、AI 服务商目录与小红书 Prompt 引擎、ZIP 与导出编码
-src/components/ - 悬浮预览舞台、Prism Deck 控制面板（ContentTab / ContentAiBar）、灵感画廊、设置中心（settings/）与 AI 创作台（ai/）
+src/core/ - 海报领域类型、Markdown（含表格/纯矢量 Mermaid 流程图/隐私打码/贴纸徽章）、手绘纸感引擎（roughDraw）、复古像素抖动滤镜（ditherFilter）、语法高亮、丝绸流场引擎、ClipClassifier 智能路由、零断行长图切片、Visual DNA 中西文配对、32 款主题与 Canvas 渲染器（不依赖桌面 API）
+src/lib/ - kv 持久化、偏好/草稿/历史快照/配方存储、PNG iTXt 配方自还原编解码（pngRecipe）、本地字体、自定义快捷键、AI 服务商目录与小红书 Prompt 引擎、ZIP 与导出编码
+src/components/ - 悬浮预览舞台、Prism Deck 控制面板（ContentTab / ContentAiBar）、灵感画廊、设置中心（settings/，含常驻版本更新日志）与 AI 创作台（ai/）
 src/studio/ - 工作室页面层：App 协调者、无边框可拖拽 StudioHeader、useStudioIntegrations / useStudioKeyboard / usePosterExport / useThemeActions hooks、权限提示与划词 hook
 src/native/ - 页面与 Go 的唯一接缝 bridge.ts
-tests/ - Vitest 单元测试（background / typography / features / shortcuts / aiPrompts / decorCraft / fusion）
+tests/ - Vitest 单元测试（background / typography / features / shortcuts / aiPrompts / decorCraft / fusion / wave3 / releaseNotes / exportNaming）
 resources/ - 应用图标 icon.png、macOS Icon Composer 矢量/图层包 AppIcon.icon（编译为 Assets.car）与菜单栏模板图标 tray.png（叠卡卷角剪影）
 site/ - Joka 纯静态官网（https://joka.qiaomu.ai/），包含多端下载入口、SEO/PWA、Umami 统计与 Agent Handoff
 docs/assets/ - README 与社交预览展示图片
@@ -33,7 +33,7 @@ ai_agents.go - 本机 AI CLI（Claude Code / Codex / Antigravity CLI / Gemini / 
 updater.go - Ed25519 签名后台定时巡检与静默增量更新引擎（startUpdateLoop / GetUpdateStatus / SkipUpdateVersion / CheckUpdate / InstallUpdate / RelaunchApp 与 UpdateProgress / UpdateStateEvent / OpenSettingsEvent 事件）
 ai_test.go - Go 单元测试（Settings 规范化、URL 拼接、OpenAI/Anthropic HTTP mock、各 CLI 输出解析）
 tray.go - 菜单栏图标与菜单（划词、打开工作室、打开导出文件夹、偏好设置、动态更新状态与一键重启更新、辅助功能、退出）
-mygo.config.ts - 应用名、标识符 ai.qiaomu.joka、0.6.0 版本、macOS `LSUIElement: true`（由 main.go 按 DockMode 动态切换 Regular/Accessory）、Ed25519 更新公钥与 GitHub feed、Developer ID 签名与公证配置
+mygo.config.ts - 应用名、标识符 ai.qiaomu.joka、0.7.0 版本、macOS `LSUIElement: true`（由 main.go 按 DockMode 动态切换 Regular/Accessory）、Ed25519 更新公钥与 GitHub feed、Developer ID 签名与公证配置
 CHANGELOG.md - 版本更新日志（供 `mygo build` 写入在线更新 Manifest）
 src/mygo.ts - `mygo generate` 从 studio.go 生成的 TypeScript 客户端，勿手改
 index.html - 页面入口，挂载 src/studio/main.tsx

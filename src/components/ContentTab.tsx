@@ -14,6 +14,7 @@ import {
   Code2,
   Eraser,
   EyeOff,
+  GitBranch,
   Heading1,
   Highlighter,
   ImagePlus,
@@ -82,6 +83,7 @@ interface ContentTabProps {
   onExtractPaletteFromPhoto: () => void;
   onExtractSilkFromPhoto?: () => void;
   onTriggerAreaOCR?: () => void;
+  onTriggerAreaScreenshot?: () => void;
   onRegisterInlineImageFile: (file: File) => Promise<string | null>;
   onPromoteInlineImageToPhoto: (ref: string) => Promise<void>;
   onRemoveInlineImage: (ref: string) => void;
@@ -126,6 +128,7 @@ export function ContentTab({
   onExtractPaletteFromPhoto,
   onExtractSilkFromPhoto,
   onTriggerAreaOCR,
+  onTriggerAreaScreenshot,
   onRegisterInlineImageFile,
   onPromoteInlineImageToPhoto,
   onRemoveInlineImage,
@@ -286,6 +289,13 @@ export function ContentTab({
 
   const insertCodeBlock = () => {
     insertAtCursor('```ts\nconst clarity = "less, but better";\n```', true);
+  };
+
+  const insertDiagramBlock = () => {
+    insertAtCursor(
+      '```mermaid\nflowchart LR\n  A([灵感捕获]) --> B[AI 提炼]\n  B --> C{视觉排版}\n  C -->|单图| D[高清导出]\n  C -->|长文| E[零断行切片]\n```',
+      true,
+    );
   };
 
   const insertTableBlock = () => {
@@ -520,43 +530,43 @@ export function ContentTab({
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <label className="text-[12px] font-semibold text-[#181426]">
-            直接输入 / Markdown 排版
+        <div className="flex items-center justify-between gap-2">
+          <label className="shrink-0 whitespace-nowrap text-[12px] font-semibold text-[#181426]">
+            正文内容
           </label>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             {onTriggerAreaOCR && (
               <button
                 type="button"
                 onClick={onTriggerAreaOCR}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#57506E] transition hover:border-[#C4B5FD] hover:bg-[#F5F0FF] hover:text-[#6D28D9]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#57506E] transition hover:border-[#C4B5FD] hover:bg-[#F5F0FF] hover:text-[#6D28D9]"
               >
-                <ScanText size={11} />
+                <ScanText size={11} className="shrink-0" />
                 <span>截屏OCR</span>
               </button>
             )}
             <button
               type="button"
               onClick={onPolishText}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#DDD6FE] bg-[#F5F0FF] px-2 py-1 text-[11px] font-medium text-[#6D28D9] transition hover:bg-[#EDE9FE]"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#DDD6FE] bg-[#F5F0FF] px-2 py-1 text-[11px] font-medium text-[#6D28D9] transition hover:bg-[#EDE9FE]"
             >
-              <PenLine size={11} />
+              <PenLine size={11} className="shrink-0" />
               <span>润色</span>
             </button>
             <button
               type="button"
               onClick={() => void handlePasteText()}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#57506E] transition hover:bg-[#F7F6FC] hover:text-[#181426]"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#57506E] transition hover:bg-[#F7F6FC] hover:text-[#181426]"
             >
-              <ClipboardPaste size={11} />
+              <ClipboardPaste size={11} className="shrink-0" />
               <span>粘贴</span>
             </button>
             <button
               type="button"
               onClick={handleClearText}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#8C85A3] transition hover:bg-[#F7F6FC] hover:text-[#181426]"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#E6E3F0] bg-white px-2 py-1 text-[11px] font-medium text-[#8C85A3] transition hover:bg-[#F7F6FC] hover:text-[#181426]"
             >
-              <Eraser size={11} />
+              <Eraser size={11} className="shrink-0" />
               <span>清空</span>
             </button>
           </div>
@@ -582,64 +592,64 @@ export function ContentTab({
         />
 
         <div className="space-y-1.5 rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] p-1.5">
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={() => toggleLinePrefix('# ')}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
+              className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg px-1.5 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
             >
-              <Heading1 size={12} />
+              <Heading1 size={11} className="shrink-0" />
               <span>标题</span>
             </button>
             <button
               type="button"
               onClick={() => wrapSelection('**', '请先选中需要加粗的词句')}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
+              className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg px-1.5 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
             >
-              <Bold size={12} />
+              <Bold size={11} className="shrink-0" />
               <span>加粗</span>
             </button>
             <button
               type="button"
               onClick={() => wrapSelection('==', '请先选中需要荧光高亮的词句')}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#F4F0FF] px-2 py-1 text-[11px] font-semibold text-[#6D28D9] ring-1 ring-[#DDD6FE] transition hover:bg-[#EAE2FF]"
+              className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg bg-[#F4F0FF] px-1.5 py-1 text-[11px] font-semibold text-[#6D28D9] ring-1 ring-[#DDD6FE] transition hover:bg-[#EAE2FF]"
             >
-              <Highlighter size={12} />
+              <Highlighter size={11} className="shrink-0" />
               <span>高亮</span>
             </button>
             <button
               type="button"
               onClick={() => toggleLinePrefix('- ')}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
+              className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg px-1.5 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
             >
-              <List size={12} />
+              <List size={11} className="shrink-0" />
               <span>列点</span>
             </button>
             <button
               type="button"
               onClick={toggleOrderedList}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
+              className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg px-1.5 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
             >
-              <ListOrdered size={12} />
+              <ListOrdered size={11} className="shrink-0" />
               <span>序号</span>
             </button>
             <button
               type="button"
               onClick={() => inlineImgInputRef.current?.click()}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
+              className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg px-1.5 py-1 text-[11px] font-medium text-[#181426] hover:bg-white hover:shadow-2xs"
             >
-              <ImagePlus size={12} />
+              <ImagePlus size={11} className="shrink-0" />
               <span>插图</span>
             </button>
             <button
               type="button"
               onClick={() => setMoreSyntaxOpen((v) => !v)}
-              className="ml-auto inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium text-[#57506E] hover:bg-white hover:text-[#181426]"
+              className="ml-auto inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg px-1.5 py-1 text-[11px] font-medium text-[#57506E] hover:bg-white hover:text-[#181426]"
             >
               <span>更多</span>
               <ChevronDown
                 size={11}
-                className={`transition-transform ${moreSyntaxOpen ? 'rotate-180' : ''}`}
+                className={`shrink-0 transition-transform ${moreSyntaxOpen ? 'rotate-180' : ''}`}
               />
             </button>
           </div>
@@ -649,7 +659,7 @@ export function ContentTab({
               <button
                 type="button"
                 onClick={() => toggleLinePrefix('- [ ] ')}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
               >
                 <ListChecks size={12} />
                 <span>待办清单</span>
@@ -657,7 +667,7 @@ export function ContentTab({
               <button
                 type="button"
                 onClick={() => toggleLinePrefix('> ')}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
               >
                 <Quote size={12} />
                 <span>引用</span>
@@ -665,7 +675,7 @@ export function ContentTab({
               <button
                 type="button"
                 onClick={() => setSentencePickerOpen((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium ring-1 transition ${
+                className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium ring-1 transition ${
                   sentencePickerOpen
                     ? 'bg-[#F5F0FF] text-[#6D28D9] ring-[#C4B5FD]'
                     : 'bg-white text-[#57506E] ring-[#E6E3F0] hover:bg-[#F9F8FD]'
@@ -677,7 +687,7 @@ export function ContentTab({
               <button
                 type="button"
                 onClick={() => toggleLinePrefix(':: ')}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
               >
                 <Languages size={12} />
                 <span>双语原文 (::)</span>
@@ -685,7 +695,7 @@ export function ContentTab({
               <button
                 type="button"
                 onClick={() => wrapSelection('`', '请先选中需要标为代码的词句')}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
               >
                 <Code size={12} />
                 <span>行内代码</span>
@@ -693,15 +703,23 @@ export function ContentTab({
               <button
                 type="button"
                 onClick={insertCodeBlock}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
               >
                 <Code2 size={12} />
                 <span>代码块</span>
               </button>
               <button
                 type="button"
+                onClick={insertDiagramBlock}
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
+              >
+                <GitBranch size={12} />
+                <span>流程图</span>
+              </button>
+              <button
+                type="button"
                 onClick={insertTableBlock}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
               >
                 <Table2 size={12} />
                 <span>表格</span>
@@ -709,7 +727,7 @@ export function ContentTab({
               <button
                 type="button"
                 onClick={handleWrapRedact}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
               >
                 <EyeOff size={12} />
                 <span>隐私打码</span>
@@ -717,7 +735,7 @@ export function ContentTab({
               <button
                 type="button"
                 onClick={handleAutoRedact}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#6D28D9] ring-1 ring-[#DDD6FE] hover:bg-[#F5F0FF]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#6D28D9] ring-1 ring-[#DDD6FE] hover:bg-[#F5F0FF]"
               >
                 <Shield size={12} />
                 <span>一键脱敏</span>
@@ -725,7 +743,7 @@ export function ContentTab({
               <button
                 type="button"
                 onClick={insertBadgeToken}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
               >
                 <Tag size={12} />
                 <span>贴纸徽章</span>
@@ -733,7 +751,7 @@ export function ContentTab({
               <button
                 type="button"
                 onClick={insertCalloutBlock}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
               >
                 <Lightbulb size={12} />
                 <span>提示卡片</span>
@@ -741,7 +759,7 @@ export function ContentTab({
               <button
                 type="button"
                 onClick={insertSlideBreak}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] ring-1 ring-[#E6E3F0] hover:bg-[#F9F8FD]"
               >
                 <Scissors size={12} />
                 <span>插入分页 (===)</span>
@@ -901,6 +919,7 @@ export function ContentTab({
         onChangePhotoMode={onChangePhotoMode}
         onExtractPaletteFromPhoto={onExtractPaletteFromPhoto}
         onExtractSilkFromPhoto={onExtractSilkFromPhoto}
+        onTriggerAreaScreenshot={onTriggerAreaScreenshot}
         onUploadAvatar={onUploadAvatar}
         onClearAvatar={onClearAvatar}
         onUploadQrImage={onUploadQrImage}

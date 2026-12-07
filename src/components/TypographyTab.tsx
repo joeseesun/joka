@@ -279,7 +279,7 @@ export function TypographyTab({
                 key={opt.id}
                 type="button"
                 onClick={() => onUpdateTypography('orderedListStyle', opt.id)}
-                className={`rounded-lg border py-1 text-[11px] font-medium transition ${pillClass(
+                className={`whitespace-nowrap rounded-lg border px-1 py-1 text-[10.5px] font-medium transition ${pillClass(
                   typography.orderedListStyle === opt.id,
                 )}`}
               >
@@ -297,7 +297,7 @@ export function TypographyTab({
                 key={opt.id}
                 type="button"
                 onClick={() => onUpdateTypography('slideNumberStyle', opt.id)}
-                className={`rounded-lg border py-1 text-[11px] font-medium transition ${pillClass(
+                className={`whitespace-nowrap rounded-lg border px-1 py-1 text-[10.5px] font-medium transition ${pillClass(
                   typography.slideNumberStyle === opt.id,
                 )}`}
               >

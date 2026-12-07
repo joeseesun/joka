@@ -9,6 +9,7 @@ import { CheckCircle2, FolderOpen, KeyRound, RotateCcw } from 'lucide-react';
 import type { ExportFormat } from '../../core/types';
 import {
   chooseExportDirNative,
+  grantScreenRecordingNative,
   openFolderNative,
   type AppInfo,
   type Settings,
@@ -61,6 +62,7 @@ export function GeneralSettingsPanel({
 }: GeneralSettingsPanelProps) {
   const [proxyDraft, setProxyDraft] = useState(nativeSettings.proxy ?? '');
   const [granting, setGranting] = useState(false);
+  const [grantingScreen, setGrantingScreen] = useState(false);
 
   useEffect(() => {
     setProxyDraft(nativeSettings.proxy ?? '');
@@ -243,6 +245,41 @@ export function GeneralSettingsPanel({
               )}
             </div>
           )}
+          {nativeStatus && appInfo.platform === 'darwin' && (
+            <div className="flex items-center justify-between gap-4 px-4 py-3">
+              <div>
+                <p className="text-[13px] font-semibold text-[#181426]">屏幕录制权限（截屏 OCR）</p>
+                <p className="text-[11.5px] text-[#57506E]">
+                  {nativeStatus.screenRecordingTrusted
+                    ? '已授权，可框选任意屏幕窗口离线识别文字与表格。'
+                    : '未授权时区域截屏只能看到桌面壁纸，开启后重启 Joka 生效。'}
+                </p>
+              </div>
+              {nativeStatus.screenRecordingTrusted ? (
+                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-semibold text-[#047857]">
+                  <CheckCircle2 size={12} />
+                  <span>已开启</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={grantingScreen}
+                  onClick={() => {
+                    setGrantingScreen(true);
+                    void grantScreenRecordingNative()
+                      .then((ok) => {
+                        if (ok) onNotify('屏幕录制权限已开启，重启 Joka 后立即生效', 'success');
+                      })
+                      .finally(() => setGrantingScreen(false));
+                  }}
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#7C3AED] px-3 text-[12px] font-semibold text-white hover:bg-[#6D28D9] disabled:opacity-50"
+                >
+                  <KeyRound size={12} />
+                  <span>{grantingScreen ? '等待授权…' : '去开启权限'}</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
@@ -373,7 +410,7 @@ export function GeneralSettingsPanel({
               <button
                 type="button"
                 onClick={() => void handleSaveProxy()}
-                className="inline-flex h-9 items-center rounded-lg bg-[#181426] px-3.5 text-[12px] font-semibold text-white transition hover:bg-[#2E2744]"
+                className="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-[#181426] px-3.5 text-[12px] font-semibold text-white transition hover:bg-[#2E2744]"
               >
                 保存
               </button>

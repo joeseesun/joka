@@ -7,6 +7,7 @@
 import type { OrderedListStyle, StampBadgeSpec } from './types';
 import { FALLBACK_LATIN_STACK, FALLBACK_MONO_STACK } from './fonts';
 import type { MarkdownBlock } from './markdown';
+import { measureDiagramBlock } from './diagram';
 import { detectCodeLanguage } from './syntaxHighlight';
 import {
   extractDropCap,
@@ -286,6 +287,30 @@ export function layoutMarkdownBlocks(
       });
       totalHeight += blockHeight + gapAfter;
       if (truncated) break;
+      continue;
+    }
+
+    if (block.type === 'diagram') {
+      const diagH = measureDiagramBlock(ctx, block.diagram, maxWidth, baseFontSize);
+      const gapAfter = isLast ? 0 : Math.round(baseFontSize * 0.62);
+      if (
+        options.availHeight !== undefined &&
+        positioned.length > 0 &&
+        totalHeight + diagH > options.availHeight
+      ) {
+        truncated = true;
+        break;
+      }
+      positioned.push({
+        block,
+        lines: [],
+        fontSize: baseFontSize,
+        lineH: diagH,
+        height: diagH,
+        indentX: 0,
+        gapAfter,
+      });
+      totalHeight += diagH + gapAfter;
       continue;
     }
 

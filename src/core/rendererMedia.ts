@@ -7,6 +7,7 @@
 import type {
   InlineImageLayout,
   OrderedListStyle,
+  PhotoFilterKind,
   PosterTheme,
   RedactStyle,
   StampBadgeColor,
@@ -14,6 +15,8 @@ import type {
 } from './types';
 import type { TableAlign } from './markdown';
 import { FALLBACK_MONO_STACK, FALLBACK_SANS_STACK } from './fonts';
+import { getFilteredPhotoSource } from './ditherFilter';
+import { roughLine, roughRoundedRect } from './roughDraw';
 import {
   detectCodeLanguage,
   getCodePalette,
@@ -549,6 +552,7 @@ export function drawTableBlock(
   fontStack: string,
   regularWeight: number,
   boldWeight: number,
+  sketchStyle = false,
 ): void {
   const isDark = Boolean(theme.dark);
   const padX = 12;
@@ -614,11 +618,24 @@ export function drawTableBlock(
   rows.forEach((row, idx) => drawRowCells(row, idx + 1, false));
   ctx.restore();
 
-  // Outer crisp hairline border
-  ctx.strokeStyle = theme.rule;
-  ctx.lineWidth = 1;
-  drawRoundedRect(ctx, x, y, width, height, radius);
-  ctx.stroke();
+  // Outer crisp hairline border (or hand-drawn Rough border in sketch mode)
+  if (sketchStyle) {
+    roughRoundedRect(ctx, x, y, width, height, radius, {
+      color: theme.rule,
+      lineWidth: 1.4,
+      seed: Math.round(x + y),
+    });
+    roughLine(ctx, x, y + rowH - 1, x + width, y + rowH - 1, {
+      color: theme.rule,
+      lineWidth: 1.3,
+      seed: Math.round(y + rowH),
+    });
+  } else {
+    ctx.strokeStyle = theme.rule;
+    ctx.lineWidth = 1;
+    drawRoundedRect(ctx, x, y, width, height, radius);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -634,12 +651,20 @@ export function drawInlineImageBlock(
   theme: PosterTheme,
   fontStack: string,
   layout: InlineImageLayout = 'contain',
+  photoFilter: PhotoFilterKind = 'none',
 ): void {
   const radius = 12;
   const isDark = Boolean(theme.dark);
   ctx.save();
 
   if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+    const paintSrc = getFilteredPhotoSource(
+      img,
+      photoFilter,
+      theme.ink,
+      theme.surface ?? theme.bg,
+      theme.accent,
+    ) as HTMLImageElement | HTMLCanvasElement;
     ctx.save();
     ctx.shadowColor = isDark ? 'rgba(0, 0, 0, 0.35)' : 'rgba(24, 20, 38, 0.10)';
     ctx.shadowBlur = 16;
@@ -650,12 +675,12 @@ export function drawInlineImageBlock(
     ctx.restore();
 
     if (layout === 'wide' || layout === 'card' || layout === 'grid') {
-      drawCoverImage(ctx, img, x, y, drawW, drawH, radius);
+      drawCoverImage(ctx, paintSrc, x, y, drawW, drawH, radius);
     } else {
       ctx.save();
       drawRoundedRect(ctx, x, y, drawW, drawH, radius);
       ctx.clip();
-      ctx.drawImage(img, x, y, drawW, drawH);
+      ctx.drawImage(paintSrc, x, y, drawW, drawH);
       ctx.restore();
     }
 
@@ -701,6 +726,7 @@ export function drawInlineImageRow(
   captionFontSize: number,
   theme: PosterTheme,
   fontStack: string,
+  photoFilter: PhotoFilterKind = 'none',
 ): void {
   const cellW = Math.floor((totalWidth - gap) / 2);
   drawInlineImageBlock(
@@ -715,6 +741,7 @@ export function drawInlineImageRow(
     theme,
     fontStack,
     'grid',
+    photoFilter,
   );
   drawInlineImageBlock(
     ctx,
@@ -728,5 +755,6 @@ export function drawInlineImageRow(
     theme,
     fontStack,
     'grid',
+    photoFilter,
   );
 }

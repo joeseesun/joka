@@ -92,6 +92,7 @@ export interface Delivery {
   ocrPlainText?: string;
   isOcrTable?: boolean;
   notice: string;
+  errorMessage?: string;
 }
 
 /** FolderFile is one rendered image written into a batch-exported folder. */
@@ -155,6 +156,8 @@ export interface Status {
   shortcutError: string;
   /** Accessibility is granted */
   trusted: boolean;
+  /** Screen Recording is granted (macOS OCR) */
+  screenRecordingTrusted: boolean;
 }
 
 /** UpdateCheckResult summarizes whether an Ed25519-signed update is available. */
@@ -231,6 +234,8 @@ export const Studio = {
    * into the list, and waits until the user grants it.
    */
   grantAccess: bind<[], boolean>("Studio.GrantAccess", () => []),
+  /** GrantScreenRecording opens System Settings at Screen Recording, with Joka ready to enable. */
+  grantScreenRecording: bind<[], boolean>("Studio.GrantScreenRecording", () => []),
   /** HasAPIKey checks whether an API key exists in Keychain or environment for providerID. */
   hasAPIKey: bind<[string], boolean>("Studio.HasAPIKey", (providerID: string) => [providerID]),
   /** HasAPIKeys checks key presence for a batch of provider IDs in one IPC call. */
@@ -276,12 +281,14 @@ export const Studio = {
   setShortcut: bind<[string], Status>("Studio.SetShortcut", (accelerator: string) => [accelerator]),
   /** SkipUpdateVersion persists a skipped release version so background checks stay quiet until a newer version ships. */
   skipUpdateVersion: bind<[string], void>("Studio.SkipUpdateVersion", (version: string) => [version]),
-  /** Status reports the shortcut and whether Accessibility is granted. */
+  /** Status reports the shortcut and whether Accessibility / Screen Recording are granted. */
   status: bind<[], Status>("Studio.Status", () => []),
   /** Take returns the capture that waits for the page, once; nil when none waits. */
   take: bind<[], Delivery | null>("Studio.Take", () => []),
   /** TriggerAreaOCR starts an interactive macOS area screenshot + offline Vision OCR capture. */
   triggerAreaOCR: bind<[], void>("Studio.TriggerAreaOCR", () => []),
+  /** TriggerAreaScreenshot starts an interactive macOS area screenshot framed straight into a silk card (O21). */
+  triggerAreaScreenshot: bind<[], void>("Studio.TriggerAreaScreenshot", () => []),
 } as const;
 
 // ---- Events ----

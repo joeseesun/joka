@@ -38,6 +38,9 @@ import {
   drawStageTopDecor,
   resolveEffectiveDecorMark,
 } from './decorMarks';
+import { drawDiagramBlock } from './diagram';
+import { getFilteredPhotoSource } from './ditherFilter';
+import { roughRoundedRect } from './roughDraw';
 import { layoutMarkdownBlocks } from './rendererBlocks';
 import {
   drawCalloutBox,
@@ -131,9 +134,20 @@ export function renderPosterCanvas(
       }
     : surfaceTheme;
 
+  const filteredPhotoImage =
+    options.photoImage
+      ? (getFilteredPhotoSource(
+          options.photoImage,
+          typography.photoFilter,
+          effectiveTheme.ink,
+          effectiveTheme.surface ?? effectiveTheme.bg,
+          effectiveTheme.accent,
+        ) as HTMLImageElement | HTMLCanvasElement)
+      : null;
+
   const stageOptions: StagePaintOptions = {
     transparentCard: options.transparentCard ?? typography.transparentCard,
-    photoImage: options.photoImage,
+    photoImage: filteredPhotoImage,
     photoMode: options.photoMode,
     sealText: options.author?.sealText,
     sealStyle: options.author?.sealStyle,
@@ -476,6 +490,23 @@ export function renderPosterCanvas(
     cornerBadgeBlock?.badge ??
     (typography.stampBadge ? parseStampBadgeSpec(typography.stampBadge) : null);
 
+  if (typography.sketchStyle && !isCinemaSub) {
+    roughRoundedRect(
+      ctx,
+      Math.max(18, frame.left - 26),
+      Math.max(18, frame.top - 22),
+      Math.min(W - 36, frame.width + 52),
+      Math.min(H - 36, frame.bottom - frame.top + 44),
+      18,
+      {
+        color: effectiveTheme.rule,
+        lineWidth: 1.6,
+        roughness: 1.35,
+        seed: 77,
+      },
+    );
+  }
+
   const layoutBlocks: { y: number; height: number; type: string }[] = [];
   let y = quoteStartY;
   for (const item of laidOut.positioned) {
@@ -517,7 +548,23 @@ export function renderPosterCanvas(
       const midY = y + lineH / 2;
       const lineW = Math.min(220, frame.width * 0.36);
       const cx = effectiveCenterAlign ? W / 2 : frame.left + lineW / 2;
-      drawEditorialDivider(ctx, cx, midY, lineW, effectiveTheme);
+      drawEditorialDivider(ctx, cx, midY, lineW, effectiveTheme, typography.sketchStyle);
+      layoutBlocks.push({ y: blockStartY, height, type: block.type });
+      y += height + gapAfter;
+      continue;
+    }
+
+    if (block.type === 'diagram') {
+      drawDiagramBlock(
+        ctx,
+        block.diagram,
+        frame.left,
+        y,
+        frame.width,
+        bSize,
+        effectiveTheme,
+        typography.sketchStyle,
+      );
       layoutBlocks.push({ y: blockStartY, height, type: block.type });
       y += height + gapAfter;
       continue;
@@ -540,6 +587,7 @@ export function renderPosterCanvas(
         fontStack,
         font.weight,
         boldWeight,
+        typography.sketchStyle,
       );
       layoutBlocks.push({ y: blockStartY, height, type: block.type });
       y += height + gapAfter;
@@ -582,6 +630,7 @@ export function renderPosterCanvas(
         effectiveTheme,
         fontStack,
         block.layout,
+        typography.photoFilter,
       );
       layoutBlocks.push({ y: blockStartY, height, type: block.type });
       y += height + gapAfter;
@@ -602,6 +651,7 @@ export function renderPosterCanvas(
         imageCaptionSize,
         effectiveTheme,
         fontStack,
+        typography.photoFilter,
       );
       layoutBlocks.push({ y: blockStartY, height, type: block.type });
       y += height + gapAfter;
@@ -619,6 +669,7 @@ export function renderPosterCanvas(
         block.title,
         bSize,
         effectiveTheme,
+        typography.sketchStyle,
       );
       y += calloutPadY + calloutHeaderH;
     }
@@ -723,6 +774,7 @@ export function renderPosterCanvas(
         textColor,
         lineCenterAlign,
         isCompletedTask,
+        typography.sketchStyle,
       );
     });
 

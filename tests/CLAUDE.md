@@ -11,5 +11,6 @@ fusion.test.ts: Wave 1 + Wave 2 全部 11 项核心融合能力的单元测试�
 releaseNotes.test.ts: 更新日志 Markdown 解析、语义化版本号对比与下载字节数格式化单元测试
 shortcuts.test.ts: 快捷键组合归一化、MyGo 加速器格式化、冲突检测与展示文案单元测试
 typography.test.ts: Markdown 解析、盘古之白、避头尾禁则、防孤字、竖排与 32 套主题/精选/氛围目录不变式单元测试
+wave3.test.ts: Wave 3 开源融合 Top 5 纯逻辑单元测试（Mermaid 流程图解析与块发射、PNG iTXt 配方自还原与防重复替换、Atkinson/Floyd/Risograph 像素抖动量化、手绘与滤镜配方码往返）
 
 [PROTOCOL]: Update this header on change, then check CLAUDE.md

@@ -9,11 +9,15 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"log"
 	"runtime"
+	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/permissionflow"
 
 	"github.com/joeseesun/joka/internal/grab"
 )
@@ -204,13 +208,14 @@ func collectSelectionToBasket() {
 	}()
 }
 
-// captureAreaOCR yields Joka window focus so macOS screencapture crosshair never fights focus,
-// then runs offline Vision OCR + structured table reconstruction (#12 + R31).
+// captureAreaOCR yields only the studio window (without thrashing App.Hide / Dock policy) so macOS
+// screencapture crosshair never fights focus, then runs offline Vision OCR + structured table reconstruction (#12 + R31).
 func captureAreaOCR() {
 	go func() {
 		wasVisible := studioWin != nil && studioWin.IsVisible()
-		if wasVisible {
-			hideStudio()
+		if wasVisible && studioWin != nil {
+			studioWin.Hide()
+			time.Sleep(220 * time.Millisecond)
 		}
 		res, err := grab.CaptureAreaOCR(updateCtx)
 		if errors.Is(err, grab.ErrOCRCanceled) {
@@ -222,9 +227,14 @@ func captureAreaOCR() {
 		d := Delivery{Mode: "ocr"}
 		if err != nil {
 			log.Print("ocr: ", err)
-			d.Notice = NoticeEmpty
-		} else if res.Text == "" {
-			d.Notice = NoticeEmpty
+			d.Notice = NoticeOCRError
+			d.ErrorMessage = err.Error()
+		} else if strings.TrimSpace(res.Text) == "" {
+			if runtime.GOOS == "darwin" && !permissionflow.Allowed(permissionflow.ScreenRecording) {
+				d.Notice = NoticeOCRNoScreen
+			} else {
+				d.Notice = NoticeOCREmpty
+			}
 		} else {
 			d.Capture = grab.Capture{
 				Text:   res.Text,
@@ -233,7 +243,51 @@ func captureAreaOCR() {
 			d.OCRPlainText = res.PlainText
 			d.IsOCRTable = res.IsTable
 		}
-		studio.deliver(d)
+		seq := studio.queueDelivery(d)
 		showStudio()
+		time.Sleep(60 * time.Millisecond)
+		studio.notifyCaptured(seq)
+	}()
+}
+
+// captureAreaScreenshot captures a screen region as PNG and delivers it straight to the studio
+// as a framed silk mockup card without leaving Joka (O21).
+func captureAreaScreenshot() {
+	go func() {
+		wasVisible := studioWin != nil && studioWin.IsVisible()
+		if wasVisible && studioWin != nil {
+			studioWin.Hide()
+			time.Sleep(220 * time.Millisecond)
+		}
+		pngBytes, err := grab.CaptureAreaScreenshotPNG(updateCtx)
+		if errors.Is(err, grab.ErrOCRCanceled) {
+			if wasVisible {
+				showStudio()
+			}
+			return
+		}
+		d := Delivery{Mode: "screenshot"}
+		if err != nil {
+			log.Print("screenshot: ", err)
+			d.Notice = NoticeOCRError
+			d.ErrorMessage = err.Error()
+		} else if len(pngBytes) == 0 {
+			d.Notice = NoticeEmpty
+		} else {
+			d.Capture = grab.Capture{
+				Images: []grab.CapturedImage{
+					{
+						MimeType: "image/png",
+						Data:     base64.StdEncoding.EncodeToString(pngBytes),
+						Alt:      "屏幕截图",
+					},
+				},
+				Source: grab.Source{App: "截屏套卡"},
+			}
+		}
+		seq := studio.queueDelivery(d)
+		showStudio()
+		time.Sleep(60 * time.Millisecond)
+		studio.notifyCaptured(seq)
 	}()
 }

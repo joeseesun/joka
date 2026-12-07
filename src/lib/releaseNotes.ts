@@ -1,6 +1,6 @@
 /**
  * [INPUT]: pure string/version utilities with zero external dependencies
- * [OUTPUT]: exports ReleaseNoteBlock, parseReleaseNotes, isNewerVersion, and formatBytes
+ * [OUTPUT]: exports ReleaseNoteBlock, ChangelogVersionEntry, parseReleaseNotes, parseChangelogVersions, isNewerVersion, and formatBytes
  * [POS]: pure release-notes & version utility inside src/lib/ shared by ReleaseNotesView, UpdatePill, AboutSupportPanel, and useStudioIntegrations
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -85,6 +85,42 @@ export function isNewerVersion(next: string, prev: string): boolean {
     if (av < bv) return false;
   }
   return false;
+}
+
+export interface ChangelogVersionEntry {
+  version: string;
+  notes: string;
+}
+
+/** 将完整 CHANGELOG.md 拆分为按版本号降序排列的更新日志条目数组。 */
+export function parseChangelogVersions(markdown: string): ChangelogVersionEntry[] {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const entries: ChangelogVersionEntry[] = [];
+  let currentVersion: string | null = null;
+  let buf: string[] = [];
+
+  const flush = () => {
+    if (!currentVersion) return;
+    const notes = buf.join('\n').trim();
+    if (notes) {
+      entries.push({ version: currentVersion, notes });
+    }
+  };
+
+  for (const line of lines) {
+    const m = line.trim().match(/^##\s+\[?v?(\d+\.\d+(?:\.\d+)?)\]?/);
+    if (m?.[1]) {
+      flush();
+      currentVersion = m[1];
+      buf = [];
+      continue;
+    }
+    if (currentVersion) {
+      buf.push(line);
+    }
+  }
+  flush();
+  return entries;
 }
 
 /** 将字节数格式化为人类可读的 B / KB / MB。 */

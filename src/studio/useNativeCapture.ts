@@ -20,11 +20,13 @@ import {
   fetchImageNative,
   flushBasketNative,
   getNativeStatus,
+  grantScreenRecordingNative,
   notifySilentCopiedNative,
   removeBasketItemNative,
   subscribeBasketUpdated,
   subscribeCaptures,
   triggerAreaOCRNative,
+  triggerAreaScreenshotNative,
   type BasketSnapshot,
   type Capture,
   type CapturedImage,
@@ -39,6 +41,7 @@ interface Options {
   onSetQrUrl?: (url: string) => void;
   onSilentRenderAndCopy?: (silentInput: PosterInput) => Promise<boolean>;
   onApplyCapturedPhoto: (dataUrl: string, notifyText?: string) => Promise<boolean>;
+  onApplyScreenshotSilkCard?: (dataUrl: string) => Promise<void>;
   onRegisterInlineImageDataUrl: (dataUrl: string) => Promise<string | null>;
   showToast: (
     text: string,
@@ -79,6 +82,7 @@ export function useNativeCapture({
   onSetQrUrl,
   onSilentRenderAndCopy,
   onApplyCapturedPhoto,
+  onApplyScreenshotSilkCard,
   onRegisterInlineImageDataUrl,
   showToast,
 }: Options) {
@@ -90,6 +94,7 @@ export function useNativeCapture({
     onSetQrUrl,
     onSilentRenderAndCopy,
     onApplyCapturedPhoto,
+    onApplyScreenshotSilkCard,
     onRegisterInlineImageDataUrl,
     showToast,
   });
@@ -99,6 +104,7 @@ export function useNativeCapture({
     onSetQrUrl,
     onSilentRenderAndCopy,
     onApplyCapturedPhoto,
+    onApplyScreenshotSilkCard,
     onRegisterInlineImageDataUrl,
     showToast,
   };
@@ -139,6 +145,14 @@ export function useNativeCapture({
       await triggerAreaOCRNative();
     } catch {
       callbacks.current.showToast('当前环境不支持原生屏幕截屏 OCR', 'error');
+    }
+  }, []);
+
+  const triggerAreaScreenshot = useCallback(async () => {
+    try {
+      await triggerAreaScreenshotNative();
+    } catch {
+      callbacks.current.showToast('当前环境不支持原生区域截屏套卡', 'error');
     }
   }, []);
 
@@ -287,10 +301,54 @@ export function useNativeCapture({
         return;
       }
 
+      // Mode C2 (O21): Area Screenshot -> Instant Silk Mockup Card
+      if (d.mode === 'screenshot') {
+        const shotImg = d.capture.images?.[0];
+        if (!shotImg?.data) {
+          if (d.notice === 'ocr-error' && d.errorMessage) {
+            callbacks.current.showToast(`区域截屏失败：${d.errorMessage}`, 'error');
+          }
+          return;
+        }
+        const dataUrl = capturedImageToDataUrl(shotImg);
+        void (async () => {
+          if (callbacks.current.onApplyScreenshotSilkCard) {
+            await callbacks.current.onApplyScreenshotSilkCard(dataUrl);
+          } else {
+            await callbacks.current.onApplyCapturedPhoto(
+              dataUrl,
+              '已将区域截屏装入海报配图',
+            );
+          }
+        })();
+        return;
+      }
+
       // Mode C (#12 + R31): Offline Apple Vision Area Screenshot OCR
       if (d.mode === 'ocr') {
+        if (d.notice === 'ocr-no-screen') {
+          refreshStatus();
+          callbacks.current.showToast(
+            NOTICE_TEXT['ocr-no-screen']!,
+            'info',
+            {
+              label: '去开启权限',
+              onAction: () => {
+                void grantScreenRecordingNative().then(() => refreshStatus());
+              },
+            },
+          );
+          return;
+        }
+        if (d.notice === 'ocr-error') {
+          callbacks.current.showToast(
+            d.errorMessage ? `截屏 OCR 失败：${d.errorMessage}` : NOTICE_TEXT['ocr-error']!,
+            'error',
+          );
+          return;
+        }
         if (!d.capture.text?.trim()) {
-          const noticeMsg = d.notice ? NOTICE_TEXT[d.notice] : undefined;
+          const noticeMsg = d.notice ? NOTICE_TEXT[d.notice] : NOTICE_TEXT['ocr-empty'];
           if (noticeMsg) callbacks.current.showToast(noticeMsg, 'info');
           return;
         }
@@ -314,7 +372,7 @@ export function useNativeCapture({
             },
           );
         } else {
-          callbacks.current.showToast('已从屏幕选区离线 OCR 识别文字，可直接编辑排版', 'success');
+          callbacks.current.showToast('已从屏幕选区离线 OCR 识别文字并更新海报', 'success');
         }
         return;
       }
@@ -525,5 +583,6 @@ export function useNativeCapture({
     clearBasket,
     removeBasketItem,
     triggerAreaOCR,
+    triggerAreaScreenshot,
   };
 }

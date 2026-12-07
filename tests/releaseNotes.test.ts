@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatBytes,
   isNewerVersion,
+  parseChangelogVersions,
   parseReleaseNotes,
 } from '../src/lib/releaseNotes';
 
@@ -55,5 +56,23 @@ describe('releaseNotes', () => {
     expect(formatBytes(512)).toBe('512 B');
     expect(formatBytes(1536)).toBe('1.5 KB');
     expect(formatBytes(3 * 1024 * 1024)).toBe('3.0 MB');
+  });
+
+  it('splits multi-version CHANGELOG.md into version entries', () => {
+    const md = [
+      '# 更新日志',
+      '',
+      '## 0.6.0',
+      '### 新特性',
+      '- 支持离线 OCR。',
+      '',
+      '## 0.5.1',
+      '- 支持静默增量更新。',
+    ].join('\n');
+    const entries = parseChangelogVersions(md);
+    expect(entries).toHaveLength(2);
+    expect(entries[0]?.version).toBe('0.6.0');
+    expect(entries[0]?.notes).toContain('支持离线 OCR');
+    expect(entries[1]?.version).toBe('0.5.1');
   });
 });

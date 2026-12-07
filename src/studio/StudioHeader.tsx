@@ -5,6 +5,7 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import {
+  Camera,
   Copy,
   Dices,
   Download,
@@ -58,6 +59,7 @@ interface StudioHeaderProps {
   onFlushBasket?: () => void;
   onClearBasket?: () => void;
   onTriggerAreaOCR?: () => void;
+  onTriggerAreaScreenshot?: () => void;
   updateState: UpdateState;
   dismissedUpdateKey: string | null;
   onDismissUpdatePill: (key: string) => void;
@@ -96,6 +98,7 @@ export function StudioHeader({
   onFlushBasket,
   onClearBasket,
   onTriggerAreaOCR,
+  onTriggerAreaScreenshot,
   updateState,
   dismissedUpdateKey,
   onDismissUpdatePill,
@@ -162,7 +165,7 @@ export function StudioHeader({
               <button
                 type="button"
                 onClick={onFlushBasket}
-                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 transition hover:bg-white"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 transition hover:bg-white"
               >
                 <Inbox size={12} />
                 <span>摘录篮 {basketCount} · 合成组图</span>
@@ -271,10 +274,23 @@ export function StudioHeader({
                   }}
                 >
                   <ScanText size={13} className="text-[#7C3AED]" />
-                  <span className="flex-1">区域截屏离线 OCR</span>
+                  <span className="flex-1 whitespace-nowrap">区域截屏离线 OCR</span>
                   <kbd className="rounded bg-[#F5F4FA] px-1.5 py-0.5 font-mono text-[10px] text-[#8C85A3]">
                     ⌥⇧⌘S
                   </kbd>
+                </button>
+              )}
+              {onTriggerAreaScreenshot && (
+                <button
+                  type="button"
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    onTriggerAreaScreenshot();
+                    close();
+                  }}
+                >
+                  <Camera size={13} className="text-[#7C3AED]" />
+                  <span className="flex-1 whitespace-nowrap">区域截屏直出丝绸卡</span>
                 </button>
               )}
               <button

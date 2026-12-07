@@ -17,6 +17,7 @@ import type {
   OrderedListStyle,
   PaddingPreset,
   PaperTextureKind,
+  PhotoFilterKind,
   PosterBackground,
   PosterRatioId,
   PosterThemeId,
@@ -99,6 +100,12 @@ const VALID_LATIN_FONTS = new Set<LatinFontId>([
   'inter',
   'jetbrains-mono',
   'barlow',
+]);
+const VALID_PHOTO_FILTERS = new Set<PhotoFilterKind>([
+  'none',
+  'atkinson',
+  'floyd',
+  'risograph',
 ]);
 
 function utf8ToBase64(str: string): string {
@@ -236,6 +243,11 @@ export function decodeRecipeCode(raw: string): RecipePayload | null {
         typeof parsed.seriesDnaLock === 'boolean' ? parsed.seriesDnaLock : true,
       stampBadge:
         typeof parsed.stampBadge === 'string' ? parsed.stampBadge.trim().slice(0, 24) : '',
+      sketchStyle: Boolean(parsed.sketchStyle),
+      photoFilter:
+        parsed.photoFilter && VALID_PHOTO_FILTERS.has(parsed.photoFilter)
+          ? parsed.photoFilter
+          : 'none',
       paperStack: Boolean(parsed.paperStack),
       bookmarkRibbon: Boolean(parsed.bookmarkRibbon),
       watermarkGlyph: Boolean(parsed.watermarkGlyph),
