@@ -50,6 +50,8 @@ Joka 是一个轻量、零云端依赖的桌面文字海报与自由画布工作
 | **macOS (Apple Silicon)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.8.1-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.1-arm64.dmg) | 完整能力，支持全局划词/抓图、静默复制、离线 OCR、自由画布、流式 AI 与本机推理自动探测 |
 | **macOS (Intel x86_64)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.8.1-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.1-amd64.dmg) | 完整能力，支持全局划词/抓图、静默复制、离线 OCR、自由画布、流式 AI 与本机推理自动探测 |
 | **Windows x64** | 预览版 | 未签名（SmartScreen 需点「仍要运行」） | [Joka-0.8.1-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.8.1-windows-amd64.zip) | 完整自由画布工作室、Markdown 自由文字、离线核心字体、流式 AI、本机推理探测与导出；暂不支持全局划词 |
+| **Linux x64（amd64）** | 正式版 | GTK + WebKitGTK 原生包（签名在线更新） | [.deb](https://joka.qiaomu.ai/downloads/joka_0.8.1_amd64.deb) · [.rpm](https://joka.qiaomu.ai/downloads/joka-0.8.1-1.x86_64.rpm) · [.tar.gz](https://joka.qiaomu.ai/downloads/joka-0.8.1-linux-amd64.tar.gz) | 完整自由画布工作室、Markdown 自由文字、4 款离线核心字体、流式 AI 与本机推理探测（暂不支持跨应用全局划词） |
+| **Linux ARM64（aarch64）** | 正式版 | GTK + WebKitGTK 原生包（签名在线更新） | [.deb](https://joka.qiaomu.ai/downloads/joka_0.8.1_arm64.deb) · [.rpm](https://joka.qiaomu.ai/downloads/joka-0.8.1-1.aarch64.rpm) · [.tar.gz](https://joka.qiaomu.ai/downloads/joka-0.8.1-linux-arm64.tar.gz) | 适配 ARM64 Linux 桌面（含树莓派 / Asahi / ARM 工作站），功能同 Linux x64 |
 | **Android（移动版）** | 预览版 | 直接安装 APK | [Joka-Mobile-0.1.0-android.apk](https://joka.qiaomu.ai/downloads/Joka-Mobile-0.1.0-android.apk) | 触屏海报工作室、相册批量保存与 BYOK AI |
 | **iOS（TestFlight）** | 内测版 | Apple TestFlight（iOS 17+） | [加入 TestFlight 内测](https://testflight.apple.com/join/TqDYubzP) | 触屏海报工作室、相册批量保存与 BYOK AI |
 
@@ -64,6 +66,12 @@ Joka 是一个轻量、零云端依赖的桌面文字海报与自由画布工作
 1. 下载对应芯片的 `.dmg`（Apple Silicon 选 `arm64`，Intel 选 `amd64`），打开并将 **Joka.app** 拖入 `/Applications`。
 2. 首次打开后，若顶部提示授权「辅助功能」，点击 **去开启** 在「系统设置 → 隐私与安全性 → 辅助功能」中打开 Joka。
 3. 在任意应用选中文字，按 **⌥⌘P** 即可生成海报。
+
+### 最快方式（Linux）
+
+- **Ubuntu / Debian / Mint**：下载 `.deb` 后执行 `sudo apt install ./joka_0.8.1_amd64.deb`（ARM64 选 `arm64.deb`）。
+- **Fedora / RHEL / openSUSE**：下载 `.rpm` 后执行 `sudo dnf install ./joka-0.8.1-1.x86_64.rpm`。
+- **Arch / Omarchy / 通用 Linux（支持用户态在线自动更新）**：下载 `joka-0.8.1-linux-amd64.tar.gz`（或 `arm64`），解压后运行 `./install.sh` 即可安装到 `~/.local` 并注册 `joka` 命令与桌面入口。
 
 <details>
 <summary>从源码构建（需要 macOS / Go 1.27+ / Bun）</summary>
@@ -145,6 +153,8 @@ JOKA_E2E=1 go test ./internal/grab
 - **macOS (Apple Silicon, Developer ID signed & Apple notarized)**: [Joka-0.8.1-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.1-arm64.dmg)
 - **macOS (Intel x86_64, Developer ID signed & Apple notarized)**: [Joka-0.8.1-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.1-amd64.dmg)
 - **Windows x64 (Preview, unsigned executable)**: [Joka-0.8.1-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.8.1-windows-amd64.zip) *(Supports the full local freeform canvas studio, Markdown text boxes, 4 bundled offline CJK fonts, streaming AI & local LLM server auto-discovery via paste/typing; global cross-app shortcut capture is macOS-only.)*
+- **Linux x64 (amd64 — Ubuntu/Debian, Fedora/RPM, Arch/Universal)**: [.deb](https://joka.qiaomu.ai/downloads/joka_0.8.1_amd64.deb) · [.rpm](https://joka.qiaomu.ai/downloads/joka-0.8.1-1.x86_64.rpm) · [.tar.gz + install.sh](https://joka.qiaomu.ai/downloads/joka-0.8.1-linux-amd64.tar.gz)
+- **Linux ARM64 (aarch64)**: [.deb](https://joka.qiaomu.ai/downloads/joka_0.8.1_arm64.deb) · [.rpm](https://joka.qiaomu.ai/downloads/joka-0.8.1-1.aarch64.rpm) · [.tar.gz + install.sh](https://joka.qiaomu.ai/downloads/joka-0.8.1-linux-arm64.tar.gz)
 - **Android Mobile (Preview APK)**: [Joka-Mobile-0.1.0-android.apk](https://joka.qiaomu.ai/downloads/Joka-Mobile-0.1.0-android.apk)
 - **iOS Mobile (TestFlight Beta)**: [Join TestFlight Beta](https://testflight.apple.com/join/TqDYubzP)
 - **All Releases & Checksums**: [GitHub Releases](https://github.com/joeseesun/joka/releases) · [SHA256SUMS.txt](https://joka.qiaomu.ai/downloads/SHA256SUMS.txt)

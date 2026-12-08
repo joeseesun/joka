@@ -1,4 +1,4 @@
-const CACHE_NAME = "joka-site-v0.8.1";
+const CACHE_NAME = "joka-site-v0.8.1b";
 const SHELL_ASSETS = [
   "/",
   "/styles.css?v=0.8.1",

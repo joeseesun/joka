@@ -34,4 +34,11 @@ export default defineConfig({
       LSUIElement: true,
     },
   },
+  linux: {
+    maintainer: "向阳乔木 <85378058@qq.com>",
+    comment: "Joka · 选中文字一键生成精美文字海报与小红书多图组图的桌面工作室",
+    categories: ["Graphics", "Utility"],
+    command: "joka",
+    formats: ["deb", "rpm", "pkgbuild"],
+  },
 });

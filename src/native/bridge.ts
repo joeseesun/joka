@@ -306,7 +306,12 @@ export const getAppInfoNative = (): Promise<AppInfo> =>
     version: '0.7.0',
     openAtLogin: false,
     updaterEnabled: false,
-    platform: typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) ? 'windows' : 'darwin',
+    platform:
+      typeof navigator !== 'undefined' && /Win/i.test(navigator.platform)
+        ? 'windows'
+        : typeof navigator !== 'undefined' && /Linux/i.test(navigator.platform)
+          ? 'linux'
+          : 'darwin',
     defaultExportDir: '',
   }));
 

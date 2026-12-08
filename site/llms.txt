@@ -13,6 +13,10 @@
 - Apple Silicon Mac（M1–M4，Developer ID 签名与 Apple 公证）：https://joka.qiaomu.ai/downloads/Joka-0.8.1-arm64.dmg
 - Intel Mac（x86_64，Developer ID 签名与 Apple 公证）：https://joka.qiaomu.ai/downloads/Joka-0.8.1-amd64.dmg
 - Windows x64（预览版，未做代码签名）：https://joka.qiaomu.ai/downloads/Joka-0.8.1-windows-amd64.zip
+- Linux x64（amd64，Debian/Ubuntu .deb）：https://joka.qiaomu.ai/downloads/joka_0.8.1_amd64.deb
+- Linux x64（amd64，Fedora/RPM .rpm）：https://joka.qiaomu.ai/downloads/joka-0.8.1-1.x86_64.rpm
+- Linux x64（amd64，通用/Arch .tar.gz 含 install.sh）：https://joka.qiaomu.ai/downloads/joka-0.8.1-linux-amd64.tar.gz
+- Linux ARM64（aarch64，.deb / .rpm / .tar.gz）：https://joka.qiaomu.ai/downloads/joka_0.8.1_arm64.deb · https://joka.qiaomu.ai/downloads/joka-0.8.1-1.aarch64.rpm · https://joka.qiaomu.ai/downloads/joka-0.8.1-linux-arm64.tar.gz
 - Android 移动版（预览版 APK 直装）：https://joka.qiaomu.ai/downloads/Joka-Mobile-0.1.0-android.apk
 - iOS TestFlight 内测（iOS 17.0+，构建 1.0.0）：https://testflight.apple.com/join/TqDYubzP
 - 所有历史版本（v0.1.0 – v0.8.1）：https://github.com/joeseesun/joka/releases
@@ -29,9 +33,10 @@
 3. 若 `/Applications/Joka.app` 正在运行，先让用户保存当前海报并退出；使用 `ditto` 安装到 `/Applications/Joka.app` 后，再次对 `/Applications/Joka.app` 运行 `spctl --assess --type execute -vv` 验签，然后用 `hdiutil detach` 卸载镜像并启动应用。
 4. 辅助功能（Accessibility）权限由用户本人按需在系统设置中开启；不要修改或清除用户的 `Application Support/Joka` 配置。
 
-## Windows 与 Android 安装说明
+## Windows、Linux 与 Android 安装说明
 
 - **Windows x64**：下载 `Joka-0.8.1-windows-amd64.zip`（未做 Windows 代码签名），解压后运行目录中的 `Joka.exe`。支持完整的本地海报工作室、流式 AI 小红书拆分、本机推理框架探测、签名在线更新与导出，暂不支持跨应用全局快捷键划词。
+- **Linux（x64 & ARM64）**：需系统提供 GTK + WebKitGTK 运行时。Ubuntu / Debian 运行 `sudo apt install ./joka_0.8.1_amd64.deb`；Fedora 运行 `sudo dnf install ./joka-0.8.1-1.x86_64.rpm`；Arch / Omarchy 或需要用户态在线自动更新的发行版可解压 `joka-0.8.1-linux-amd64.tar.gz` 后运行 `./install.sh`（ARM64 选 `arm64`/`aarch64` 包）。支持完整自由画布工作室、4 款离线字体、流式 AI、本机推理框架探测与 Ed25519 签名在线更新。
 - **Android 移动版**：下载 `Joka-Mobile-0.1.0-android.apk` 在手机打开安装（预览版使用调试证书签名，系统提示未知来源安装确认后即可安装体验）。
 
 ## 隐私与安全边界
