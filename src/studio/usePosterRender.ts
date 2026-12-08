@@ -10,6 +10,7 @@ import { resolveCardSurfaceTheme, resolveEffectiveTheme } from '../core/color';
 import { POSTER_FONTS, loadLatinFont, loadPosterFont } from '../core/fonts';
 import { renderPosterCanvas } from '../core/renderer';
 import type {
+  CanvasElement,
   InteractiveOverlayRects,
   LayoutBlockRect,
   PhotoMode,
@@ -18,6 +19,7 @@ import type {
   PosterRatio,
   PosterSlide,
   PosterTheme,
+  PosterTypography,
   ResolvedBackground,
   UserPrefs,
 } from '../core/types';
@@ -28,6 +30,8 @@ export function usePosterRender({
   ready,
   input,
   activeSlide,
+  activeSlideElements,
+  activeTypography,
   activeTheme,
   activeFont,
   fonts = POSTER_FONTS,
@@ -45,6 +49,8 @@ export function usePosterRender({
   ready: boolean;
   input: PosterInput;
   activeSlide: PosterSlide;
+  activeSlideElements: CanvasElement[];
+  activeTypography: PosterTypography;
   activeTheme: PosterTheme;
   activeFont: PosterFont;
   fonts?: PosterFont[];
@@ -90,10 +96,10 @@ export function usePosterRender({
     ) => {
       // Use 1x resolution during interactive drag/pan for 4x faster GPU blit, full exportScale on settle
       const renderTypography = fastDebounce
-        ? { ...prefs.typography, exportScale: 1 as const }
-        : prefs.typography;
+        ? { ...activeTypography, exportScale: 1 as const }
+        : activeTypography;
       const res = renderPosterCanvas(
-        { ...input, text: activeSlide.text },
+        { ...input, text: activeSlide.text, elements: activeSlideElements },
         activeTheme,
         font,
         activeRatio,
@@ -121,8 +127,8 @@ export function usePosterRender({
       setInteractiveRects(res.interactiveRects ?? null);
       setPreviewFontName(fontName);
       setDimensions({
-        width: res.logicalWidth * prefs.typography.exportScale,
-        height: res.logicalHeight * prefs.typography.exportScale,
+        width: res.logicalWidth * activeTypography.exportScale,
+        height: res.logicalHeight * activeTypography.exportScale,
       });
       setTruncated(res.truncated);
       setPreviewCanvas(res.canvas);
@@ -134,20 +140,20 @@ export function usePosterRender({
     };
 
     const render = async () => {
-      const latinId = prefs.typography.latinFontId ?? 'auto';
+      const latinId = activeTypography.latinFontId ?? 'auto';
       const resolvedFamilyMap = new Map<string, string>();
-      if (input.elements && input.elements.length > 0) {
+      if (activeSlideElements.length > 0) {
         const effTheme = resolveCardSurfaceTheme(
           resolveEffectiveTheme(activeTheme, resolvedBackground),
-          prefs.typography.cardSurface,
-          prefs.typography.accentOverride,
-          prefs.typography.inkOverride,
+          activeTypography.cardSurface,
+          activeTypography.accentOverride,
+          activeTypography.inkOverride,
         );
-        await preloadCanvasElements(input.elements, effTheme, inlineImages);
+        await preloadCanvasElements(activeSlideElements, effTheme, inlineImages);
         // Load any distinct per-element fonts used by freeform text elements and capture resolved CSS family names
         const extraFontLoads: Promise<void>[] = [];
         const seenFontIds = new Set<string>([activeFont.id]);
-        for (const el of input.elements) {
+        for (const el of activeSlideElements) {
           if (el.kind === 'text' && el.fontId && !seenFontIds.has(el.fontId)) {
             seenFontIds.add(el.fontId);
             const targetFont = fonts.find((f) => f.id === el.fontId);
@@ -207,10 +213,10 @@ export function usePosterRender({
         draw(fallbackFont, '系统字体', false, buildCatalog());
       }, FONT_PREVIEW_DELAY_MS);
       const sampleText = [
-        input.text,
+        activeSlide.text,
         input.attribution,
         input.kicker,
-        ...(input.elements ?? [])
+        ...activeSlideElements
           .filter((el) => el.kind === 'text' && (!el.fontId || el.fontId === activeFont.id))
           .map((el) => el.textContent ?? ''),
       ].join(' ');
@@ -247,11 +253,12 @@ export function usePosterRender({
     ready,
     input,
     activeSlide,
+    activeSlideElements,
+    activeTypography,
     activeTheme,
     activeFont,
     fonts,
     activeRatio,
-    prefs.typography,
     prefs.author,
     prefs.qrCode,
     resolvedBackground,

@@ -47,9 +47,18 @@ import {
 
 export type { ModeResultCache };
 
+export interface AiQuickLaunchRequest {
+  id: number;
+  mode: Extract<AiTaskMode, 'writeXhs' | 'splitXhs'>;
+  text: string;
+  fromClipboard: boolean;
+  truncated?: boolean;
+}
+
 export function useAiStudioState({
   open,
   initialMode,
+  quickLaunch,
   currentText,
   activeProvider,
   engineReady,
@@ -60,6 +69,7 @@ export function useAiStudioState({
 }: {
   open: boolean;
   initialMode: AiTaskMode;
+  quickLaunch?: AiQuickLaunchRequest | null;
   currentText: string;
   activeProvider: AIProviderConfig | null;
   engineReady: boolean;
@@ -103,6 +113,7 @@ export function useAiStudioState({
 
   const wasOpenRef = useRef(false);
   const lastSyncedCanvasRef = useRef(currentText);
+  const lastHandledLaunchIdRef = useRef<number | null>(null);
   const genTokenRef = useRef(0);
   const activeStreamIdRef = useRef<string | null>(null);
   const resultsByModeRef = useRef(resultsByMode);
@@ -120,6 +131,10 @@ export function useAiStudioState({
     const justOpened = open && !wasOpenRef.current;
     wasOpenRef.current = open;
     if (!justOpened) return;
+    const hasPendingQuickLaunch = Boolean(
+      quickLaunch && quickLaunch.id !== lastHandledLaunchIdRef.current,
+    );
+    if (hasPendingQuickLaunch) return;
     setMode(initialMode);
     setError(null);
     setEditingSlideId(null);
@@ -129,7 +144,7 @@ export function useAiStudioState({
       setSourceInput(currentText);
       lastSyncedCanvasRef.current = currentText;
     }
-  }, [open, initialMode, currentText]);
+  }, [open, initialMode, currentText, quickLaunch]);
 
   useEffect(() => {
     if (!busy) return;
@@ -357,6 +372,7 @@ export function useAiStudioState({
     targetMode: AiTaskMode,
     inputOverride?: string,
     forceOutline = false,
+    slideCountOverride?: number,
   ) => {
     if (!activeProvider || !engineReady) {
       onOpenAiSettings();
@@ -375,6 +391,7 @@ export function useAiStudioState({
     }
     recordRecentTopicIfNeeded(targetMode, textToUse);
 
+    const effectiveSlideCount = slideCountOverride ?? slideCount;
     const shouldOutline =
       (targetMode === 'writeXhs' || targetMode === 'splitXhs') &&
       (forceOutline || outlineFirst);
@@ -383,7 +400,7 @@ export function useAiStudioState({
       const prompt = buildOutlinePrompt({
         mode: targetMode,
         topicOrText: textToUse,
-        slideCount,
+        slideCount: effectiveSlideCount,
         tone,
         structure,
         extraInstruction,
@@ -406,7 +423,7 @@ export function useAiStudioState({
     const prompt = buildAiPrompt({
       mode: targetMode,
       topicOrText: textToUse,
-      slideCount,
+      slideCount: effectiveSlideCount,
       tone,
       structure,
       extraInstruction,
@@ -740,6 +757,53 @@ export function useAiStudioState({
 
   const activeSlideCount =
     viewMode === 'source' ? previewSlideBlocks(rawDraft).length : slides.length;
+
+  const runGenerateRef = useRef(runGenerate);
+  runGenerateRef.current = runGenerate;
+
+  // Global shortcut (⌥⌘G) quick launch: populate composer with selection/clipboard text and auto-generate cards.
+  useEffect(() => {
+    if (!open || !quickLaunch) return;
+    if (quickLaunch.id === lastHandledLaunchIdRef.current) return;
+    lastHandledLaunchIdRef.current = quickLaunch.id;
+
+    if (activeStreamIdRef.current) {
+      genTokenRef.current += 1;
+      cancelAiStreamNative(activeStreamIdRef.current);
+      activeStreamIdRef.current = null;
+    }
+
+    setMode(quickLaunch.mode);
+    setError(null);
+    setEditingSlideId(null);
+    setViewMode('cards');
+    setStageOverride('deck');
+
+    let nextSlideCount: number | undefined;
+    if (quickLaunch.mode === 'writeXhs') {
+      setTopicInput(quickLaunch.text);
+    } else {
+      setSourceInput(quickLaunch.text);
+      nextSlideCount = suggestSlideCount(quickLaunch.text);
+      setSlideCount(nextSlideCount);
+    }
+
+    if (!activeProvider || !engineReady) {
+      setError('已自动填入内容，请先在右上角选择或配置可用的 AI 引擎，然后点击生成。');
+      onNotify('已载入剪贴板内容，请先选择或配置 AI 引擎', 'info');
+      return;
+    }
+
+    onNotify(
+      quickLaunch.truncated
+        ? '内容较长，已自动截取前 20,000 字并开始 AI 生成卡片…'
+        : quickLaunch.fromClipboard
+          ? '已载入剪贴板内容，AI 正在生成卡片…'
+          : '已载入选区内容，AI 正在生成卡片…',
+      'info',
+    );
+    void runGenerateRef.current(quickLaunch.mode, quickLaunch.text, false, nextSlideCount);
+  }, [open, quickLaunch, activeProvider, engineReady, onNotify]);
 
   return {
     mode,

@@ -156,23 +156,35 @@ func hideStudio() {
 }
 
 // ============================================================
-// 划词 → 海报：快捷键在主线程触发，抓取在 goroutine 里完成
+// 划词 / 剪贴板 → 海报或 AI 组图：快捷键在主线程触发，抓取在 goroutine 里完成
 // ============================================================
 
-// captureSelection grabs the frontmost app's selection, then shows it in the
-// studio. Grab waits for the app to answer ⌘C, so it never runs on the main thread.
+// grabWithClipboardFallback grabs the frontmost app's active selection first. When nothing is
+// selected, it falls back to reading text/HTML/images from the system clipboard (respecting
+// password-manager privacy guards). When allowStale is false, each clipboard changeCount is
+// consumed at most once so stale clipboard items are never re-imported repeatedly.
+func grabWithClipboardFallback(allowStale bool) (grab.Capture, bool, error) {
+	c, err := grab.Grab(grab.Default())
+	if errors.Is(err, grab.ErrPrivate) {
+		return c, false, err
+	}
+	canFallback := (err == nil && c.IsEmpty()) || (allowStale && errors.Is(err, grab.ErrNoAccess))
+	if canFallback {
+		clipCap, count := grab.ReadClipboardContent(grab.Default())
+		if !clipCap.IsEmpty() && (allowStale || studio.consumeFreshClipboard(count)) {
+			clipCap.Source.Own = false
+			return clipCap, true, nil
+		}
+	}
+	return c, false, err
+}
+
+// captureSelection grabs the frontmost app's selection (falling back to fresh clipboard text/HTML/images),
+// then shows it in the studio. Grab waits for the app to answer ⌘C, so it never runs on the main thread.
 func captureSelection() {
 	go func() {
-		c, err := grab.Grab(grab.Default())
-		// Smart fallback: if the user copied an image beforehand (e.g. "Copy Image" or screenshot
-		// to clipboard) and pressed the shortcut with no active selection, import that fresh image.
-		if err == nil && strings.TrimSpace(c.Text) == "" && strings.TrimSpace(c.HTML) == "" && len(c.Images) == 0 {
-			if imgs, count := grab.ReadClipboardImages(grab.Default()); len(imgs) > 0 && studio.consumeFreshClipboard(count) {
-				c.Images = imgs
-				c.Source.Own = false
-			}
-		}
-		d := Delivery{Capture: c}
+		c, fromClipboard, err := grabWithClipboardFallback(false)
+		d := Delivery{Capture: c, FromClipboard: fromClipboard}
 		switch {
 		case errors.Is(err, grab.ErrNoAccess):
 			d.Notice = NoticeNoAccess
@@ -183,7 +195,7 @@ func captureSelection() {
 			d.Notice = NoticeEmpty
 		case c.Source.Own:
 			d.Notice = "" // the studio is already in front: just keep it there
-		case c.Text == "" && c.HTML == "" && len(c.Images) == 0:
+		case c.IsEmpty():
 			d.Notice = NoticeEmpty
 		}
 		seq := studio.queueDelivery(d)
@@ -193,31 +205,44 @@ func captureSelection() {
 	}()
 }
 
-// captureSilentSelection grabs the selection and renders directly to the clipboard
-// inside the hidden studio WebView without stealing window focus (#70).
-func captureSilentSelection() {
+// captureToAiCards grabs the active selection or current clipboard text, opens AI Studio,
+// fills the input box, and automatically triggers AI card generation.
+func captureToAiCards() {
 	go func() {
-		c, err := grab.Grab(grab.Default())
-		if err != nil || c.Source.Own || (c.Text == "" && c.HTML == "" && len(c.Images) == 0) {
-			pulseTraySilentFeedback(false)
-			return
+		c, fromClipboard, err := grabWithClipboardFallback(true)
+		d := Delivery{Mode: "ai", Capture: c, FromClipboard: fromClipboard}
+		switch {
+		case errors.Is(err, grab.ErrPrivate):
+			d.Notice = NoticePrivate
+		case strings.TrimSpace(c.Text) == "" && strings.TrimSpace(c.HTML) == "":
+			d.Notice = NoticeAIEmpty
 		}
-		studio.deliver(Delivery{Mode: "silent", Capture: c})
+		seq := studio.queueDelivery(d)
+		showStudio()
+		time.Sleep(60 * time.Millisecond)
+		studio.notifyCaptured(seq)
 	}()
 }
 
-// collectSelectionToBasket appends the current selection into the Multi-Grab Collector Basket
-// without popping open the studio window (#14).
+// captureSilentSelection grabs the selection (or fresh clipboard content) and renders directly
+// to the clipboard inside the hidden studio WebView without stealing window focus (#70).
+func captureSilentSelection() {
+	go func() {
+		c, fromClipboard, err := grabWithClipboardFallback(false)
+		if err != nil || c.Source.Own || c.IsEmpty() {
+			pulseTraySilentFeedback(false)
+			return
+		}
+		studio.deliver(Delivery{Mode: "silent", Capture: c, FromClipboard: fromClipboard})
+	}()
+}
+
+// collectSelectionToBasket appends the current selection (or fresh clipboard content) into
+// the Multi-Grab Collector Basket without popping open the studio window (#14).
 func collectSelectionToBasket() {
 	go func() {
-		c, err := grab.Grab(grab.Default())
-		if err == nil && strings.TrimSpace(c.Text) == "" && strings.TrimSpace(c.HTML) == "" && len(c.Images) == 0 {
-			if imgs, count := grab.ReadClipboardImages(grab.Default()); len(imgs) > 0 && studio.consumeFreshClipboard(count) {
-				c.Images = imgs
-				c.Source.Own = false
-			}
-		}
-		if err != nil || c.Source.Own || (c.Text == "" && c.HTML == "" && len(c.Images) == 0) {
+		c, _, err := grabWithClipboardFallback(false)
+		if err != nil || c.Source.Own || c.IsEmpty() {
 			return
 		}
 		_, _ = studio.addToBasket(c)

@@ -23,6 +23,7 @@ import type {
   CardElevation,
   CardRadiusPreset,
   CardSurfaceStyle,
+  PhotoFilterKind,
   PhotoMode,
   PosterBackground,
   PosterFont,
@@ -32,9 +33,11 @@ import type {
   PosterThemeId,
   PosterTypography,
   SavedLook,
+  SlideTypographyOverride,
   ThemeCategory,
   UserPrefs,
 } from '../core/types';
+import { clearSlideOverrideKeys } from '../core/slideState';
 import {
   ATMOSPHERE_PRESETS,
   CUSTOM_RATIO_PRESETS,
@@ -68,6 +71,12 @@ interface ControlPanelProps {
   loadingFontId: string | null;
   savedLooks: SavedLook[];
   activeLookId: string | null;
+  slideIndex?: number;
+  slideTotal?: number;
+  activeSlideText?: string;
+  activeSlideFontId?: string;
+  activeSlideTypography?: PosterTypography;
+  hasActiveSlideOverride?: boolean;
   avatarDataUrl: string | null;
   photoDataUrl: string | null;
   qrDataUrl: string | null;
@@ -75,8 +84,14 @@ interface ControlPanelProps {
   photoOpenSignal: number;
   inlineImageUrls: Record<string, string>;
   onChangeInput: (updater: (prev: PosterInput) => PosterInput) => void;
+  onEditSlideText?: (slideIndex: number, nextText: string) => void;
   onChangePrefs: (updater: (prev: UserPrefs) => UserPrefs) => void;
   onSelectFont: (fontId: string) => void;
+  onSelectSlideFont?: (slideIndex: number, fontId: string) => void;
+  onPatchSlideOverride?: (slideIndex: number, patch: Partial<SlideTypographyOverride>) => void;
+  onResetSlideOverrides?: (slideIndex: number) => void;
+  onApplySlideTypographyToAll?: () => void;
+  onChangeFontScale?: (scale: number, scope?: 'single' | 'all') => void;
   onImportFont: (file: File) => Promise<void>;
   onDeleteCustomFont: (fontId: string) => Promise<void>;
   onSaveLook: (name: string) => Promise<void>;
@@ -84,12 +99,15 @@ interface ControlPanelProps {
   onShareLook: (look: SavedLook) => void;
   onApplyLook: (look: SavedLook) => void;
   onDeleteLook: (id: string) => Promise<void>;
-  onAutoHighlight: () => void;
-  onPolishText: () => void;
+  onAutoHighlight: (slideOnly?: boolean) => void;
+  onPolishText: (slideOnly?: boolean) => void;
   onResetCraft: () => void;
   onUploadPhoto: (file: File) => Promise<void>;
   onClearPhoto: () => Promise<void>;
   onChangePhotoMode: (mode: PhotoMode) => void;
+  onChangePhotoAspectRatio?: (ratio: number | undefined) => void;
+  onChangePhotoFilter?: (filter: PhotoFilterKind) => void;
+  onSyncPhotoToAllSlides?: () => void;
   onExtractPaletteFromPhoto: () => void;
   onExtractSilkFromPhoto?: () => void;
   onTriggerAreaOCR?: () => void;
@@ -138,6 +156,12 @@ export function ControlPanel({
   loadingFontId,
   savedLooks,
   activeLookId,
+  slideIndex = 0,
+  slideTotal = 1,
+  activeSlideText,
+  activeSlideFontId,
+  activeSlideTypography,
+  hasActiveSlideOverride = false,
   avatarDataUrl,
   photoDataUrl,
   qrDataUrl,
@@ -145,8 +169,14 @@ export function ControlPanel({
   photoOpenSignal,
   inlineImageUrls,
   onChangeInput,
+  onEditSlideText,
   onChangePrefs,
   onSelectFont,
+  onSelectSlideFont,
+  onPatchSlideOverride,
+  onResetSlideOverrides,
+  onApplySlideTypographyToAll,
+  onChangeFontScale,
   onImportFont,
   onDeleteCustomFont,
   onSaveLook,
@@ -160,6 +190,9 @@ export function ControlPanel({
   onUploadPhoto,
   onClearPhoto,
   onChangePhotoMode,
+  onChangePhotoAspectRatio,
+  onChangePhotoFilter,
+  onSyncPhotoToAllSlides,
   onExtractPaletteFromPhoto,
   onExtractSilkFromPhoto,
   onTriggerAreaOCR,
@@ -270,9 +303,22 @@ export function ControlPanel({
           nextTypo.decorMarkStyle = 'theme';
         }
       }
+      const slideOverrideKey =
+        key === 'fontScale' ||
+        key === 'lineHeight' ||
+        key === 'letterSpacing' ||
+        key === 'align' ||
+        key === 'verticalAlign' ||
+        key === 'paddingPreset' ||
+        key === 'dropCap'
+          ? (key as keyof SlideTypographyOverride)
+          : null;
       return {
         ...prev,
         typography: nextTypo,
+        ...(slideOverrideKey
+          ? { slideOverrides: clearSlideOverrideKeys(prev.slideOverrides, [slideOverrideKey]) }
+          : {}),
       };
     });
   };
@@ -809,14 +855,25 @@ export function ControlPanel({
           <FontPicker
             fonts={fonts}
             selectedFontId={prefs.fontId}
+            activeSlideFontId={activeSlideFontId ?? prefs.fontId}
+            slideIndex={slideIndex}
+            slideTotal={slideTotal}
             loadingFontId={loadingFontId}
-            fontScale={prefs.typography.fontScale}
+            fontScale={(activeSlideTypography ?? prefs.typography).fontScale}
+            globalFontScale={prefs.typography.fontScale}
             latinFontId={prefs.typography.latinFontId ?? 'auto'}
             seriesDnaLock={prefs.typography.seriesDnaLock ?? true}
-            onChangeFontScale={(s) => updateTypo('fontScale', s)}
+            onChangeFontScale={(s, scope) => {
+              if (onChangeFontScale) {
+                onChangeFontScale(s, scope);
+              } else {
+                updateTypo('fontScale', s);
+              }
+            }}
             onChangeLatinFont={(id) => updateTypo('latinFontId', id)}
             onChangeSeriesDnaLock={(locked) => updateTypo('seriesDnaLock', locked)}
             onSelectFont={onSelectFont}
+            onSelectSlideFont={onSelectSlideFont}
             onImportFont={onImportFont}
             onDeleteCustomFont={onDeleteCustomFont}
           />
@@ -826,6 +883,10 @@ export function ControlPanel({
           <ContentTab
             input={input}
             prefs={prefs}
+            slideIndex={slideIndex}
+            slideTotal={slideTotal}
+            activeSlideText={activeSlideText}
+            activeSlideTypography={activeSlideTypography}
             avatarDataUrl={avatarDataUrl}
             photoDataUrl={photoDataUrl}
             qrDataUrl={qrDataUrl}
@@ -834,6 +895,7 @@ export function ControlPanel({
             inlineImageUrls={inlineImageUrls}
             draftHistory={draftHistory}
             onChangeInput={onChangeInput}
+            onEditSlideText={onEditSlideText}
             onChangePrefs={onChangePrefs}
             onUpdateTypo={updateTypo}
             onAutoHighlight={onAutoHighlight}
@@ -841,6 +903,9 @@ export function ControlPanel({
             onUploadPhoto={onUploadPhoto}
             onClearPhoto={onClearPhoto}
             onChangePhotoMode={onChangePhotoMode}
+            onChangePhotoAspectRatio={onChangePhotoAspectRatio}
+            onChangePhotoFilter={onChangePhotoFilter}
+            onSyncPhotoToAllSlides={onSyncPhotoToAllSlides}
             onExtractPaletteFromPhoto={onExtractPaletteFromPhoto}
             onExtractSilkFromPhoto={onExtractSilkFromPhoto}
             onTriggerAreaOCR={onTriggerAreaOCR}
@@ -862,14 +927,25 @@ export function ControlPanel({
         {tab === 'typography' && (
           <TypographyTab
             activeTheme={activeTheme}
-            typography={prefs.typography}
+            typography={activeSlideTypography ?? prefs.typography}
+            globalTypography={prefs.typography}
+            slideIndex={slideIndex}
+            slideTotal={slideTotal}
+            hasSlideOverride={hasActiveSlideOverride}
             exportDirLabel={exportDirLabel}
             autoSaveToDefault={autoSaveToDefault}
             onToggleAutoSaveToDefault={onToggleAutoSaveToDefault}
             onOpenExportSettings={onOpenExportSettings}
             onUpdateTypography={updateTypo}
+            onPatchSlideOverride={onPatchSlideOverride}
+            onResetSlideOverrides={onResetSlideOverrides}
+            onApplySlideTypographyToAll={onApplySlideTypographyToAll}
             onResetTypography={() =>
-              onChangePrefs((p) => ({ ...p, typography: DEFAULT_TYPOGRAPHY }))
+              onChangePrefs((p) => ({
+                ...p,
+                typography: DEFAULT_TYPOGRAPHY,
+                slideOverrides: {},
+              }))
             }
           />
         )}

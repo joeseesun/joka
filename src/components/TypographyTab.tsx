@@ -4,12 +4,14 @@
  * [POS]: typography & export settings tab extracted from ControlPanel.tsx inside components/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
+import { useState } from 'react';
 import {
   AlignCenter,
   AlignCenterHorizontal,
   AlignEndHorizontal,
   AlignLeft,
   AlignStartHorizontal,
+  CopyCheck,
   RotateCcw,
 } from 'lucide-react';
 import type {
@@ -19,6 +21,7 @@ import type {
   PosterTheme,
   PosterTypography,
   SlideNumberStyle,
+  SlideTypographyOverride,
   VerticalAlign,
 } from '../core/types';
 import { STAMP_BADGE_PRESETS } from '../core/markdown';
@@ -67,6 +70,10 @@ const ORDERED_LIST_STYLES: { id: OrderedListStyle; label: string }[] = [
 interface TypographyTabProps {
   activeTheme: PosterTheme;
   typography: PosterTypography;
+  globalTypography?: PosterTypography;
+  slideIndex?: number;
+  slideTotal?: number;
+  hasSlideOverride?: boolean;
   exportDirLabel: string;
   autoSaveToDefault: boolean;
   onToggleAutoSaveToDefault: (enabled: boolean) => void;
@@ -75,19 +82,55 @@ interface TypographyTabProps {
     key: K,
     val: PosterTypography[K],
   ) => void;
+  onPatchSlideOverride?: (slideIndex: number, patch: Partial<SlideTypographyOverride>) => void;
+  onResetSlideOverrides?: (slideIndex: number) => void;
+  onApplySlideTypographyToAll?: () => void;
   onResetTypography: () => void;
 }
+
+const SLIDE_SCOPED_TYPO_KEYS = new Set<keyof PosterTypography>([
+  'paddingPreset',
+  'fontScale',
+  'lineHeight',
+  'letterSpacing',
+  'align',
+  'verticalAlign',
+  'dropCap',
+]);
 
 export function TypographyTab({
   activeTheme,
   typography,
+  globalTypography,
+  slideIndex = 0,
+  slideTotal = 1,
+  hasSlideOverride = false,
   exportDirLabel,
   autoSaveToDefault,
   onToggleAutoSaveToDefault,
   onOpenExportSettings,
   onUpdateTypography,
+  onPatchSlideOverride,
+  onResetSlideOverrides,
+  onApplySlideTypographyToAll,
   onResetTypography,
 }: TypographyTabProps) {
+  const [scope, setScope] = useState<'single' | 'all'>('single');
+  const isMultiSlide = slideTotal > 1;
+  const effectiveScope: 'single' | 'all' = isMultiSlide ? scope : 'all';
+  const displayTypography =
+    effectiveScope === 'single' ? typography : (globalTypography ?? typography);
+
+  const handleScopedTypoChange = <K extends keyof PosterTypography>(
+    key: K,
+    val: PosterTypography[K],
+  ) => {
+    if (effectiveScope === 'single' && onPatchSlideOverride && SLIDE_SCOPED_TYPO_KEYS.has(key)) {
+      onPatchSlideOverride(slideIndex, { [key]: val } as Partial<SlideTypographyOverride>);
+      return;
+    }
+    onUpdateTypography(key, val);
+  };
   const editorialFlags = [
     typography.dropCap ? '首字下沉' : null,
     typography.carouselMode ? '多图分页' : null,
@@ -111,17 +154,62 @@ export function TypographyTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] font-semibold text-[#57506E]">精细排版参数</span>
-        <button
-          type="button"
-          onClick={onResetTypography}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[#8C85A3] transition hover:bg-[#F5F4FA] hover:text-[#181426]"
-        >
-          <RotateCcw size={11} />
-          <span>恢复默认</span>
-        </button>
+        <div className="flex items-center gap-1">
+          {isMultiSlide && hasSlideOverride && onApplySlideTypographyToAll && (
+            <button
+              type="button"
+              onClick={onApplySlideTypographyToAll}
+              className="inline-flex items-center gap-1 rounded-md border border-[#DDD6FE] bg-[#F5F0FF] px-2 py-1 text-[10.5px] font-medium text-[#6D28D9] transition-colors hover:bg-[#EDE9FE]"
+            >
+              <CopyCheck size={11} />
+              <span>同步全部</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (effectiveScope === 'single' && onResetSlideOverrides) {
+                onResetSlideOverrides(slideIndex);
+              } else {
+                onResetTypography();
+              }
+            }}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[#8C85A3] transition hover:bg-[#F5F4FA] hover:text-[#181426]"
+          >
+            <RotateCcw size={11} />
+            <span>{effectiveScope === 'single' ? '恢复统一' : '恢复默认'}</span>
+          </button>
+        </div>
       </div>
+
+      {isMultiSlide && (
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F2F0F9] p-1">
+          <button
+            type="button"
+            onClick={() => setScope('single')}
+            className={`rounded-lg py-1 text-[11px] font-semibold transition-colors ${
+              scope === 'single'
+                ? 'bg-white text-[#6D28D9] shadow-2xs ring-1 ring-[#DDD6FE]'
+                : 'text-[#57506E] hover:text-[#181426]'
+            }`}
+          >
+            仅调整第 {slideIndex + 1} 张
+          </button>
+          <button
+            type="button"
+            onClick={() => setScope('all')}
+            className={`rounded-lg py-1 text-[11px] font-semibold transition-colors ${
+              scope === 'all'
+                ? 'bg-white text-[#181426] shadow-2xs ring-1 ring-[#E6E3F0]'
+                : 'text-[#57506E] hover:text-[#181426]'
+            }`}
+          >
+            统一全部 {slideTotal} 张
+          </button>
+        </div>
+      )}
 
       <div className="space-y-2">
         <span className="text-[12px] font-medium text-[#181426]">留白呼吸感</span>
@@ -134,9 +222,9 @@ export function TypographyTab({
             <button
               key={opt.id}
               type="button"
-              onClick={() => onUpdateTypography('paddingPreset', opt.id)}
+              onClick={() => handleScopedTypoChange('paddingPreset', opt.id)}
               className={`rounded-xl border py-1.5 text-[12px] font-medium transition ${pillClass(
-                typography.paddingPreset === opt.id,
+                displayTypography.paddingPreset === opt.id,
               )}`}
             >
               {opt.label}
@@ -150,7 +238,7 @@ export function TypographyTab({
           <div className="flex justify-between text-[12px]">
             <span className="font-medium text-[#181426]">字号缩放</span>
             <span className="font-mono text-[11px] text-[#57506E]">
-              {Math.round(typography.fontScale * 100)}%
+              {Math.round(displayTypography.fontScale * 100)}%
             </span>
           </div>
           <input
@@ -158,8 +246,8 @@ export function TypographyTab({
             min={0.75}
             max={1.35}
             step={0.05}
-            value={typography.fontScale}
-            onChange={(e) => onUpdateTypography('fontScale', Number(e.target.value))}
+            value={displayTypography.fontScale}
+            onChange={(e) => handleScopedTypoChange('fontScale', Number(e.target.value))}
             className="joka-range w-full"
           />
         </label>
@@ -168,7 +256,7 @@ export function TypographyTab({
           <div className="flex justify-between text-[12px]">
             <span className="font-medium text-[#181426]">行高倍率</span>
             <span className="font-mono text-[11px] text-[#57506E]">
-              {typography.lineHeight.toFixed(2)}
+              {displayTypography.lineHeight.toFixed(2)}
             </span>
           </div>
           <input
@@ -176,8 +264,8 @@ export function TypographyTab({
             min={1.35}
             max={2.15}
             step={0.05}
-            value={typography.lineHeight}
-            onChange={(e) => onUpdateTypography('lineHeight', Number(e.target.value))}
+            value={displayTypography.lineHeight}
+            onChange={(e) => handleScopedTypoChange('lineHeight', Number(e.target.value))}
             className="joka-range w-full"
           />
         </label>
@@ -186,7 +274,7 @@ export function TypographyTab({
           <div className="flex justify-between text-[12px]">
             <span className="font-medium text-[#181426]">字距微调</span>
             <span className="font-mono text-[11px] text-[#57506E]">
-              {typography.letterSpacing.toFixed(1)} px
+              {displayTypography.letterSpacing.toFixed(1)} px
             </span>
           </div>
           <input
@@ -194,8 +282,8 @@ export function TypographyTab({
             min={-1}
             max={6}
             step={0.5}
-            value={typography.letterSpacing}
-            onChange={(e) => onUpdateTypography('letterSpacing', Number(e.target.value))}
+            value={displayTypography.letterSpacing}
+            onChange={(e) => handleScopedTypoChange('letterSpacing', Number(e.target.value))}
             className="joka-range w-full"
           />
         </label>
@@ -210,13 +298,13 @@ export function TypographyTab({
             { id: 'center', label: '居中', icon: AlignCenter },
           ].map((opt) => {
             const Icon = opt.icon;
-            const active = typography.align === opt.id;
+            const active = displayTypography.align === opt.id;
             return (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() =>
-                  onUpdateTypography('align', opt.id as PosterTypography['align'])
+                  handleScopedTypoChange('align', opt.id as PosterTypography['align'])
                 }
                 className={`flex items-center justify-center gap-1 rounded-xl border py-1.5 text-[12px] font-medium transition ${pillClass(active)}`}
               >
@@ -234,12 +322,12 @@ export function TypographyTab({
           <div className="grid grid-cols-3 gap-1.5">
             {VERTICAL_ALIGNS.map((opt) => {
               const Icon = opt.icon;
-              const active = typography.verticalAlign === opt.id;
+              const active = displayTypography.verticalAlign === opt.id;
               return (
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => onUpdateTypography('verticalAlign', opt.id)}
+                  onClick={() => handleScopedTypoChange('verticalAlign', opt.id)}
                   className={`flex items-center justify-center gap-1 rounded-xl border py-1.5 text-[12px] font-medium transition ${pillClass(active)}`}
                 >
                   <Icon size={13} />
@@ -264,8 +352,10 @@ export function TypographyTab({
           >
             <span>{toggle.label}</span>
             <ToggleSwitch
-              checked={typography[toggle.key]}
-              onChange={(checked) => onUpdateTypography(toggle.key, checked)}
+              checked={
+                toggle.key === 'dropCap' ? displayTypography.dropCap : typography[toggle.key]
+              }
+              onChange={(checked) => handleScopedTypoChange(toggle.key, checked)}
               ariaLabel={toggle.label}
             />
           </label>

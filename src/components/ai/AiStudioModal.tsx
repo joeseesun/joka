@@ -22,11 +22,14 @@ import {
   AiSlideDeckWorkspace,
 } from './AiSlideDeckWorkspace';
 import { AiCaptionPanel, AiStudioFooter } from './AiStudioFooter';
-import { useAiStudioState } from './useAiStudioState';
+import { useAiStudioState, type AiQuickLaunchRequest } from './useAiStudioState';
+
+export type { AiQuickLaunchRequest };
 
 interface AiStudioModalProps {
   open: boolean;
   initialMode?: AiTaskMode;
+  quickLaunch?: AiQuickLaunchRequest | null;
   currentText: string;
   activeProvider: AIProviderConfig | null;
   engineReady: boolean;
@@ -52,6 +55,7 @@ const MODE_TABS: { id: AiTaskMode; label: string; icon: typeof Feather }[] = [
 export function AiStudioModal({
   open,
   initialMode = 'writeXhs',
+  quickLaunch = null,
   currentText,
   activeProvider,
   engineReady,
@@ -69,6 +73,7 @@ export function AiStudioModal({
   const studio = useAiStudioState({
     open,
     initialMode,
+    quickLaunch,
     currentText,
     activeProvider,
     engineReady,

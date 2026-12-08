@@ -27,7 +27,8 @@ var (
 
 func setupTray() {
 	trayMenu = mygo.NewMenu([]*mygo.MenuItem{
-		{ID: "capture", Label: "从选中文字/图片生成海报", Click: func(*mygo.MenuItem, *mygo.Window) { captureSelection() }},
+		{ID: "capture", Label: "从选区/剪贴板生成海报", Click: func(*mygo.MenuItem, *mygo.Window) { captureSelection() }},
+		{ID: "ai-cards", Label: "AI 从选区/剪贴板生成卡片", Click: func(*mygo.MenuItem, *mygo.Window) { captureToAiCards() }},
 		{ID: "silent", Label: "静默出图直接复制", Click: func(*mygo.MenuItem, *mygo.Window) { captureSilentSelection() }},
 		{ID: "ocr", Label: "区域截屏 OCR 转卡片", Click: func(*mygo.MenuItem, *mygo.Window) { captureAreaOCR() }},
 		{ID: "shot", Label: "区域截屏直出丝绸卡", Click: func(*mygo.MenuItem, *mygo.Window) { captureAreaScreenshot() }},
@@ -88,6 +89,9 @@ func updateTrayShortcut(accelerator string) {
 func updateTrayAuxShortcuts(cfg Settings) {
 	if trayMenu == nil {
 		return
+	}
+	if item := trayMenu.ItemByID("ai-cards"); item != nil {
+		item.SetSubtitle(prettyAccelerator(cfg.AIShortcut))
 	}
 	if item := trayMenu.ItemByID("silent"); item != nil {
 		item.SetSubtitle(prettyAccelerator(cfg.SilentShortcut))

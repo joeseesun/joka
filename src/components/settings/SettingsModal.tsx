@@ -106,6 +106,7 @@ interface SettingsModalProps {
   onDetectLocalServers: () => Promise<void>;
   nativeStatus: Status | null;
   onSetGlobalShortcut: (accelerator: string) => Promise<void>;
+  onSetAiShortcut: (accelerator: string) => Promise<void>;
   onGrantAccess: () => Promise<void>;
   customShortcuts: ShortcutMap;
   onSaveCustomShortcuts: (next: ShortcutMap) => Promise<void>;
@@ -398,6 +399,7 @@ export function SettingsModal(props: SettingsModalProps) {
                 nativeStatus={props.nativeStatus}
                 onGrantAccess={props.onGrantAccess}
                 shortcutValue={props.nativeSettings.shortcut || 'Alt+CmdOrCtrl+P'}
+                aiShortcut={props.nativeSettings.aiShortcut || 'Alt+CmdOrCtrl+G'}
                 silentShortcut={
                   props.nativeSettings.silentShortcut || 'Alt+Shift+CmdOrCtrl+P'
                 }
@@ -408,6 +410,7 @@ export function SettingsModal(props: SettingsModalProps) {
                   props.nativeSettings.basketShortcut || 'Alt+CmdOrCtrl+A'
                 }
                 onSetGlobalShortcut={props.onSetGlobalShortcut}
+                onSetAiShortcut={props.onSetAiShortcut}
                 customShortcuts={props.customShortcuts}
                 onSaveCustomShortcuts={props.onSaveCustomShortcuts}
                 onNotify={props.onNotify}

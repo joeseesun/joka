@@ -149,6 +149,25 @@ func TestReadClipboardImagesAndChangeCount(t *testing.T) {
 	}
 }
 
+func TestReadClipboardContentReadsTextHTMLAndImages(t *testing.T) {
+	f := &fake{
+		count:      77,
+		copyText:   "一段剪贴板里的长文",
+		copyHTML:   "<p>一段剪贴板里的长文</p>",
+		copyImages: []CapturedImage{{MimeType: "image/png", Data: "AAAA", Alt: "img"}},
+	}
+	c, count := ReadClipboardContent(f)
+	if count != 77 || c.Text != "一段剪贴板里的长文" || c.HTML != "<p>一段剪贴板里的长文</p>" || len(c.Images) != 1 || f.copies != 0 {
+		t.Fatalf("got c=%+v count=%d copies=%d", c, count, f.copies)
+	}
+	if c.IsEmpty() {
+		t.Fatalf("expected non-empty capture")
+	}
+	if !(Capture{Text: " \n\t "}).IsEmpty() {
+		t.Fatalf("expected whitespace-only capture to be empty")
+	}
+}
+
 func TestCleanTitle(t *testing.T) {
 	cases := map[[2]string]string{
 		{"置身事内 - Google Chrome - 个人", "Google Chrome"}: "置身事内",

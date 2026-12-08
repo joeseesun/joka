@@ -62,6 +62,10 @@ import { ContentAiBar } from './ContentAiBar';
 interface ContentTabProps {
   input: PosterInput;
   prefs: UserPrefs;
+  slideIndex?: number;
+  slideTotal?: number;
+  activeSlideText?: string;
+  activeSlideTypography?: PosterTypography;
   avatarDataUrl: string | null;
   photoDataUrl: string | null;
   qrDataUrl: string | null;
@@ -70,16 +74,20 @@ interface ContentTabProps {
   inlineImageUrls: Record<string, string>;
   draftHistory: DraftSnapshot[];
   onChangeInput: (updater: (prev: PosterInput) => PosterInput) => void;
+  onEditSlideText?: (slideIndex: number, nextText: string) => void;
   onChangePrefs: (updater: (prev: UserPrefs) => UserPrefs) => void;
   onUpdateTypo: <K extends keyof PosterTypography>(
     key: K,
     val: PosterTypography[K],
   ) => void;
-  onAutoHighlight: () => void;
-  onPolishText: () => void;
+  onAutoHighlight: (slideOnly?: boolean) => void;
+  onPolishText: (slideOnly?: boolean) => void;
   onUploadPhoto: (file: File) => Promise<void>;
   onClearPhoto: () => Promise<void>;
   onChangePhotoMode: (mode: PhotoMode) => void;
+  onChangePhotoAspectRatio?: (ratio: number | undefined) => void;
+  onChangePhotoFilter?: (filter: import('../core/types').PhotoFilterKind) => void;
+  onSyncPhotoToAllSlides?: () => void;
   onExtractPaletteFromPhoto: () => void;
   onExtractSilkFromPhoto?: () => void;
   onTriggerAreaOCR?: () => void;
@@ -110,6 +118,10 @@ const STRIP_LINE_PREFIX_RE =
 export function ContentTab({
   input,
   prefs,
+  slideIndex = 0,
+  slideTotal = 1,
+  activeSlideText,
+  activeSlideTypography,
   avatarDataUrl,
   photoDataUrl,
   qrDataUrl,
@@ -118,6 +130,7 @@ export function ContentTab({
   inlineImageUrls,
   draftHistory,
   onChangeInput,
+  onEditSlideText,
   onChangePrefs,
   onUpdateTypo,
   onAutoHighlight,
@@ -125,6 +138,9 @@ export function ContentTab({
   onUploadPhoto,
   onClearPhoto,
   onChangePhotoMode,
+  onChangePhotoAspectRatio,
+  onChangePhotoFilter,
+  onSyncPhotoToAllSlides,
   onExtractPaletteFromPhoto,
   onExtractSilkFromPhoto,
   onTriggerAreaOCR,
@@ -141,23 +157,36 @@ export function ContentTab({
   onRestoreDraft,
   onDeleteDraft,
 }: ContentTabProps) {
+  const [editScope, setEditScope] = useState<'slide' | 'all'>('slide');
   const [moreSyntaxOpen, setMoreSyntaxOpen] = useState(false);
   const [sentencePickerOpen, setSentencePickerOpen] = useState(false);
   const [editorExpanded, setEditorExpanded] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const inlineImgInputRef = useRef<HTMLInputElement | null>(null);
 
+  const isMultiSlide = slideTotal > 1;
+  const editingSingleSlide = Boolean(isMultiSlide && editScope === 'slide' && onEditSlideText);
+  const currentText = editingSingleSlide ? (activeSlideText ?? '') : input.text;
+
+  const commitText = (nextText: string) => {
+    if (editingSingleSlide && onEditSlideText) {
+      onEditSlideText(slideIndex, nextText);
+    } else {
+      onChangeInput((prev) => ({ ...prev, text: nextText }));
+    }
+  };
+
   const highlightSentences = useMemo(
-    () => (sentencePickerOpen ? splitHighlightSentences(input.text) : []),
-    [sentencePickerOpen, input.text],
+    () => (sentencePickerOpen ? splitHighlightSentences(currentText) : []),
+    [sentencePickerOpen, currentText],
   );
 
   const activeInlineEntries = useMemo(
     () =>
-      extractInlineImageEntries(input.text).filter(
+      extractInlineImageEntries(currentText).filter(
         (entry) => entry.src.startsWith('joka-img://') && Boolean(inlineImageUrls[entry.src]),
       ),
-    [input.text, inlineImageUrls],
+    [currentText, inlineImageUrls],
   );
 
   const applyTextareaEdit = (
@@ -165,7 +194,7 @@ export function ContentTab({
     selStart: number,
     selEnd: number = selStart,
   ) => {
-    onChangeInput((prev) => ({ ...prev, text: nextText }));
+    commitText(nextText);
     requestAnimationFrame(() => {
       const el = textareaRef.current;
       if (!el) return;
@@ -176,7 +205,7 @@ export function ContentTab({
 
   const insertAtCursor = (snippet: string, surroundWithBlankLines = false) => {
     const el = textareaRef.current;
-    const text = input.text;
+    const text = currentText;
     const start = el?.selectionStart ?? text.length;
     const end = el?.selectionEnd ?? text.length;
     if (surroundWithBlankLines) {
@@ -197,7 +226,7 @@ export function ContentTab({
     if (!el) return;
     const start = el.selectionStart ?? 0;
     const end = el.selectionEnd ?? 0;
-    const text = input.text;
+    const text = currentText;
 
     if (start === end) {
       onNotify(emptyHint);
@@ -220,7 +249,7 @@ export function ContentTab({
 
   const getSelectedLineRange = () => {
     const el = textareaRef.current;
-    const text = input.text;
+    const text = currentText;
     const start = el?.selectionStart ?? 0;
     const end = el?.selectionEnd ?? start;
     const blockStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
@@ -318,19 +347,19 @@ export function ContentTab({
       onNotify('已插入隐私打码占位，支持 ||#骨架|| / ||@安全锁|| / ||~撕纸|| / ||*马赛克||');
       return;
     }
-    const text = input.text;
+    const text = currentText;
     const selected = text.slice(start, end);
     const wrapped = `||#${selected}||`;
     applyTextareaEdit(text.slice(0, start) + wrapped + text.slice(end), start, start + wrapped.length);
   };
 
   const handleAutoRedact = () => {
-    const res = autoRedactSensitiveText(input.text);
+    const res = autoRedactSensitiveText(currentText);
     if (res.count === 0) {
       onNotify('未检测到手机号、邮箱、密钥或金额等常见敏感信息');
       return;
     }
-    onChangeInput((prev) => ({ ...prev, text: res.text }));
+    commitText(res.text);
     onNotify(`已离线脱敏 ${res.count} 处敏感信息（底层绝不绘制明文）`);
   };
 
@@ -342,12 +371,16 @@ export function ContentTab({
       : '';
     const alt = cleanName && !/^(image|screenshot|img)/i.test(cleanName) ? cleanName : '';
     insertAtCursor(`![${alt}](${ref})`, true);
-    onNotify('已插入图片到卡片正文参与排版');
+    onNotify(
+      editingSingleSlide
+        ? `已插入图片到第 ${slideIndex + 1} 张卡片正文`
+        : '已插入图片到卡片正文参与排版',
+    );
   };
 
   const handleChangeInlineImageLayout = (ref: string, nextLayout: InlineImageLayout) => {
     const nextTarget = formatInlineImageSource(ref, nextLayout);
-    const nextText = input.text
+    const nextText = currentText
       .split('\n')
       .map((line) => {
         const m = line.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
@@ -357,11 +390,11 @@ export function ContentTab({
         return `![${m[1] ?? ''}](${nextTarget})`;
       })
       .join('\n');
-    onChangeInput((prev) => ({ ...prev, text: nextText }));
+    commitText(nextText);
   };
 
   const handleRemoveInlineImageFromText = (ref: string) => {
-    const nextText = input.text
+    const nextText = currentText
       .split('\n')
       .filter((line) => {
         const m = line.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
@@ -371,14 +404,14 @@ export function ContentTab({
       .join('\n')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
-    onChangeInput((prev) => ({ ...prev, text: nextText }));
+    commitText(nextText);
     onRemoveInlineImage(ref);
     onNotify('已从卡片移除该插图');
   };
 
   const handlePromoteInlineImage = async (ref: string) => {
     await onPromoteInlineImageToPhoto(ref);
-    const nextText = input.text
+    const nextText = currentText
       .split('\n')
       .filter((line) => {
         const m = line.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
@@ -388,8 +421,7 @@ export function ContentTab({
       .join('\n')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
-    onChangeInput((prev) => ({ ...prev, text: nextText }));
-    onRemoveInlineImage(ref);
+    commitText(nextText);
   };
 
   const handleTextareaKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -427,7 +459,7 @@ export function ContentTab({
       const end = el.selectionEnd ?? start;
       if (start !== end) return;
 
-      const text = input.text;
+      const text = currentText;
       const lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
       const lineBeforeCursor = text.slice(lineStart, start);
 
@@ -514,8 +546,12 @@ export function ContentTab({
         onNotify('剪贴板里还没有文字');
         return;
       }
-      onChangeInput((prev) => ({ ...prev, text: clip.replace(/\r\n?/g, '\n').trim() }));
-      onNotify('已粘贴剪贴板文字并保留原始换行');
+      commitText(clip.replace(/\r\n?/g, '\n').trim());
+      onNotify(
+        editingSingleSlide
+          ? `已粘贴到第 ${slideIndex + 1} 张卡片并保留原始换行`
+          : '已粘贴剪贴板文字并保留原始换行',
+      );
     } catch {
       onNotify('请直接在输入框按 Cmd/Ctrl + V 粘贴文字或图片');
       textareaRef.current?.focus();
@@ -523,7 +559,7 @@ export function ContentTab({
   };
 
   const handleClearText = () => {
-    onChangeInput((prev) => ({ ...prev, text: '' }));
+    commitText('');
     textareaRef.current?.focus();
   };
 
@@ -547,7 +583,7 @@ export function ContentTab({
             )}
             <button
               type="button"
-              onClick={onPolishText}
+              onClick={() => onPolishText(editingSingleSlide)}
               className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#DDD6FE] bg-[#F5F0FF] px-2 py-1 text-[11px] font-medium text-[#6D28D9] transition hover:bg-[#EDE9FE]"
             >
               <PenLine size={11} className="shrink-0" />
@@ -571,6 +607,33 @@ export function ContentTab({
             </button>
           </div>
         </div>
+
+        {isMultiSlide && onEditSlideText && (
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F2F0F9] p-1">
+            <button
+              type="button"
+              onClick={() => setEditScope('slide')}
+              className={`rounded-lg py-1 text-[11px] font-semibold transition-colors ${
+                editScope === 'slide'
+                  ? 'bg-white text-[#6D28D9] shadow-2xs ring-1 ring-[#DDD6FE]'
+                  : 'text-[#57506E] hover:text-[#181426]'
+              }`}
+            >
+              仅编辑第 {slideIndex + 1} / {slideTotal} 张
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditScope('all')}
+              className={`rounded-lg py-1 text-[11px] font-semibold transition-colors ${
+                editScope === 'all'
+                  ? 'bg-white text-[#181426] shadow-2xs ring-1 ring-[#E6E3F0]'
+                  : 'text-[#57506E] hover:text-[#181426]'
+              }`}
+            >
+              全部 {slideTotal} 张原文 (===)
+            </button>
+          </div>
+        )}
 
         <ContentAiBar
           draftHistory={draftHistory}
@@ -774,7 +837,7 @@ export function ContentTab({
               <span className="font-semibold">点击句子切换 ==高亮==</span>
               <button
                 type="button"
-                onClick={onAutoHighlight}
+                onClick={() => onAutoHighlight(editingSingleSlide)}
                 className="font-medium underline"
               >
                 智能选一句
@@ -785,12 +848,7 @@ export function ContentTab({
                 <button
                   key={s.id}
                   type="button"
-                  onClick={() =>
-                    onChangeInput((prev) => ({
-                      ...prev,
-                      text: toggleSentenceHighlight(prev.text, idx),
-                    }))
-                  }
+                  onClick={() => commitText(toggleSentenceHighlight(currentText, idx))}
                   className={`max-w-full truncate rounded-lg border px-2 py-1 text-left text-[11px] transition ${
                     s.highlighted
                       ? 'border-[#7C3AED] bg-[#EDE9FE] font-semibold text-[#4C1D95]'
@@ -808,10 +866,8 @@ export function ContentTab({
           <textarea
             ref={textareaRef}
             rows={editorExpanded ? 16 : 9}
-            value={input.text}
-            onChange={(e) =>
-              onChangeInput((prev) => ({ ...prev, text: e.target.value }))
-            }
+            value={currentText}
+            onChange={(e) => commitText(e.target.value)}
             onKeyDown={handleTextareaKeyDown}
             onPaste={handleTextareaPaste}
             placeholder="输入或粘贴文字与图片：支持保留单换行、1. 序号、- 列点、- [ ] 待办、Tab 缩进嵌套、Cmd+V 粘贴正文插图…"
@@ -898,9 +954,11 @@ export function ContentTab({
 
       <AuthorPanel
         input={input}
-        typography={prefs.typography}
+        typography={activeSlideTypography ?? prefs.typography}
         author={prefs.author}
         qrCode={prefs.qrCode}
+        slideIndex={slideIndex}
+        slideTotal={slideTotal}
         avatarDataUrl={avatarDataUrl}
         photoDataUrl={photoDataUrl}
         qrDataUrl={qrDataUrl}
@@ -917,6 +975,9 @@ export function ContentTab({
         onUploadPhoto={onUploadPhoto}
         onClearPhoto={onClearPhoto}
         onChangePhotoMode={onChangePhotoMode}
+        onChangePhotoAspectRatio={onChangePhotoAspectRatio}
+        onChangePhotoFilter={onChangePhotoFilter}
+        onSyncPhotoToAllSlides={onSyncPhotoToAllSlides}
         onExtractPaletteFromPhoto={onExtractPaletteFromPhoto}
         onExtractSilkFromPhoto={onExtractSilkFromPhoto}
         onTriggerAreaScreenshot={onTriggerAreaScreenshot}

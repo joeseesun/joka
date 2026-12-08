@@ -246,6 +246,10 @@ export function useStudioMedia(
     await saveMediaDataUrl('qr', null);
   }, []);
 
+  const triggerPhotoOpenSignal = useCallback(() => {
+    setPhotoOpenSignal((n) => n + 1);
+  }, []);
+
   return {
     mediaLoaded,
     avatarDataUrl,
@@ -256,6 +260,7 @@ export function useStudioMedia(
     qrImage,
     photoMode,
     photoOpenSignal,
+    triggerPhotoOpenSignal,
     inlineImageUrls,
     inlineImages,
     applyPhotoDataUrl,

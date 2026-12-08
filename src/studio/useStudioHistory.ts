@@ -39,13 +39,27 @@ export function classifyInputChange(
   if (prevEls.length !== nextEls.length) {
     return { channel: 'input-element', forceDiscrete: true };
   }
-  if (prevEls !== nextEls) {
+  if (prev.elements !== next.elements) {
     // Reorder or style/transform mutation on elements
     const sameOrder = prevEls.every((el, idx) => el.id === nextEls[idx]?.id);
     if (!sameOrder) {
       return { channel: 'input-element', forceDiscrete: true };
     }
     return { channel: 'input-element', forceDiscrete: false };
+  }
+  if (prev.slidePhotos !== next.slidePhotos) {
+    const prevKeys = Object.keys(prev.slidePhotos ?? {});
+    const nextKeys = Object.keys(next.slidePhotos ?? {});
+    if (prevKeys.length !== nextKeys.length) {
+      return { channel: 'input-element', forceDiscrete: true };
+    }
+    const srcOrModeChanged = nextKeys.some((k) => {
+      const idx = Number(k);
+      const a = prev.slidePhotos?.[idx];
+      const b = next.slidePhotos?.[idx];
+      return a?.src !== b?.src || a?.mode !== b?.mode;
+    });
+    return { channel: 'input-element', forceDiscrete: srcOrModeChanged };
   }
   return { channel: 'input-text', forceDiscrete: false };
 }

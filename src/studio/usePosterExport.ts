@@ -24,6 +24,12 @@ import {
   loadPosterFont,
   resolveSlideFont,
 } from '../core/fonts';
+import {
+  filterElementsForSlide,
+  resolveSlidePhotoAssets,
+  resolveSlidePhotoConfig,
+  resolveSlideTypography,
+} from '../core/slideState';
 import { renderPosterCanvas } from '../core/renderer';
 import {
   renderSmartSlicedCanvases,
@@ -58,7 +64,9 @@ export function usePosterExport({
   qrImage,
   avatarImage,
   photoImage,
+  photoDataUrl,
   inlineImages,
+  inlineImageUrls,
   photoMode,
   showToast,
 }: {
@@ -77,7 +85,9 @@ export function usePosterExport({
   qrImage: HTMLImageElement | null;
   avatarImage: HTMLImageElement | null;
   photoImage: HTMLImageElement | null;
+  photoDataUrl?: string | null;
   inlineImages?: Record<string, HTMLImageElement | null>;
+  inlineImageUrls?: Record<string, string>;
   photoMode: PhotoMode;
   showToast: (
     text: string,
@@ -101,6 +111,8 @@ export function usePosterExport({
         typography: prefs.typography,
         author: prefs.author,
         qrCode: prefs.qrCode,
+        slideFontOverrides: prefs.slideFontOverrides,
+        slideOverrides: prefs.slideOverrides,
       },
     }),
     [input, prefs],
@@ -163,8 +175,15 @@ export function usePosterExport({
     setExportingAll(true);
     try {
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-      const fontCatalog = fonts && fonts.length > 0 ? fonts : POSTER_FONTS;
-      const sampleText = [input.text, input.attribution, input.kicker].join(' ');
+      const fontCatalog = fonts && fonts.length > 0 ? [...fonts] : [...POSTER_FONTS];
+      const sampleText = [
+        input.text,
+        input.attribution,
+        input.kicker,
+        ...(input.elements ?? [])
+          .filter((el) => el.kind === 'text')
+          .map((el) => el.textContent ?? ''),
+      ].join(' ');
       if (prefs.typography.latinFontId && prefs.typography.latinFontId !== 'auto') {
         await loadLatinFont(prefs.typography.latinFontId);
       }
@@ -211,28 +230,48 @@ export function usePosterExport({
           };
         }),
       );
-      const canvases = slides.map(
-        (sl, idx) =>
-          renderPosterCanvas(
-            { ...input, text: sl.text },
-            activeTheme,
-            slideFonts[idx] ?? resolvedFontRef.current,
-            activeRatio,
-            prefs.typography,
-            {
-              backgroundOverride: resolvedBackground,
-              author: prefs.author,
-              qrCode: prefs.qrCode,
-              qrImage,
-              avatarImage,
-              photoImage,
-              inlineImages,
-              photoMode,
-              fonts: fontCatalog,
-              slideMeta: { index: sl.index, total: sl.total, isCover: sl.isCover },
-            },
-          ).canvas,
-      );
+      const canvases = slides.map((sl, idx) => {
+        const slideElements = filterElementsForSlide(input.elements, idx, slides.length);
+        const slidePhotoCfg = resolveSlidePhotoConfig(
+          input,
+          idx,
+          photoDataUrl ?? null,
+          photoMode,
+        );
+        const slidePhotoAssets = resolveSlidePhotoAssets(
+          slidePhotoCfg,
+          inlineImages,
+          inlineImageUrls,
+          photoImage,
+          photoDataUrl ?? null,
+        );
+        const slideTypo = resolveSlideTypography(
+          prefs.typography,
+          prefs.slideOverrides,
+          idx,
+          slides.length,
+          slidePhotoCfg,
+        );
+        return renderPosterCanvas(
+          { ...input, text: sl.text, elements: slideElements },
+          activeTheme,
+          slideFonts[idx] ?? resolvedFontRef.current,
+          activeRatio,
+          slideTypo,
+          {
+            backgroundOverride: resolvedBackground,
+            author: prefs.author,
+            qrCode: prefs.qrCode,
+            qrImage,
+            avatarImage,
+            photoImage: slidePhotoAssets.photoImage,
+            inlineImages,
+            photoMode: slidePhotoAssets.photoMode,
+            fonts: fontCatalog,
+            slideMeta: { index: sl.index, total: sl.total, isCover: sl.isCover },
+          },
+        ).canvas;
+      });
       const path = await downloadCanvasesAsFolder(
         canvases,
         input,
@@ -260,6 +299,7 @@ export function usePosterExport({
     activeRatio,
     prefs.fontId,
     prefs.slideFontOverrides,
+    prefs.slideOverrides,
     prefs.typography,
     prefs.author,
     prefs.qrCode,
@@ -267,7 +307,9 @@ export function usePosterExport({
     qrImage,
     avatarImage,
     photoImage,
+    photoDataUrl,
     inlineImages,
+    inlineImageUrls,
     photoMode,
     showToast,
   ]);
@@ -336,7 +378,7 @@ export function usePosterExport({
   const renderSilentAndCopy = useCallback(
     async (silentInput: PosterInput): Promise<boolean> => {
       try {
-        const fontCatalog = fonts && fonts.length > 0 ? fonts : POSTER_FONTS;
+        const fontCatalog = fonts && fonts.length > 0 ? [...fonts] : [...POSTER_FONTS];
         const baseFont = resolveSlideFont(fontCatalog, prefs.fontId, undefined, 0);
         let readyFont = resolvedFontRef.current;
         if (baseFont.sources?.length) {

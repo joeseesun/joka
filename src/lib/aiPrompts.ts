@@ -28,6 +28,19 @@ export type SingleSlideAction =
 export const MIN_SLIDE_COUNT = 2;
 export const MAX_SLIDE_COUNT = 18;
 export const PRESET_SLIDE_COUNTS = [4, 5, 6, 8] as const;
+export const MAX_QUICK_AI_CHARS = 20000;
+
+/**
+ * Picks the best AI Studio mode for one-key selection/clipboard generation:
+ * short single-line prompts write a carousel from topic; multi-line or long text splits into slides.
+ */
+export function pickQuickAiMode(raw: string): Extract<AiTaskMode, 'writeXhs' | 'splitXhs'> {
+  const clean = raw.trim();
+  if (!clean.includes('\n') && clean.length <= 60) {
+    return 'writeXhs';
+  }
+  return 'splitXhs';
+}
 
 export const AI_STRUCTURE_PRESETS: {
   id: AiStructurePreset;

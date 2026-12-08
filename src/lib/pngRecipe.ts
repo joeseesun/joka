@@ -9,7 +9,10 @@ import type { PosterInput, UserPrefs } from '../core/types';
 export interface EmbeddedPngRecipe {
   v: 1;
   input: PosterInput;
-  prefs: Pick<UserPrefs, 'themeId' | 'fontId' | 'ratioId' | 'typography' | 'author' | 'qrCode'>;
+  prefs: Pick<
+    UserPrefs,
+    'themeId' | 'fontId' | 'ratioId' | 'typography' | 'author' | 'qrCode' | 'slideFontOverrides' | 'slideOverrides'
+  >;
 }
 
 const PNG_SIG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);

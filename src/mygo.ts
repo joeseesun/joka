@@ -101,9 +101,10 @@ export interface CapturedImage {
 /** Delivery is one shortcut press, as the studio receives it. */
 export interface Delivery {
   seq: number;
-  /** "" | "silent" | "ocr" | "basket" */
+  /** "" | "silent" | "ocr" | "basket" | "screenshot" | "ai" */
   mode?: string;
   capture: Capture;
+  fromClipboard?: boolean;
   basketItems?: Capture[];
   ocrPlainText?: string;
   isOcrTable?: boolean;
@@ -146,6 +147,7 @@ export interface FoundLocalServer {
 /** Settings are the Go-side studio preferences persisted in Application Support/Joka/settings.json. */
 export interface Settings {
   shortcut: string;
+  aiShortcut?: string;
   silentShortcut?: string;
   ocrShortcut?: string;
   basketShortcut?: string;

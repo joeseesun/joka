@@ -47,6 +47,8 @@ import { CanvasMultiSelectBar } from './CanvasMultiSelectBar';
 
 interface CanvasElementLayerProps {
   elements: CanvasElement[];
+  slideTotal?: number;
+  hasCopiedElements?: boolean;
   activeTheme: PosterTheme;
   activeFont?: PosterFont;
   fonts?: PosterFont[];
@@ -55,6 +57,8 @@ interface CanvasElementLayerProps {
   logicalWidth: number;
   logicalHeight: number;
   selectedId: string | null;
+  pastedSelectIds?: string[];
+  onPastedSelectHandled?: () => void;
   autoEditId?: string | null;
   onAutoEditHandled?: () => void;
   onSelect: (id: string | null) => void;
@@ -62,6 +66,9 @@ interface CanvasElementLayerProps {
   onBatchUpdateElements?: (patches: Record<string, Partial<CanvasElement>>) => void;
   onBatchDuplicateElements?: (ids: string[]) => string[];
   onBatchDeleteElements?: (ids: string[]) => void;
+  onCopyElements?: (ids: string[]) => void;
+  onPasteElements?: () => string[];
+  onApplyElementsToAllSlides?: (ids: string[]) => void;
   onInsertElement?: (el: CanvasElement) => void;
   onDuplicateElement: (id: string) => string | null | void;
   onDeleteElement: (id: string) => void;
@@ -142,6 +149,8 @@ type CopiedStyleSnapshot = Pick<
 
 export function CanvasElementLayer({
   elements,
+  slideTotal = 1,
+  hasCopiedElements = false,
   activeTheme,
   activeFont,
   fonts = [],
@@ -150,6 +159,8 @@ export function CanvasElementLayer({
   logicalWidth,
   logicalHeight,
   selectedId,
+  pastedSelectIds,
+  onPastedSelectHandled,
   autoEditId,
   onAutoEditHandled,
   onSelect,
@@ -157,6 +168,9 @@ export function CanvasElementLayer({
   onBatchUpdateElements,
   onBatchDuplicateElements,
   onBatchDeleteElements,
+  onCopyElements,
+  onPasteElements,
+  onApplyElementsToAllSlides,
   onInsertElement,
   onDuplicateElement,
   onDeleteElement,
@@ -178,7 +192,7 @@ export function CanvasElementLayer({
   const isComposingRef = useRef(false);
   const elementsRef = useRef(elements);
   elementsRef.current = elements;
-  const copiedElRef = useRef<CanvasElement | null>(null);
+  const pasteEventSeenRef = useRef(false);
   const [copiedStyle, setCopiedStyle] = useState<CopiedStyleSnapshot | null>(null);
   const copiedStyleRef = useRef<CopiedStyleSnapshot | null>(null);
   copiedStyleRef.current = copiedStyle;
@@ -486,33 +500,62 @@ export function CanvasElementLayer({
     return () => document.removeEventListener('pointerdown', onDown, true);
   }, [elMenu]);
 
-  // Cmd+V paste previously copied canvas element when not editing text (and OS clipboard has no image)
   useEffect(() => {
-    if (!onInsertElement) return;
-    const onPasteKey = (e: KeyboardEvent) => {
-      if (editingTextId) return;
-      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'v') {
-        const copied = copiedElRef.current;
-        if (!copied) return;
-        const newId = `el-paste-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
-        const nextEl: CanvasElement = {
-          ...copied,
-          id: newId,
-          x: Math.min(0.92, Number((copied.x + 0.04).toFixed(4))),
-          y: Math.min(0.92, Number((copied.y + 0.04).toFixed(4))),
-        };
-        copiedElRef.current = nextEl;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        onInsertElement(nextEl);
-        onSelect(newId);
+    if (!pastedSelectIds || pastedSelectIds.length === 0) return;
+    if (elements.some((el) => el.id === pastedSelectIds[0])) {
+      onSelect(pastedSelectIds[0]!);
+      setExtraSelectedIds(pastedSelectIds.slice(1));
+      onPastedSelectHandled?.();
+    }
+  }, [elements, onPastedSelectHandled, onSelect, pastedSelectIds]);
+
+  const pasteCopiedAndSelect = () => {
+    if (!onPasteElements) return;
+    const ids = onPasteElements();
+    if (ids.length > 0) {
+      onSelect(ids[0]!);
+      setExtraSelectedIds(ids.slice(1));
+    }
+  };
+
+  // Fallback for Cmd+V when the OS pasteboard is completely empty (so DOM `paste` never fires).
+  // When OS clipboard has an image or text, App.tsx's `paste` listener handles it first.
+  useEffect(() => {
+    if (!hasCopiedElements || !onPasteElements) return;
+    let fallbackTimer: number | null = null;
+    const onNativePaste = () => {
+      pasteEventSeenRef.current = true;
+      if (fallbackTimer !== null) {
+        window.clearTimeout(fallbackTimer);
+        fallbackTimer = null;
       }
     };
-    window.addEventListener('keydown', onPasteKey, true);
-    return () => window.removeEventListener('keydown', onPasteKey, true);
-  }, [editingTextId, onInsertElement, onSelect]);
+    const onPasteKey = (e: KeyboardEvent) => {
+      if (editingTextId) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'v') {
+        pasteEventSeenRef.current = false;
+        if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+        fallbackTimer = window.setTimeout(() => {
+          fallbackTimer = null;
+          if (!pasteEventSeenRef.current) {
+            pasteCopiedAndSelect();
+          }
+        }, 30);
+      }
+    };
+    window.addEventListener('paste', onNativePaste, true);
+    window.addEventListener('keydown', onPasteKey, false);
+    return () => {
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+      window.removeEventListener('paste', onNativePaste, true);
+      window.removeEventListener('keydown', onPasteKey, false);
+    };
+  }, [editingTextId, hasCopiedElements, onPasteElements]);
 
   // Figma-style capture shortcuts (supports single & multi-select, zero collision with studio shortcuts!)
   useEffect(() => {
@@ -593,10 +636,10 @@ export function CanvasElementLayer({
         onSelect(null);
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'c' && cur) {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'c' && activeSelectedIds.length > 0) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        copiedElRef.current = { ...cur };
+        onCopyElements?.(activeSelectedIds);
         return;
       }
       if (onReorderElement && !isMultiSelected && selectedId && (e.key === ']' || e.key === '}')) {
@@ -1076,12 +1119,18 @@ export function CanvasElementLayer({
           {!drag?.moved && (
             <CanvasMultiSelectBar
               count={activeSelectedIds.length}
+              slideTotal={slideTotal}
               leftPct={multiBounds.centerXPct}
               topPct={multiBounds.topPct < 10 ? multiBounds.bottomPct : multiBounds.topPct}
               placeBelow={multiBounds.topPct < 10}
               onAlign={handleMultiAlign}
               onDistribute={handleMultiDistribute}
               onDuplicate={handleMultiDuplicate}
+              onApplyToAllSlides={
+                onApplyElementsToAllSlides
+                  ? () => onApplyElementsToAllSlides(activeSelectedIds)
+                  : undefined
+              }
               onDelete={handleMultiDelete}
             />
           )}
@@ -1668,12 +1717,21 @@ export function CanvasElementLayer({
               target={target}
               xPct={elMenu.xPct}
               yPct={elMenu.yPct}
+              slideTotal={slideTotal}
               hasCopiedStyle={Boolean(copiedStyle)}
+              hasCopiedElements={hasCopiedElements}
               onReorder={onReorderElement ? (op) => onReorderElement(target.id, op) : undefined}
               onAlignCenterX={() => onUpdateElement(target.id, { x: 0.5 })}
               onAlignCenterY={() => onUpdateElement(target.id, { y: 0.5 })}
               onCopyStyle={() => copyStyleOf(target)}
               onPasteStyle={() => pasteStyleTo(target)}
+              onCopyElement={onCopyElements ? () => onCopyElements([target.id]) : undefined}
+              onPasteElements={onPasteElements ? pasteCopiedAndSelect : undefined}
+              onApplyToAllSlides={
+                onApplyElementsToAllSlides
+                  ? () => onApplyElementsToAllSlides([target.id])
+                  : undefined
+              }
               onToggleFlipX={
                 target.kind !== 'text'
                   ? () => onUpdateElement(target.id, { flipX: !target.flipX })

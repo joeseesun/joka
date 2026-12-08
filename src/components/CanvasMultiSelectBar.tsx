@@ -14,29 +14,34 @@ import {
   AlignStartVertical,
   AlignVerticalDistributeCenter,
   Copy,
+  CopyCheck,
   Trash2,
 } from 'lucide-react';
 import type { AlignOp, DistributeOp } from '../core/smartGuides';
 
 interface CanvasMultiSelectBarProps {
   count: number;
+  slideTotal?: number;
   leftPct: number;
   topPct: number;
   placeBelow?: boolean;
   onAlign: (op: AlignOp) => void;
   onDistribute: (op: DistributeOp) => void;
   onDuplicate: () => void;
+  onApplyToAllSlides?: () => void;
   onDelete: () => void;
 }
 
 export function CanvasMultiSelectBar({
   count,
+  slideTotal = 1,
   leftPct,
   topPct,
   placeBelow = false,
   onAlign,
   onDistribute,
   onDuplicate,
+  onApplyToAllSlides,
   onDelete,
 }: CanvasMultiSelectBarProps) {
   return (
@@ -144,6 +149,17 @@ export function CanvasMultiSelectBar({
       >
         <Copy size={11} />
       </button>
+      {slideTotal > 1 && onApplyToAllSlides && (
+        <button
+          type="button"
+          aria-label="复制到所有页"
+          onClick={onApplyToAllSlides}
+          className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded px-1.5 py-0.5 text-[#DDD6FE] transition-colors hover:bg-white/15 hover:text-white"
+        >
+          <CopyCheck size={11} />
+          <span>全页</span>
+        </button>
+      )}
       <button
         type="button"
         aria-label="批量删除"

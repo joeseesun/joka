@@ -311,3 +311,28 @@ func TestStudioFetchCachedFontAndCapturedImageMode(t *testing.T) {
 		t.Fatalf("expected disk cache hit without network call, got fromCache=%v hits=%d", second.FromCache, hits)
 	}
 }
+
+func TestNormalizeSettingsAIShortcutAndConsumeFreshClipboard(t *testing.T) {
+	cfg := normalizeSettings(Settings{})
+	if cfg.Shortcut != DefaultShortcut {
+		t.Fatalf("Shortcut = %q, want %q", cfg.Shortcut, DefaultShortcut)
+	}
+	if cfg.AIShortcut != DefaultAIShortcut {
+		t.Fatalf("AIShortcut = %q, want %q", cfg.AIShortcut, DefaultAIShortcut)
+	}
+
+	s := &Studio{}
+	if !s.consumeFreshClipboard(10) {
+		t.Fatalf("first clipboard changeCount should be fresh")
+	}
+	if s.consumeFreshClipboard(10) {
+		t.Fatalf("repeated clipboard changeCount should not be consumed twice")
+	}
+	if !s.consumeFreshClipboard(11) {
+		t.Fatalf("new clipboard changeCount should be fresh")
+	}
+	s.markClipboardCountConsumed(12)
+	if s.consumeFreshClipboard(12) {
+		t.Fatalf("self-authored clipboard changeCount should be skipped")
+	}
+}

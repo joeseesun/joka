@@ -113,12 +113,12 @@ export function splitTextIntoSlides(
     return [{ index: 0, total: 1, text: rawText, isCover: false }];
   }
 
-  // Manual `===` slide break always splits regardless of carouselMode
-  if (/^\s*={3,}\s*$/m.test(trimmed)) {
-    const chunks = trimmed
+  // Manual `===` slide break always splits regardless of carouselMode (preserving intentionally blank visual slides)
+  if (/^\s*={3,}\s*$/m.test(rawText)) {
+    const chunks = rawText
+      .replace(/\r\n?/g, '\n')
       .split(/^\s*={3,}\s*$/m)
-      .map((c) => c.trim())
-      .filter(Boolean);
+      .map((c) => c.trim());
     if (chunks.length > 1) {
       return chunks.map((text, idx) => ({
         index: idx,
@@ -204,12 +204,10 @@ export function splitTextIntoSlides(
   }));
 }
 
-/** 将多张卡片正文合并为手写 `===` 分隔的长文，确保相册操作与文本框始终双向同步。 */
+/** 将多张卡片正文合并为手写 `===` 分隔的长文，保留纯视觉空页避免删字时误删卡片与偏移页码。 */
 export function serializeSlidesToText(slides: { text: string }[]): string {
-  return slides
-    .map((s) => s.text.trim())
-    .filter(Boolean)
-    .join('\n\n===\n\n');
+  if (slides.length <= 1) return slides[0]?.text ?? '';
+  return slides.map((s) => s.text.trim()).join('\n\n===\n\n');
 }
 
 /** 更新指定页的正文并返回新的完整 Markdown 文本。单页保留首尾换行与空格，避免输入法回车被吞。 */

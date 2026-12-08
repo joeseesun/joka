@@ -884,6 +884,7 @@ export const DEFAULT_PREFS: UserPrefs = {
   showSelectionPill: true,
   recentThemes: [],
   slideFontOverrides: {},
+  slideOverrides: {},
 };
 
 export const SAMPLE_POSTER_INPUT: PosterInput = {

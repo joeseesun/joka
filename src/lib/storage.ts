@@ -7,6 +7,7 @@
 import type {
   AuthorProfile,
   BackgroundMode,
+  CanvasElement,
   CardElevation,
   CardRadiusPreset,
   CardSurfaceStyle,
@@ -20,8 +21,10 @@ import type {
   LatinFontId,
   LightOverlayKind,
   OrderedListStyle,
+  PaddingPreset,
   PaperTextureKind,
   PhotoFilterKind,
+  PhotoMode,
   PosterBackground,
   PosterInput,
   PosterThemeId,
@@ -31,6 +34,8 @@ import type {
   SavedLook,
   SealStyle,
   SlideNumberStyle,
+  SlidePhotoConfig,
+  SlideTypographyOverride,
   UserPrefs,
   VerticalAlign,
 } from '../core/types';
@@ -231,6 +236,9 @@ function sanitizeRecentThemes(raw: unknown): PosterThemeId[] {
   return result;
 }
 
+const VALID_PADDING_PRESETS = new Set<PaddingPreset>(['compact', 'normal', 'airy']);
+const VALID_PHOTO_MODES = new Set<PhotoMode>(['none', 'top', 'polaroid', 'backdrop', 'cinema-sub']);
+
 function sanitizeSlideFontOverrides(raw: unknown): Record<number, string> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const out: Record<number, string> = {};
@@ -241,6 +249,112 @@ function sanitizeSlideFontOverrides(raw: unknown): Record<number, string> {
     }
   }
   return out;
+}
+
+function sanitizeSlideOverrides(raw: unknown): Record<number, SlideTypographyOverride> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<number, SlideTypographyOverride> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const idx = Number(k);
+    if (!Number.isInteger(idx) || idx < 0 || !v || typeof v !== 'object' || Array.isArray(v)) {
+      continue;
+    }
+    const obj = v as Partial<SlideTypographyOverride>;
+    const clean: SlideTypographyOverride = {};
+    if (typeof obj.fontScale === 'number' && Number.isFinite(obj.fontScale)) {
+      clean.fontScale = Math.max(0.75, Math.min(1.45, Number(obj.fontScale.toFixed(2))));
+    }
+    if (typeof obj.lineHeight === 'number' && Number.isFinite(obj.lineHeight)) {
+      clean.lineHeight = Math.max(1.2, Math.min(2.3, Number(obj.lineHeight.toFixed(2))));
+    }
+    if (typeof obj.letterSpacing === 'number' && Number.isFinite(obj.letterSpacing)) {
+      clean.letterSpacing = Math.max(-1, Math.min(6, Number(obj.letterSpacing.toFixed(1))));
+    }
+    if (obj.align === 'theme' || obj.align === 'left' || obj.align === 'center') {
+      clean.align = obj.align;
+    }
+    if (obj.verticalAlign && VALID_VERTICAL_ALIGNS.has(obj.verticalAlign)) {
+      clean.verticalAlign = obj.verticalAlign;
+    }
+    if (obj.paddingPreset && VALID_PADDING_PRESETS.has(obj.paddingPreset)) {
+      clean.paddingPreset = obj.paddingPreset;
+    }
+    if (typeof obj.dropCap === 'boolean') {
+      clean.dropCap = obj.dropCap;
+    }
+    if (obj.textBox === null) {
+      clean.textBox = null;
+    } else if (obj.textBox !== undefined) {
+      const tb = sanitizeTextBox(obj.textBox);
+      if (tb) clean.textBox = tb;
+    }
+    if (obj.inlineImageAspectRatio === null) {
+      clean.inlineImageAspectRatio = null;
+    } else if (
+      typeof obj.inlineImageAspectRatio === 'number' &&
+      Number.isFinite(obj.inlineImageAspectRatio) &&
+      obj.inlineImageAspectRatio >= 0.55 &&
+      obj.inlineImageAspectRatio <= 3.0
+    ) {
+      clean.inlineImageAspectRatio = Number(obj.inlineImageAspectRatio.toFixed(3));
+    }
+    if (obj.imageRowMode === 'adaptive' || obj.imageRowMode === 'equal') {
+      clean.imageRowMode = obj.imageRowMode;
+    }
+    if (Object.keys(clean).length > 0) {
+      out[idx] = clean;
+    }
+  }
+  return out;
+}
+
+function sanitizeSlidePhotos(raw: unknown): Record<number, SlidePhotoConfig> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<number, SlidePhotoConfig> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const idx = Number(k);
+    if (!Number.isInteger(idx) || idx < 0 || !v || typeof v !== 'object' || Array.isArray(v)) {
+      continue;
+    }
+    const obj = v as Partial<SlidePhotoConfig>;
+    if (typeof obj.src !== 'string' || !obj.src.trim()) continue;
+    const mode: PhotoMode =
+      obj.mode && VALID_PHOTO_MODES.has(obj.mode) ? obj.mode : 'top';
+    const clean: SlidePhotoConfig = { src: obj.src.trim(), mode };
+    if (
+      typeof obj.aspectRatio === 'number' &&
+      Number.isFinite(obj.aspectRatio) &&
+      obj.aspectRatio >= 0.55 &&
+      obj.aspectRatio <= 3.0
+    ) {
+      clean.aspectRatio = Number(obj.aspectRatio.toFixed(3));
+    }
+    if (typeof obj.focalX === 'number' && Number.isFinite(obj.focalX)) {
+      clean.focalX = Math.max(0, Math.min(1, Number(obj.focalX.toFixed(3))));
+    }
+    if (typeof obj.focalY === 'number' && Number.isFinite(obj.focalY)) {
+      clean.focalY = Math.max(0, Math.min(1, Number(obj.focalY.toFixed(3))));
+    }
+    if (obj.filter && VALID_PHOTO_FILTERS.has(obj.filter)) {
+      clean.filter = obj.filter;
+    }
+    out[idx] = clean;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function sanitizeCanvasElements(raw: unknown): CanvasElement[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const valid = raw.filter(
+    (item): item is CanvasElement =>
+      Boolean(item) &&
+      typeof item === 'object' &&
+      typeof (item as Partial<CanvasElement>).id === 'string' &&
+      typeof (item as Partial<CanvasElement>).kind === 'string' &&
+      typeof (item as Partial<CanvasElement>).x === 'number' &&
+      typeof (item as Partial<CanvasElement>).y === 'number',
+  );
+  return valid.length > 0 ? valid : undefined;
 }
 
 function sanitizeBackground(
@@ -326,6 +440,7 @@ export function mergePrefs(raw?: Partial<UserPrefs> | null): UserPrefs {
     showSelectionPill: enabled,
     recentThemes: sanitizeRecentThemes(raw.recentThemes),
     slideFontOverrides: sanitizeSlideFontOverrides(raw.slideFontOverrides),
+    slideOverrides: sanitizeSlideOverrides(raw.slideOverrides),
     author: sanitizeAuthor(raw.author),
     qrCode: sanitizeQrCode(raw.qrCode),
     typography: {
@@ -461,6 +576,8 @@ export function mergePrefs(raw?: Partial<UserPrefs> | null): UserPrefs {
 }
 
 function normalizeDraftInput(raw: Record<string, unknown> | undefined): PosterInput {
+  const elements = sanitizeCanvasElements(raw?.elements);
+  const slidePhotos = sanitizeSlidePhotos(raw?.slidePhotos);
   return {
     text: typeof raw?.text === 'string' ? raw.text : '',
     attribution: typeof raw?.attribution === 'string' ? raw.attribution : '',
@@ -469,6 +586,8 @@ function normalizeDraftInput(raw: Record<string, unknown> | undefined): PosterIn
       typeof raw?.sourceUrl === 'string' && raw.sourceUrl
         ? raw.sourceUrl
         : undefined,
+    ...(elements ? { elements } : {}),
+    ...(slidePhotos ? { slidePhotos } : {}),
   };
 }
 

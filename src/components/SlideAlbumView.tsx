@@ -25,8 +25,17 @@ import type {
   ResolvedBackground,
   UserPrefs,
 } from '../core/types';
+import { preloadCanvasElements } from '../core/canvasElements';
+import { resolveCardSurfaceTheme, resolveEffectiveTheme } from '../core/color';
 import { resolveSlideFont } from '../core/fonts';
 import { renderPosterCanvas } from '../core/renderer';
+import {
+  filterElementsForSlide,
+  hasSlideOverride,
+  resolveSlidePhotoAssets,
+  resolveSlidePhotoConfig,
+  resolveSlideTypography,
+} from '../core/slideState';
 
 interface SlideAlbumViewProps {
   slides: PosterSlide[];
@@ -39,7 +48,9 @@ interface SlideAlbumViewProps {
   resolvedBackground: ResolvedBackground | null;
   avatarImage: HTMLImageElement | null;
   photoImage: HTMLImageElement | null;
+  photoDataUrl?: string | null;
   inlineImages?: Record<string, HTMLImageElement | null>;
+  inlineImageUrls?: Record<string, string>;
   qrImage: HTMLImageElement | null;
   photoMode: PhotoMode;
   onSelectSlide: (index: number) => void;
@@ -65,7 +76,9 @@ export function SlideAlbumView({
   resolvedBackground,
   avatarImage,
   photoImage,
+  photoDataUrl,
   inlineImages,
+  inlineImageUrls,
   qrImage,
   photoMode,
   onSelectSlide,
@@ -84,6 +97,16 @@ export function SlideAlbumView({
 
     const renderAll = async () => {
       const next: Record<number, ThumbEntry> = {};
+      if (input.elements && input.elements.length > 0) {
+        const effTheme = resolveCardSurfaceTheme(
+          resolveEffectiveTheme(activeTheme, resolvedBackground),
+          prefs.typography.cardSurface,
+          prefs.typography.accentOverride,
+          prefs.typography.inkOverride,
+        );
+        await preloadCanvasElements(input.elements, effTheme, inlineImages);
+        if (cancelled) return;
+      }
       for (let i = 0; i < slides.length; i++) {
         if (cancelled) return;
         const sl = slides[i]!;
@@ -93,21 +116,43 @@ export function SlideAlbumView({
           prefs.slideFontOverrides,
           i,
         );
+        const slideElements = filterElementsForSlide(input.elements, i, slides.length);
+        const slidePhotoCfg = resolveSlidePhotoConfig(
+          input,
+          i,
+          photoDataUrl ?? null,
+          photoMode,
+        );
+        const slidePhotoAssets = resolveSlidePhotoAssets(
+          slidePhotoCfg,
+          inlineImages,
+          inlineImageUrls,
+          photoImage,
+          photoDataUrl ?? null,
+        );
+        const slideTypo = resolveSlideTypography(
+          prefs.typography,
+          prefs.slideOverrides,
+          i,
+          slides.length,
+          slidePhotoCfg,
+        );
         const res = renderPosterCanvas(
-          { ...input, text: sl.text },
+          { ...input, text: sl.text, elements: slideElements },
           activeTheme,
           slideFont,
           activeRatio,
-          { ...prefs.typography, exportScale: 1 },
+          { ...slideTypo, exportScale: 1 },
           {
             backgroundOverride: resolvedBackground,
             author: prefs.author,
             qrCode: prefs.qrCode,
             qrImage,
             avatarImage,
-            photoImage,
+            photoImage: slidePhotoAssets.photoImage,
             inlineImages,
-            photoMode,
+            photoMode: slidePhotoAssets.photoMode,
+            fonts,
             slideMeta:
               sl.total > 1
                 ? { index: sl.index, total: sl.total, isCover: sl.isCover }
@@ -148,7 +193,9 @@ export function SlideAlbumView({
     resolvedBackground,
     avatarImage,
     photoImage,
+    photoDataUrl,
     inlineImages,
+    inlineImageUrls,
     qrImage,
     photoMode,
   ]);
@@ -176,6 +223,15 @@ export function SlideAlbumView({
           const customFont = customFontId
             ? fonts.find((f) => f.id === customFontId)
             : undefined;
+          const hasCustomLayout = hasSlideOverride(prefs.slideOverrides?.[idx]);
+          const slideElCount = filterElementsForSlide(input.elements, idx, slides.length).length;
+          const slidePhotoCfg = resolveSlidePhotoConfig(
+            input,
+            idx,
+            photoDataUrl ?? null,
+            photoMode,
+          );
+          const hasSlidePhoto = Boolean(slidePhotoCfg && slidePhotoCfg.mode !== 'none');
 
           return (
             <div
@@ -202,6 +258,20 @@ export function SlideAlbumView({
                   {customFont && (
                     <span className="truncate rounded-full bg-[#F5F0FF] px-1.5 py-0.5 text-[10px] font-medium text-[#6D28D9]">
                       {customFont.name}
+                    </span>
+                  )}
+                  {hasCustomLayout && (
+                    <span className="shrink-0 rounded-full bg-[#EFFBFD] px-1.5 py-0.5 text-[10px] font-medium text-[#0E7490]">
+                      独立排版
+                    </span>
+                  )}
+                  {(hasSlidePhoto || slideElCount > 0) && (
+                    <span className="shrink-0 rounded-full bg-[#F5F4FA] px-1.5 py-0.5 text-[10px] font-medium text-[#57506E]">
+                      {hasSlidePhoto && slideElCount > 0
+                        ? `图+${slideElCount}`
+                        : hasSlidePhoto
+                          ? '配图'
+                          : `${slideElCount}元素`}
                     </span>
                   )}
                 </div>

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: depends on the System interface, which darwin.go implements with purego and other.go stubs
- * [OUTPUT]: exports Capture, CapturedImage, Source, System, Grab, ReadClipboardImages, ClipboardChangeCount, ErrPrivate, ErrNoAccess, CleanTitle
- * [POS]: the capture policy of internal/grab. It decides when to read Accessibility, when to send ⌘C for text/HTML/images, and when to read pre-copied clipboard images.
+ * [OUTPUT]: exports Capture, CapturedImage, Source, System, Grab, ReadClipboardContent, ReadClipboardImages, ClipboardChangeCount, ErrPrivate, ErrNoAccess, CleanTitle
+ * [POS]: the capture policy of internal/grab. It decides when to read Accessibility, when to send ⌘C for text/HTML/images, and when to read pre-copied clipboard text/HTML/images.
  *        It holds no platform code, so grab_test.go drives it with a fake System.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -41,6 +41,11 @@ type Capture struct {
 	HTML   string          `json:"html"`             // rich selection from browsers, Mail and Notes; the page turns it into Markdown
 	Images []CapturedImage `json:"images,omitempty"` // clipboard bitmap images or selected Finder image files
 	Source Source          `json:"source"`
+}
+
+// IsEmpty reports whether the capture carries no usable text, HTML, or image payload.
+func (c Capture) IsEmpty() bool {
+	return strings.TrimSpace(c.Text) == "" && strings.TrimSpace(c.HTML) == "" && len(c.Images) == 0
 }
 
 // ErrPrivate means the frontmost app is a password manager. Joka never reads it.
@@ -174,17 +179,28 @@ func Grab(sys System) (Capture, error) {
 	return c, nil
 }
 
-// ReadClipboardImages reads any image currently on the system clipboard without sending ⌘C.
-// Callers use it as a fallback when the user copied an image beforehand and pressed the global
-// shortcut with no active text selection. Returns the images and the pasteboard change count.
-func ReadClipboardImages(sys System) ([]CapturedImage, int) {
+// ReadClipboardContent reads text, HTML, and images currently on the system clipboard
+// without sending ⌘C. Callers use it as a fallback when no selection is active, or for
+// clipboard-driven workflows such as one-key AI card generation.
+func ReadClipboardContent(sys System) (Capture, int) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	defer sys.Begin()()
 
 	count := sys.ChangeCount()
-	_, _, images := sys.ReadClipboard()
-	return images, count
+	text, html, images := sys.ReadClipboard()
+	return Capture{
+		Text:   text,
+		HTML:   html,
+		Images: images,
+	}, count
+}
+
+// ReadClipboardImages reads any image currently on the system clipboard without sending ⌘C.
+// Kept for callers that only care about image payloads.
+func ReadClipboardImages(sys System) ([]CapturedImage, int) {
+	c, count := ReadClipboardContent(sys)
+	return c.Images, count
 }
 
 // ClipboardChangeCount returns the current OS pasteboard change count without reading payloads.

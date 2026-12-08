@@ -5,7 +5,7 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import type { PhotoMode } from '../core/types';
-import { kvGet, kvRemove, kvSet } from './kv';
+import { kvGet, kvRemove, kvSet, kvTrySet } from './kv';
 
 const MEDIA_KEYS = {
   avatar: 'inkcard_media_avatar_v1',
@@ -15,7 +15,7 @@ const MEDIA_KEYS = {
   inlineImages: 'inkcard_media_inline_v1',
 } as const;
 
-const MAX_PERSISTED_INLINE_IMAGES = 12;
+const MAX_PERSISTED_INLINE_IMAGES = 36;
 
 const VALID_PHOTO_MODES = new Set<PhotoMode>([
   'none',
@@ -69,12 +69,17 @@ export function loadInlineImagesMap(): Record<string, string> {
 }
 
 export function saveInlineImagesMap(map: Record<string, string>): void {
-  const entries = Object.entries(map).slice(-MAX_PERSISTED_INLINE_IMAGES);
+  let entries = Object.entries(map).slice(-MAX_PERSISTED_INLINE_IMAGES);
   if (entries.length === 0) {
     kvRemove(MEDIA_KEYS.inlineImages);
     return;
   }
-  kvSet(MEDIA_KEYS.inlineImages, Object.fromEntries(entries));
+  while (entries.length > 0) {
+    if (kvTrySet(MEDIA_KEYS.inlineImages, Object.fromEntries(entries))) {
+      return;
+    }
+    entries = entries.slice(1);
+  }
 }
 
 export function loadHtmlImage(src: string | null): Promise<HTMLImageElement | null> {

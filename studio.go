@@ -34,7 +34,8 @@ import (
 const (
 	NoticeNoAccess    = "no-access"     // Accessibility is not granted
 	NoticePrivate     = "private"       // a password manager is in front
-	NoticeEmpty       = "empty"         // nothing is selected
+	NoticeEmpty       = "empty"         // nothing is selected and no fresh clipboard content
+	NoticeAIEmpty     = "ai-empty"      // neither selection nor clipboard holds text for AI cards
 	NoticeOCREmpty    = "ocr-empty"     // area screenshot contained no recognizable text
 	NoticeOCRNoScreen = "ocr-no-screen" // macOS Screen Recording permission not granted
 	NoticeOCRError    = "ocr-error"     // OCR process returned an error
@@ -42,14 +43,15 @@ const (
 
 // Delivery is one shortcut press, as the studio receives it.
 type Delivery struct {
-	Seq          int            `json:"seq"`
-	Mode         string         `json:"mode,omitempty"` // "" | "silent" | "ocr" | "basket"
-	Capture      grab.Capture   `json:"capture"`
-	BasketItems  []grab.Capture `json:"basketItems,omitempty"`
-	OCRPlainText string         `json:"ocrPlainText,omitempty"`
-	IsOCRTable   bool           `json:"isOcrTable,omitempty"`
-	Notice       string         `json:"notice"`
-	ErrorMessage string         `json:"errorMessage,omitempty"`
+	Seq           int            `json:"seq"`
+	Mode          string         `json:"mode,omitempty"` // "" | "silent" | "ocr" | "basket" | "screenshot" | "ai"
+	Capture       grab.Capture   `json:"capture"`
+	FromClipboard bool           `json:"fromClipboard,omitempty"`
+	BasketItems   []grab.Capture `json:"basketItems,omitempty"`
+	OCRPlainText  string         `json:"ocrPlainText,omitempty"`
+	IsOCRTable    bool           `json:"isOcrTable,omitempty"`
+	Notice        string         `json:"notice"`
+	ErrorMessage  string         `json:"errorMessage,omitempty"`
 }
 
 // BasketItemPreview is a lightweight summary of one collected item in the Multi-Grab Basket.
@@ -133,9 +135,9 @@ type Studio struct {
 	aiStreamMu       sync.Mutex
 	aiStreams        map[string]context.CancelFunc
 	auxShortcuts     []string
-	basket           []basketEntry
-	lastClipImgCount int
-	hasClipImgCount  bool
+	basket        []basketEntry
+	lastClipCount int
+	hasClipCount  bool
 }
 
 type basketEntry struct {
@@ -282,7 +284,7 @@ func (s *Studio) NotifySilentCopied(ok bool) {
 	pulseTraySilentFeedback(ok)
 }
 
-func (s *Studio) registerAuxShortcuts(cfg Settings) {
+func (s *Studio) registerAuxShortcuts(cfg Settings) map[string]error {
 	s.mu.Lock()
 	for _, old := range s.auxShortcuts {
 		mygo.GlobalShortcut.Unregister(old)
@@ -294,24 +296,35 @@ func (s *Studio) registerAuxShortcuts(cfg Settings) {
 		acc string
 		fn  func()
 	}{
+		{cfg.AIShortcut, captureToAiCards},
 		{cfg.SilentShortcut, captureSilentSelection},
 		{cfg.OCRShortcut, captureAreaOCR},
 		{cfg.BasketShortcut, collectSelectionToBasket},
 	}
 	var registered []string
+	errs := map[string]error{}
+	seen := map[string]bool{strings.TrimSpace(cfg.Shortcut): true}
 	for _, p := range pairs {
 		acc := strings.TrimSpace(p.acc)
-		if acc == "" || acc == cfg.Shortcut {
+		if acc == "" {
 			continue
 		}
-		if err := mygo.GlobalShortcut.Register(acc, p.fn); err == nil {
-			registered = append(registered, acc)
+		if seen[acc] {
+			errs[acc] = errors.New("快捷键与其他全局快捷键冲突")
+			continue
 		}
+		if err := mygo.GlobalShortcut.Register(acc, p.fn); err != nil {
+			errs[acc] = err
+			continue
+		}
+		seen[acc] = true
+		registered = append(registered, acc)
 	}
 	s.mu.Lock()
 	s.auxShortcuts = registered
 	s.mu.Unlock()
 	updateTrayAuxShortcuts(cfg)
+	return errs
 }
 
 func (s *Studio) queueDelivery(d Delivery) int {
@@ -435,20 +448,20 @@ func (s *Studio) CopyImage(png []byte) error {
 func (s *Studio) markClipboardCountConsumed(count int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.lastClipImgCount = count
-	s.hasClipImgCount = true
+	s.lastClipCount = count
+	s.hasClipCount = true
 }
 
 // consumeFreshClipboard returns true once per distinct pasteboard changeCount so a
-// freshly copied clipboard image is auto-inserted on shortcut press without repeating stale images.
+// freshly copied clipboard text/HTML/image is auto-imported on shortcut press without repeating stale items.
 func (s *Studio) consumeFreshClipboard(count int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.hasClipImgCount && s.lastClipImgCount == count {
+	if s.hasClipCount && s.lastClipCount == count {
 		return false
 	}
-	s.lastClipImgCount = count
-	s.hasClipImgCount = true
+	s.lastClipCount = count
+	s.hasClipCount = true
 	return true
 }
 
@@ -733,6 +746,20 @@ func (s *Studio) SaveSettings(next Settings) (Settings, error) {
 	if next.Shortcut != prev.Shortcut {
 		if err := s.registerShortcut(next.Shortcut); err != nil {
 			return prev, err
+		}
+	}
+	auxChanged := next.AIShortcut != prev.AIShortcut ||
+		next.SilentShortcut != prev.SilentShortcut ||
+		next.OCRShortcut != prev.OCRShortcut ||
+		next.BasketShortcut != prev.BasketShortcut ||
+		next.Shortcut != prev.Shortcut
+	if auxChanged {
+		errs := s.registerAuxShortcuts(next)
+		if next.AIShortcut != prev.AIShortcut {
+			if err := errs[strings.TrimSpace(next.AIShortcut)]; err != nil {
+				s.registerAuxShortcuts(prev)
+				return prev, err
+			}
 		}
 	}
 	if err := saveSettings(next); err != nil {

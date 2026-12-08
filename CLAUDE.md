@@ -2,7 +2,7 @@
 Go 1.27 + MyGo 0.11（系统 WKWebView/WebView2 + 类型化 IPC，无 cgo）+ purego + React 19 + TypeScript 7 + Vite 8 + Tailwind CSS v4 + Canvas 2D
 
 数据流：
-1. 全局快捷键（主划词 ⌥⌘P / 静默复制 ⌥⇧⌘P / 区域截屏离线 OCR ⌥⇧⌘S / 加入摘录篮 ⌥⌘A）→ goroutine 中 `internal/grab` 抓取选区或调用 Apple Vision OCR 表格重建 → `Studio.deliver` 暂存并发 `captured` 事件 → 页面 `Studio.take` → ClipClassifier 智能路由与海报渲染 → Go 写剪贴板或保存文件。
+1. 全局快捷键（主划词/剪贴板 ⌥⌘P / AI 一键生卡 ⌥⌘G / 静默复制 ⌥⇧⌘P / 区域截屏离线 OCR ⌥⇧⌘S / 加入摘录篮 ⌥⌘A）→ goroutine 中 `internal/grab` 抓取选区（无选区时回退读取剪贴板文字/HTML/图片）或调用 Apple Vision OCR 表格重建 → `Studio.deliver` 暂存并发 `captured` 事件 → 页面 `Studio.take` → ClipClassifier 智能路由、海报渲染或自动打开 AI 创作台执行卡片生成 → Go 写剪贴板或保存文件。
 2. AI 工作流：`AiStudioModal` / `ContentAiBar` → `Studio.AIComplete` → 本机 CLI Agent（`ai_agents.go` 只读空目录无工具调用）或 HTTP 大模型（`ai_llm.go` + `mygo.Secrets` 钥匙串读取 API Key）→ Markdown 卡片组图（`===` 分页）一键应用并备份历史草稿。
 3. 在线更新：`mygo.Updater` 读取 `updates.github` 签名清单，通过 `Studio.CheckUpdate` / `InstallUpdate` / `RelaunchApp` 完成增量或全量验证更新。
 
@@ -16,7 +16,7 @@ src/lib/ - kv 持久化、偏好/草稿/历史快照/配方存储、PNG iTXt 配
 src/components/ - 悬浮预览舞台、Prism Deck 控制面板（ContentTab / ContentAiBar）、灵感画廊、设置中心（settings/，含常驻版本更新日志）与 AI 创作台（ai/）
 src/studio/ - 工作室页面层：App 协调者、无边框可拖拽 StudioHeader、useStudioIntegrations / useStudioKeyboard / usePosterExport / useThemeActions hooks、权限提示与划词 hook
 src/native/ - 页面与 Go 的唯一接缝 bridge.ts
-tests/ - Vitest 单元测试（background / typography / features / shortcuts / aiPrompts / decorCraft / fusion / wave3 / releaseNotes / exportNaming）
+tests/ - Vitest 单元测试（background / typography / features / shortcuts / aiPrompts / decorCraft / fusion / wave3 / releaseNotes / exportNaming / slideIsolation）
 public/fonts/ - 内置 4 款核心开源离线字体 WOFF2（霞鹜文楷/思源宋体/思源黑体常用 8,281 汉字子集 + 得意黑完整体，共约 7.2 MB）
 resources/ - 应用图标 icon.png、macOS Icon Composer 矢量/图层包 AppIcon.icon（编译为 Assets.car）与菜单栏模板图标 tray.png（叠卡卷角剪影）
 site/ - Joka 纯静态官网（https://joka.qiaomu.ai/），包含多端下载入口、SEO/PWA、Umami 统计与 Agent Handoff
@@ -38,7 +38,7 @@ unsplash.go - Unsplash 免费高清图库检索、1080px 下载与官方 downloa
 updater.go - Ed25519 签名后台定时巡检与静默增量更新引擎（startUpdateLoop / GetUpdateStatus / SkipUpdateVersion / CheckUpdate / InstallUpdate / RelaunchApp 与 UpdateProgress / UpdateStateEvent / OpenSettingsEvent 事件）
 ai_test.go - Go 单元测试（Settings 规范化、URL 拼接、OpenAI/Anthropic HTTP mock、各 CLI 输出解析）
 tray.go - 菜单栏图标与菜单（划词、打开工作室、打开导出文件夹、偏好设置、动态更新状态与一键重启更新、辅助功能、退出）
-mygo.config.ts - 应用名、标识符 ai.qiaomu.joka、0.8.1 版本、macOS `LSUIElement: true`（由 main.go 按 DockMode 动态切换 Regular/Accessory）、Ed25519 更新公钥与 GitHub feed、Developer ID 签名与公证配置
+mygo.config.ts - 应用名、标识符 ai.qiaomu.joka、0.8.2 版本、macOS `LSUIElement: true`（由 main.go 按 DockMode 动态切换 Regular/Accessory）、Ed25519 更新公钥与 GitHub feed、Developer ID 签名与公证配置
 CHANGELOG.md - 版本更新日志（供 `mygo build` 写入在线更新 Manifest）
 src/mygo.ts - `mygo generate` 从 studio.go 生成的 TypeScript 客户端，勿手改
 index.html - 页面入口，挂载 src/studio/main.tsx

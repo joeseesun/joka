@@ -84,6 +84,10 @@ interface CanvasDirectOverlayProps {
   photoNaturalRatio?: number;
   inlineImages?: Record<string, HTMLImageElement | null>;
   elements?: CanvasElement[];
+  slideTotal?: number;
+  hasCopiedElements?: boolean;
+  pastedSelectIds?: string[];
+  onPastedSelectHandled?: () => void;
   externalFileDragging?: boolean;
   editingText: boolean;
   onEditingTextChange: (editing: boolean) => void;
@@ -109,6 +113,9 @@ interface CanvasDirectOverlayProps {
   onBatchUpdateElements?: (patches: Record<string, Partial<CanvasElement>>) => void;
   onBatchDuplicateElements?: (ids: string[]) => string[];
   onBatchDeleteElements?: (ids: string[]) => void;
+  onCopyElements?: (ids: string[]) => void;
+  onPasteElements?: () => string[];
+  onApplyElementsToAllSlides?: (ids: string[]) => void;
   onInsertElement?: (el: CanvasElement) => void;
   onDuplicateElement: (id: string) => string | null | void;
   onDuplicateBodyTextToElement?: (opts: {
@@ -262,6 +269,10 @@ export function CanvasDirectOverlay({
   photoNaturalRatio,
   inlineImages,
   elements = [],
+  slideTotal = 1,
+  hasCopiedElements = false,
+  pastedSelectIds,
+  onPastedSelectHandled,
   externalFileDragging = false,
   editingText,
   onEditingTextChange,
@@ -287,6 +298,9 @@ export function CanvasDirectOverlay({
   onBatchUpdateElements,
   onBatchDuplicateElements,
   onBatchDeleteElements,
+  onCopyElements,
+  onPasteElements,
+  onApplyElementsToAllSlides,
   onInsertElement,
   onDuplicateElement,
   onDuplicateBodyTextToElement,
@@ -1691,6 +1705,8 @@ export function CanvasDirectOverlay({
       {!editingText && (
         <CanvasElementLayer
           elements={elements}
+          slideTotal={slideTotal}
+          hasCopiedElements={hasCopiedElements}
           activeTheme={activeTheme}
           activeFont={activeFont}
           fonts={fonts}
@@ -1699,6 +1715,8 @@ export function CanvasDirectOverlay({
           logicalWidth={rects.logicalWidth}
           logicalHeight={rects.logicalHeight}
           selectedId={selectedElementId}
+          pastedSelectIds={pastedSelectIds}
+          onPastedSelectHandled={onPastedSelectHandled}
           autoEditId={autoEditElementId}
           onAutoEditHandled={onAutoEditHandled}
           onSelect={(id) => {
@@ -1712,6 +1730,9 @@ export function CanvasDirectOverlay({
           onBatchUpdateElements={onBatchUpdateElements}
           onBatchDuplicateElements={onBatchDuplicateElements}
           onBatchDeleteElements={onBatchDeleteElements}
+          onCopyElements={onCopyElements}
+          onPasteElements={onPasteElements}
+          onApplyElementsToAllSlides={onApplyElementsToAllSlides}
           onInsertElement={onInsertElement}
           onDuplicateElement={onDuplicateElement}
           onDeleteElement={onDeleteElement}

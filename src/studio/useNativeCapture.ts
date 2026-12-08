@@ -1,6 +1,6 @@
 /**
- * [INPUT]: depends on react, clipClassifier from ../core/clipClassifier, and capture/basket/OCR helpers from ../native/bridge
- * [OUTPUT]: exports useNativeCapture, handling normal capture (with ClipClassifier routing), silent headless copy, offline area OCR (with table fallback), and Multi-Grab Collector Basket stitching
+ * [INPUT]: depends on react, clipClassifier from ../core/clipClassifier, pickQuickAiMode/MAX_QUICK_AI_CHARS from ../lib/aiPrompts, and capture/basket/OCR helpers from ../native/bridge
+ * [OUTPUT]: exports useNativeCapture, handling normal/clipboard capture (with ClipClassifier routing), one-key AI card launch, silent headless copy, offline area OCR (with table fallback), and Multi-Grab Collector Basket stitching
  * [POS]: the studio hook between App.tsx and Go's capture flow. It subscribes only after prefs and drafts load,
  *        so a saved draft never overwrites a fresh capture.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
@@ -11,6 +11,11 @@ import {
   formatClassifiedContent,
 } from '../core/clipClassifier';
 import type { PosterInput } from '../core/types';
+import {
+  MAX_QUICK_AI_CHARS,
+  pickQuickAiMode,
+  type AiTaskMode,
+} from '../lib/aiPrompts';
 import type { ToastMessage } from '../components/ui/Toast';
 import {
   NOTICE_TEXT,
@@ -48,6 +53,12 @@ interface Options {
   onInsertFloatingImageDataUrl?: (dataUrl: string, label?: string) => Promise<string | null>;
   onRemoveFloatingElement?: (id: string) => void;
   onApplyScreenshotSilkCard?: (dataUrl: string) => Promise<void>;
+  onTriggerAiGenerate?: (req: {
+    text: string;
+    mode: Extract<AiTaskMode, 'writeXhs' | 'splitXhs'>;
+    fromClipboard: boolean;
+    truncated: boolean;
+  }) => void;
   onRegisterInlineImageDataUrl: (dataUrl: string) => Promise<string | null>;
   showToast: (
     text: string,
@@ -93,6 +104,7 @@ export function useNativeCapture({
   onInsertFloatingImageDataUrl,
   onRemoveFloatingElement,
   onApplyScreenshotSilkCard,
+  onTriggerAiGenerate,
   onRegisterInlineImageDataUrl,
   showToast,
 }: Options) {
@@ -109,6 +121,7 @@ export function useNativeCapture({
     onInsertFloatingImageDataUrl,
     onRemoveFloatingElement,
     onApplyScreenshotSilkCard,
+    onTriggerAiGenerate,
     onRegisterInlineImageDataUrl,
     showToast,
   });
@@ -123,6 +136,7 @@ export function useNativeCapture({
     onInsertFloatingImageDataUrl,
     onRemoveFloatingElement,
     onApplyScreenshotSilkCard,
+    onTriggerAiGenerate,
     onRegisterInlineImageDataUrl,
     showToast,
   };
@@ -251,6 +265,31 @@ export function useNativeCapture({
     };
 
     return subscribeCaptures((d) => {
+      // Mode AI: Global shortcut (selection or clipboard) -> open AI Studio & auto-generate cards
+      if (d.mode === 'ai') {
+        if (d.notice === 'private') {
+          callbacks.current.showToast(NOTICE_TEXT.private!, 'info');
+          return;
+        }
+        const payload = deliveryToPayload(d);
+        const extracted = payload?.input?.text?.trim() || d.capture.text?.trim() || '';
+        if (!extracted) {
+          const noticeMsg =
+            (d.notice && NOTICE_TEXT[d.notice]) || NOTICE_TEXT['ai-empty']!;
+          callbacks.current.showToast(noticeMsg, 'info');
+          return;
+        }
+        const truncated = extracted.length > MAX_QUICK_AI_CHARS;
+        const safeText = truncated ? extracted.slice(0, MAX_QUICK_AI_CHARS) : extracted;
+        callbacks.current.onTriggerAiGenerate?.({
+          text: safeText,
+          mode: pickQuickAiMode(safeText),
+          fromClipboard: Boolean(d.fromClipboard),
+          truncated,
+        });
+        return;
+      }
+
       // Mode A (#70): Headless Silent Capture-to-Clipboard
       if (d.mode === 'silent') {
         const payload = deliveryToPayload(d);
@@ -627,10 +666,15 @@ export function useNativeCapture({
           return;
         }
 
+        const fromClipboard = Boolean(d.fromClipboard);
         callbacks.current.showToast(
           embeddedCount > 0
-            ? `已用选中的图文生成海报（含 ${embeddedCount} 张插图）`
-            : '已用选中的文字生成海报',
+            ? fromClipboard
+              ? `已用剪贴板图文生成海报（含 ${embeddedCount} 张插图）`
+              : `已用选中的图文生成海报（含 ${embeddedCount} 张插图）`
+            : fromClipboard
+              ? '已用剪贴板文字生成海报'
+              : '已用选中的文字生成海报',
           'success',
         );
       })();

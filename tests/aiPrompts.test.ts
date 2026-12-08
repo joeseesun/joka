@@ -19,6 +19,7 @@ import {
   parseOutlineItems,
   parseStreamingSlides,
   parseXhsCaptionSections,
+  pickQuickAiMode,
   previewSlideBlocks,
   sanitizeAiMarkdown,
   sanitizeSingleSlideMarkdown,
@@ -239,5 +240,15 @@ describe('aiPrompts', () => {
     expect(chunks).toHaveLength(2);
     expect(chunks[0]).toBe('# 封面标题\n副标题');
     expect(chunks[1]).toBe('## 第一页\n正在打字到一半');
+  });
+
+  it('picks writeXhs for short single-line topics and splitXhs for multi-line or long clipboard text', () => {
+    expect(pickQuickAiMode('独立开发者如何做好冷启动')).toBe('writeXhs');
+    expect(pickQuickAiMode('第一段观点\n第二段展开说明')).toBe('splitXhs');
+    expect(
+      pickQuickAiMode(
+        '这是一段超过六十个字的剪贴板长文本内容，用来验证当用户复制了一整段文章或聊天记录时，快捷一键 AI 生卡会自动切换到拆长文多图模式而不是当成短标题处理。',
+      ),
+    ).toBe('splitXhs');
   });
 });

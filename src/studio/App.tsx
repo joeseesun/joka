@@ -7,11 +7,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ExportFormat,
+  PhotoMode,
   PosterFont,
   PosterInput,
   PosterThemeId,
 } from '../core/types';
 import { POSTER_FONTS, resolveSlideFont } from '../core/fonts';
+import {
+  clearSlideOverrideKeys,
+  filterElementsForSlide,
+  hasSlideOverride,
+  resolveSlidePhotoAssets,
+  resolveSlidePhotoConfig,
+  resolveSlideTypography,
+} from '../core/slideState';
 import {
   DEFAULT_TYPOGRAPHY,
   POSTER_THEMES,
@@ -43,6 +52,7 @@ import type { DraftSnapshot } from '../lib/draftHistory';
 import { PosterPreview } from '../components/PosterPreview';
 import { AssetInsertModal, type AssetTabId } from '../components/AssetInsertModal';
 import { useCanvasActions } from './useCanvasActions';
+import { useSlidePhotoActions } from './useSlidePhotoActions';
 import {
   ControlPanel,
   type ControlTabId,
@@ -52,7 +62,7 @@ import {
   SettingsModal,
   type SettingsTabId,
 } from '../components/settings/SettingsModal';
-import { AiStudioModal } from '../components/ai/AiStudioModal';
+import { AiStudioModal, type AiQuickLaunchRequest } from '../components/ai/AiStudioModal';
 import { Toast } from '../components/ui/Toast';
 import { StudioHeader } from './StudioHeader';
 import { useStudioMedia } from './useStudioMedia';
@@ -94,10 +104,12 @@ export default function App() {
   const [settingsTab, setSettingsTab] = useState<SettingsTabId>('ai');
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiModalMode, setAiModalMode] = useState<AiTaskMode>('writeXhs');
+  const [aiQuickLaunch, setAiQuickLaunch] = useState<AiQuickLaunchRequest | null>(null);
   const [slideIndex, setSlideIndex] = useState(0);
   const [albumMode, setAlbumMode] = useState(false);
   const [draggingRatio, setDraggingRatio] = useState(false);
   const [dragElementId, setDragElementId] = useState<string | null>(null);
+  const [pastedSelectIds, setPastedSelectIds] = useState<string[]>([]);
   const [assetModalTab, setAssetModalTab] = useState<AssetTabId | null>(null);
 
   const { toast, showToast, dismissToast, pauseToast, resumeToast } = useToast();
@@ -176,14 +188,13 @@ export default function App() {
     qrImage,
     photoMode,
     photoOpenSignal,
+    triggerPhotoOpenSignal,
     inlineImageUrls,
     inlineImages,
     applyPhotoDataUrl,
     registerInlineImageDataUrl,
     registerInlineImageFile,
     removeInlineImage,
-    promoteInlineImageToPhoto,
-    handleUploadPhoto,
     handleClearPhoto,
     handleChangePhotoMode,
     handleUploadAvatar,
@@ -192,12 +203,60 @@ export default function App() {
     handleClearQrImage,
   } = useStudioMedia(showToast);
 
+  const activeSlideElements = useMemo(
+    () => filterElementsForSlide(input.elements, clampedSlideIndex, slides.length),
+    [input.elements, clampedSlideIndex, slides.length],
+  );
+
+  const activeSlidePhotoConfig = useMemo(
+    () => resolveSlidePhotoConfig(input, clampedSlideIndex, photoDataUrl, photoMode),
+    [input, clampedSlideIndex, photoDataUrl, photoMode],
+  );
+
+  const activeSlidePhotoAssets = useMemo(
+    () =>
+      resolveSlidePhotoAssets(
+        activeSlidePhotoConfig,
+        inlineImages,
+        inlineImageUrls,
+        photoImage,
+        photoDataUrl,
+      ),
+    [activeSlidePhotoConfig, inlineImages, inlineImageUrls, photoImage, photoDataUrl],
+  );
+
+  const activeSlideTypography = useMemo(
+    () =>
+      resolveSlideTypography(
+        prefs.typography,
+        prefs.slideOverrides,
+        clampedSlideIndex,
+        slides.length,
+        activeSlidePhotoConfig,
+      ),
+    [
+      prefs.typography,
+      prefs.slideOverrides,
+      clampedSlideIndex,
+      slides.length,
+      activeSlidePhotoConfig,
+    ],
+  );
+
+  const hasActiveSlideOverride = useMemo(
+    () =>
+      slides.length > 1 &&
+      (hasSlideFontOverride || hasSlideOverride(prefs.slideOverrides?.[clampedSlideIndex])),
+    [slides.length, hasSlideFontOverride, prefs.slideOverrides, clampedSlideIndex],
+  );
+
   const openSettings = useCallback((tab: SettingsTabId = 'ai') => {
     setSettingsTab(tab);
     setSettingsOpen(true);
   }, []);
 
   const openAiStudio = useCallback((mode: AiTaskMode = 'writeXhs') => {
+    setAiQuickLaunch(null);
     setAiModalMode(mode);
     setAiModalOpen(true);
   }, []);
@@ -278,6 +337,14 @@ export default function App() {
     ((dataUrl: string, label?: string) => Promise<string | null>) | null
   >(null);
   const addFloatingFileRef = useRef<((file: File) => void) | null>(null);
+  const uploadSlidePhotoRef = useRef<((file: File, mode?: PhotoMode) => Promise<void>) | null>(
+    null,
+  );
+  const applySlidePhotoDataUrlRef = useRef<
+    ((dataUrl: string, notifyText?: string, mode?: PhotoMode) => Promise<boolean>) | null
+  >(null);
+  const pasteCopiedElementsRef = useRef<(() => string[]) | null>(null);
+  const copiedElementsCountRef = useRef(0);
 
   const capturedImageMode: 'floating' | 'hero' | 'backdrop' =
     nativeSettings.capturedImageMode === 'hero' || nativeSettings.capturedImageMode === 'backdrop'
@@ -303,7 +370,7 @@ export default function App() {
             label: '改为仅作配图',
             onAction: () => {
               setStudioState(() => ({ input: prevInput, prefs: prevPrefs }));
-              void handleUploadPhoto(file);
+              void uploadSlidePhotoRef.current?.(file);
             },
           });
           return;
@@ -313,15 +380,13 @@ export default function App() {
         addFloatingFileRef.current(file);
         return;
       }
-      await handleUploadPhoto(file);
-      if (capturedImageMode === 'backdrop') {
-        handleChangePhotoMode('backdrop');
-      }
+      await uploadSlidePhotoRef.current?.(
+        file,
+        capturedImageMode === 'backdrop' ? 'backdrop' : 'top',
+      );
     },
     [
       capturedImageMode,
-      handleChangePhotoMode,
-      handleUploadPhoto,
       recordDraftSnapshot,
       setStudioState,
       showToast,
@@ -365,11 +430,13 @@ export default function App() {
       if (!silentRenderCopyRef.current) return false;
       return silentRenderCopyRef.current(silentInput);
     },
-    onApplyCapturedPhoto: applyPhotoDataUrl,
+    onApplyCapturedPhoto: async (dataUrl, notifyText) => {
+      if (!applySlidePhotoDataUrlRef.current) return false;
+      return applySlidePhotoDataUrlRef.current(dataUrl, notifyText, 'top');
+    },
     onApplyBackdropPhoto: async (dataUrl) => {
-      const ok = await applyPhotoDataUrl(dataUrl);
-      if (ok) handleChangePhotoMode('backdrop');
-      return ok;
+      if (!applySlidePhotoDataUrlRef.current) return false;
+      return applySlidePhotoDataUrlRef.current(dataUrl, undefined, 'backdrop');
     },
     onInsertFloatingImageDataUrl: async (dataUrl, label) => {
       if (!addFloatingDataUrlRef.current) return null;
@@ -382,22 +449,34 @@ export default function App() {
       }));
     },
     onApplyScreenshotSilkCard: async (dataUrl) => {
-      const ok = await applyPhotoDataUrl(dataUrl);
+      const ok = applySlidePhotoDataUrlRef.current
+        ? await applySlidePhotoDataUrlRef.current(dataUrl, undefined, 'top')
+        : false;
       if (!ok) {
         showToast('读取区域截图失败，请重试', 'error');
         return;
       }
-      handleChangePhotoMode('top');
       try {
         const imgEl = await loadHtmlImage(dataUrl);
         if (imgEl) extractSilkRef.current?.(imgEl);
       } catch {
         // Keep current backdrop if silk extraction fails
       }
-      showToast('已将区域截屏装入互补丝绸样机卡，可直接配文导出', 'success', {
-        label: '切为拍立得',
-        onAction: () => handleChangePhotoMode('polaroid'),
+      showToast('已将区域截屏装入互补丝绸样机卡，可直接配文导出', 'success');
+    },
+    onTriggerAiGenerate: (req) => {
+      setSettingsOpen(false);
+      setLookbookOpen(false);
+      setAssetModalTab(null);
+      setAiModalMode(req.mode);
+      setAiQuickLaunch({
+        id: Date.now(),
+        mode: req.mode,
+        text: req.text,
+        fromClipboard: req.fromClipboard,
+        truncated: req.truncated,
       });
+      setAiModalOpen(true);
     },
     onRegisterInlineImageDataUrl: registerInlineImageDataUrl,
     showToast,
@@ -438,13 +517,15 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [input, ready]);
 
-  // Allow Cmd/Ctrl+V image paste straight onto Studio when not typing in inputs
+  // Allow Cmd/Ctrl+V image paste OR cross-slide canvas element paste straight onto Studio when not typing
   useEffect(() => {
     if (!ready) return;
     const onPaste = (e: ClipboardEvent) => {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea') return;
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
       const imgItem = [...(e.clipboardData?.items ?? [])].find((it) =>
         it.type.startsWith('image/'),
       );
@@ -452,11 +533,33 @@ export default function App() {
       if (file) {
         e.preventDefault();
         void handleImageFileOrRecipe(file);
+        return;
+      }
+      if (
+        !albumMode &&
+        !lookbookOpen &&
+        !settingsOpen &&
+        !aiModalOpen &&
+        assetModalTab === null &&
+        copiedElementsCountRef.current > 0 &&
+        pasteCopiedElementsRef.current
+      ) {
+        e.preventDefault();
+        const ids = pasteCopiedElementsRef.current();
+        if (ids.length > 0) setPastedSelectIds(ids);
       }
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [ready, handleImageFileOrRecipe]);
+  }, [
+    ready,
+    albumMode,
+    lookbookOpen,
+    settingsOpen,
+    aiModalOpen,
+    assetModalTab,
+    handleImageFileOrRecipe,
+  ]);
 
   const {
     canvasRef,
@@ -477,6 +580,8 @@ export default function App() {
     ready,
     input,
     activeSlide,
+    activeSlideElements,
+    activeTypography: activeSlideTypography,
     activeTheme,
     activeFont,
     fonts: allFonts,
@@ -484,10 +589,10 @@ export default function App() {
     prefs,
     resolvedBackground,
     avatarImage,
-    photoImage,
+    photoImage: activeSlidePhotoAssets.photoImage,
     inlineImages,
     qrImage,
-    photoMode,
+    photoMode: activeSlidePhotoAssets.photoMode,
     fastDebounce: draggingRatio,
     skipElementId: dragElementId,
   });
@@ -510,11 +615,21 @@ export default function App() {
 
   // 画廊输入必须身份稳定：每次 App 渲染新建对象会让 8 张缩略图全部重画
   const lookbookInput = useMemo(
-    () => ({ ...input, text: activeSlide.text }),
-    [input, activeSlide.text],
+    () => ({ ...input, text: activeSlide.text, elements: activeSlideElements }),
+    [input, activeSlide.text, activeSlideElements],
   );
 
-  const handleAutoHighlight = () => {
+  const handleAutoHighlight = (slideOnly = false) => {
+    if (slideOnly && slides.length > 1) {
+      const updated = autoHighlightGoldenSentence(activeSlide.text);
+      if (updated === activeSlide.text) {
+        showToast('当前卡片已有 ==高亮== 或暂无合适短句', 'info');
+        return;
+      }
+      handleEditSlideText(clampedSlideIndex, updated);
+      showToast(`已为第 ${clampedSlideIndex + 1} 张智能划出金句`, 'success');
+      return;
+    }
     const updated = autoHighlightGoldenSentence(input.text);
     if (updated === input.text) {
       showToast('正文中已有 ==高亮== 或暂无合适短句', 'info');
@@ -524,7 +639,17 @@ export default function App() {
     showToast('已为你智能划出金句，现在可切换 5 种笔触预览', 'success');
   };
 
-  const handlePolishText = () => {
+  const handlePolishText = (slideOnly = false) => {
+    if (slideOnly && slides.length > 1) {
+      const updated = smartPolishPosterText(activeSlide.text);
+      if (updated === activeSlide.text) {
+        showToast('当前卡片文本排版已很工整，无需润色', 'info');
+        return;
+      }
+      handleEditSlideText(clampedSlideIndex, updated);
+      showToast(`已完成第 ${clampedSlideIndex + 1} 张断行合并、标点规整与金句提取`, 'success');
+      return;
+    }
     const updated = smartPolishPosterText(input.text);
     if (updated === input.text) {
       showToast('当前文本排版已很工整，无需润色', 'info');
@@ -585,16 +710,32 @@ export default function App() {
     qrImage,
     avatarImage,
     photoImage,
+    photoDataUrl,
     inlineImages,
+    inlineImageUrls,
     photoMode,
     showToast,
   });
   silentRenderCopyRef.current = renderSilentAndCopy;
 
+  const restoreLegacyPhoto = useCallback(
+    async (dataUrl: string, mode: PhotoMode) => {
+      const ok = await applyPhotoDataUrl(dataUrl);
+      if (ok && mode !== 'none') {
+        handleChangePhotoMode(mode);
+      }
+      return ok;
+    },
+    [applyPhotoDataUrl, handleChangePhotoMode],
+  );
+
   const {
     handleSelectAllFonts,
     handleSelectSlideFont,
     handleClearSlideFont,
+    handlePatchSlideOverride,
+    handleResetSlideOverrides,
+    handleApplySlideTypographyToAll,
     handleEditSlideText,
     handleDeleteSlide,
     handleMoveSlide,
@@ -603,16 +744,57 @@ export default function App() {
     allFonts,
     slides,
     inputRef,
+    prefsRef,
+    legacyPhotoDataUrl: photoDataUrl,
+    legacyPhotoMode: photoMode,
     setInput,
-    prefs,
     setPrefs,
+    setStudioState,
+    onClearLegacyPhoto: handleClearPhoto,
+    onRestoreLegacyPhoto: async (url, mode) => {
+      await restoreLegacyPhoto(url, mode);
+    },
     setSlideIndex,
     showToast,
   });
 
   const {
+    handleUploadSlidePhoto,
+    handleApplySlidePhotoDataUrl,
+    handleClearSlidePhoto,
     handleDeleteHeroPhoto,
     handleReplaceHeroPhotoFile,
+    handleChangeSlidePhotoMode,
+    handleChangeSlidePhotoAspectRatio,
+    handleChangeSlidePhotoFocal,
+    handleChangeSlidePhotoFilter,
+    handlePromoteInlineImageToSlidePhoto,
+    handleCutoutHeroPhoto,
+    handleSyncPhotoToAllSlides,
+  } = useSlidePhotoActions({
+    inputRef,
+    prefsRef,
+    slides,
+    clampedSlideIndex,
+    activeSlidePhotoConfig,
+    activePhotoDataUrl: activeSlidePhotoAssets.photoDataUrl,
+    activePhotoMode: activeSlidePhotoAssets.photoMode,
+    legacyPhotoDataUrl: photoDataUrl,
+    legacyPhotoMode: photoMode,
+    inlineImageUrls,
+    setInput,
+    setPrefs,
+    onOpenPhotoPanel: triggerPhotoOpenSignal,
+    clearLegacyPhoto: handleClearPhoto,
+    restoreLegacyPhoto,
+    registerInlineImageFile,
+    registerInlineImageDataUrl,
+    showToast,
+  });
+  uploadSlidePhotoRef.current = handleUploadSlidePhoto;
+  applySlidePhotoDataUrlRef.current = handleApplySlidePhotoDataUrl;
+
+  const {
     handleAddSideBySideFromHero,
     handleDeleteInlineImage,
     handleReplaceInlineImageFile,
@@ -630,6 +812,10 @@ export default function App() {
     handleDuplicateBodyTextToElement,
     handleDuplicateHeroToFloating,
     handleDuplicateInlineToFloating,
+    copiedElementsCount,
+    handleCopyElements,
+    handlePasteCopiedElements,
+    handleApplyElementsToAllSlides,
     handleDeleteElement,
     handleReorderElement,
     handleUndoLastDrawing,
@@ -641,37 +827,53 @@ export default function App() {
     handleConvertHeroToFloating,
     handleConvertInlineToFloating,
     handleCutoutElement,
-    handleCutoutHeroPhoto,
     handleCutoutInlineImage,
   } = useCanvasActions({
     inputRef,
     prefsRef,
     slides,
     clampedSlideIndex,
-    photoDataUrl,
-    photoMode,
+    photoDataUrl: activeSlidePhotoAssets.photoDataUrl,
+    photoMode: activeSlidePhotoAssets.photoMode,
+    photoAspectRatio: activeSlideTypography.photoAspectRatio,
     inlineImageUrls,
     setInput,
     setPrefs,
     handleEditSlideText,
-    handleUploadPhoto,
-    handleClearPhoto,
-    handleChangePhotoMode,
-    applyPhotoDataUrl,
+    handleClearSlidePhoto,
+    handleApplySlidePhotoDataUrl,
+    handlePromoteInlineImageToSlidePhoto,
     registerInlineImageFile,
     registerInlineImageDataUrl,
-    promoteInlineImageToPhoto,
     removeInlineImage,
     showToast,
   });
   addFloatingDataUrlRef.current = handleAddFloatingImageDataUrl;
   addFloatingFileRef.current = handleAddFloatingImageFile;
+  pasteCopiedElementsRef.current = handlePasteCopiedElements;
+  copiedElementsCountRef.current = copiedElementsCount;
+
+  const handleChangeFontScaleScoped = useCallback(
+    (scale: number, scope: 'single' | 'all' = slides.length > 1 ? 'single' : 'all') => {
+      if (slides.length > 1 && scope === 'single') {
+        handlePatchSlideOverride(clampedSlideIndex, { fontScale: scale });
+      } else {
+        setPrefs((prev) => ({
+          ...prev,
+          typography: { ...prev.typography, fontScale: scale },
+          slideOverrides: clearSlideOverrideKeys(prev.slideOverrides, ['fontScale']),
+        }));
+      }
+    },
+    [clampedSlideIndex, handlePatchSlideOverride, setPrefs, slides.length],
+  );
 
   const hasCanvasContent = Boolean(
     input.text.trim() ||
       input.attribution.trim() ||
       input.kicker?.trim() ||
       (input.elements && input.elements.length > 0) ||
+      (input.slidePhotos && Object.keys(input.slidePhotos).length > 0) ||
       photoDataUrl,
   );
 
@@ -684,6 +886,7 @@ export default function App() {
         curInput.attribution.trim() ||
         curInput.kicker?.trim() ||
         (curInput.elements && curInput.elements.length > 0) ||
+        (curInput.slidePhotos && Object.keys(curInput.slidePhotos).length > 0) ||
         curPhotoUrl,
     );
     if (!hasAny) {
@@ -696,10 +899,11 @@ export default function App() {
     setStudioState((prev) => ({
       prefs: {
         ...prev.prefs,
+        slideFontOverrides: {},
+        slideOverrides: {},
         typography: {
           ...prev.prefs.typography,
           textBox: undefined,
-          slideFontIds: undefined,
         },
       },
       input: {
@@ -708,6 +912,7 @@ export default function App() {
         kicker: '',
         sourceUrl: undefined,
         elements: [],
+        slidePhotos: undefined,
       },
     }));
     setSlideIndex(0);
@@ -800,6 +1005,20 @@ export default function App() {
       showToast('全局划词快捷键已更新', 'success');
     },
     [nativeSettings, persistNativeSettings, refreshStatus, showToast],
+  );
+
+  const handleSetAiShortcut = useCallback(
+    async (accelerator: string) => {
+      await persistNativeSettings(
+        {
+          ...nativeSettings,
+          aiShortcut: accelerator,
+        },
+        true,
+      );
+      showToast('AI 一键生卡快捷键已更新', 'success');
+    },
+    [nativeSettings, persistNativeSettings, showToast],
   );
 
   const handleRestoreDraft = useCallback(
@@ -914,15 +1133,21 @@ export default function App() {
           albumMode={albumMode}
           slides={slides}
           input={input}
+          activeSlideElements={activeSlideElements}
+          activeTypography={activeSlideTypography}
           prefs={prefs}
           activeTheme={activeTheme}
           activeRatio={activeRatio}
           resolvedBackground={resolvedBackground}
           avatarImage={avatarImage}
-          photoImage={photoImage}
+          photoImage={activeSlidePhotoAssets.photoImage}
+          legacyPhotoImage={photoImage}
+          legacyPhotoDataUrl={photoDataUrl}
+          legacyPhotoMode={photoMode}
           inlineImages={inlineImages}
+          inlineImageUrls={inlineImageUrls}
           qrImage={qrImage}
-          photoMode={photoMode}
+          photoMode={activeSlidePhotoAssets.photoMode}
           onPrevSlide={() => setSlideIndex((i) => Math.max(0, i - 1))}
           onNextSlide={() => setSlideIndex((i) => Math.min(slides.length - 1, i + 1))}
           onSelectSlide={setSlideIndex}
@@ -930,12 +1155,7 @@ export default function App() {
           onSelectAllFonts={handleSelectAllFonts}
           onSelectSlideFont={handleSelectSlideFont}
           onClearSlideFont={handleClearSlideFont}
-          onChangeFontScale={(s) =>
-            setPrefs((prev) => ({
-              ...prev,
-              typography: { ...prev.typography, fontScale: s },
-            }))
-          }
+          onChangeFontScale={handleChangeFontScaleScoped}
           onEditSlideText={handleEditSlideText}
           onDeleteSlide={handleDeleteSlide}
           onMoveSlide={handleMoveSlide}
@@ -954,31 +1174,31 @@ export default function App() {
           exportingAll={exportingAll}
           interactiveRects={interactiveRects}
           activeFont={resolvedFont}
-          onChangePhotoMode={handleChangePhotoMode}
-          onChangePhotoAspectRatio={(ratio) =>
-            setPrefs((prev) => ({
-              ...prev,
-              typography: { ...prev.typography, photoAspectRatio: ratio },
-            }))
-          }
-          onChangeInlineImageAspectRatio={(ratio) =>
-            setPrefs((prev) => ({
-              ...prev,
-              typography: { ...prev.typography, inlineImageAspectRatio: ratio },
-            }))
-          }
-          onChangePhotoFocal={(fx, fy) =>
-            setPrefs((prev) => ({
-              ...prev,
-              typography: { ...prev.typography, photoFocalX: fx, photoFocalY: fy },
-            }))
-          }
-          onChangeImageRowMode={(mode) =>
-            setPrefs((prev) => ({
-              ...prev,
-              typography: { ...prev.typography, imageRowMode: mode },
-            }))
-          }
+          onChangePhotoMode={handleChangeSlidePhotoMode}
+          onChangePhotoAspectRatio={handleChangeSlidePhotoAspectRatio}
+          onChangeInlineImageAspectRatio={(ratio) => {
+            if (slides.length > 1) {
+              handlePatchSlideOverride(clampedSlideIndex, {
+                inlineImageAspectRatio: ratio ?? null,
+              });
+            } else {
+              setPrefs((prev) => ({
+                ...prev,
+                typography: { ...prev.typography, inlineImageAspectRatio: ratio },
+              }));
+            }
+          }}
+          onChangePhotoFocal={handleChangeSlidePhotoFocal}
+          onChangeImageRowMode={(mode) => {
+            if (slides.length > 1) {
+              handlePatchSlideOverride(clampedSlideIndex, { imageRowMode: mode });
+            } else {
+              setPrefs((prev) => ({
+                ...prev,
+                typography: { ...prev.typography, imageRowMode: mode },
+              }));
+            }
+          }}
           onDeleteHeroPhoto={handleDeleteHeroPhoto}
           onReplaceHeroPhotoFile={handleReplaceHeroPhotoFile}
           onAddSideBySideFromHero={handleAddSideBySideFromHero}
@@ -993,6 +1213,12 @@ export default function App() {
           onBatchUpdateElements={handleBatchUpdateElements}
           onBatchDuplicateElements={handleBatchDuplicateElements}
           onBatchDeleteElements={handleBatchDeleteElements}
+          copiedElementsCount={copiedElementsCount}
+          pastedSelectIds={pastedSelectIds}
+          onPastedSelectHandled={() => setPastedSelectIds([])}
+          onCopyElements={handleCopyElements}
+          onPasteElements={handlePasteCopiedElements}
+          onApplyElementsToAllSlides={handleApplyElementsToAllSlides}
           onDuplicateElement={handleDuplicateElement}
           onDuplicateBodyTextToElement={handleDuplicateBodyTextToElement}
           onDuplicateHeroToFloating={handleDuplicateHeroToFloating}
@@ -1009,18 +1235,26 @@ export default function App() {
           onConvertInlineToFloating={handleConvertInlineToFloating}
           onAddFloatingImageFile={handleAddFloatingImageFile}
           onCutoutElement={handleCutoutElement}
-          onChangeTextBox={(next) =>
-            setPrefs((prev) => ({
-              ...prev,
-              typography: { ...prev.typography, textBox: next },
-            }))
-          }
-          onChangeTextAlign={(align) =>
-            setPrefs((prev) => ({
-              ...prev,
-              typography: { ...prev.typography, align },
-            }))
-          }
+          onChangeTextBox={(next) => {
+            if (slides.length > 1) {
+              handlePatchSlideOverride(clampedSlideIndex, { textBox: next ?? null });
+            } else {
+              setPrefs((prev) => ({
+                ...prev,
+                typography: { ...prev.typography, textBox: next },
+              }));
+            }
+          }}
+          onChangeTextAlign={(align) => {
+            if (slides.length > 1) {
+              handlePatchSlideOverride(clampedSlideIndex, { align });
+            } else {
+              setPrefs((prev) => ({
+                ...prev,
+                typography: { ...prev.typography, align },
+              }));
+            }
+          }}
           isPureCanvas={prefs.themeId === 'pure-canvas'}
           hasCanvasContent={hasCanvasContent}
           onClearCanvas={handleClearCanvas}
@@ -1049,15 +1283,29 @@ export default function App() {
           loadingFontId={loadingFontId}
           savedLooks={savedLooks}
           activeLookId={activeLookId}
+          slideIndex={clampedSlideIndex}
+          slideTotal={slides.length}
+          activeSlideText={activeSlide.text}
+          activeSlideFontId={activeFont.id}
+          activeSlideTypography={activeSlideTypography}
+          hasActiveSlideOverride={hasActiveSlideOverride}
           avatarDataUrl={avatarDataUrl}
-          photoDataUrl={photoDataUrl}
+          photoDataUrl={activeSlidePhotoAssets.photoDataUrl}
           qrDataUrl={qrDataUrl}
-          photoMode={photoMode}
+          photoMode={activeSlidePhotoAssets.photoMode}
           photoOpenSignal={photoOpenSignal}
           inlineImageUrls={inlineImageUrls}
           onChangeInput={setInput}
+          onEditSlideText={handleEditSlideText}
           onChangePrefs={setPrefs}
           onSelectFont={handleSelectAllFonts}
+          onSelectSlideFont={handleSelectSlideFont}
+          onPatchSlideOverride={handlePatchSlideOverride}
+          onResetSlideOverrides={handleResetSlideOverrides}
+          onApplySlideTypographyToAll={() =>
+            handleApplySlideTypographyToAll(activeSlideTypography, activeFont.id)
+          }
+          onChangeFontScale={handleChangeFontScaleScoped}
           onImportFont={handleImportFont}
           onDeleteCustomFont={handleDeleteCustomFont}
           onSaveLook={handleSaveLook}
@@ -1068,15 +1316,24 @@ export default function App() {
           onAutoHighlight={handleAutoHighlight}
           onPolishText={handlePolishText}
           onResetCraft={handleResetCraft}
-          onUploadPhoto={handleUploadPhoto}
-          onClearPhoto={handleClearPhoto}
-          onChangePhotoMode={handleChangePhotoMode}
-          onExtractPaletteFromPhoto={() => handleExtractPaletteFromPhoto(photoImage)}
-          onExtractSilkFromPhoto={() => handleExtractSilkFromPhoto(photoImage)}
+          onUploadPhoto={handleUploadSlidePhoto}
+          onClearPhoto={handleClearSlidePhoto}
+          onChangePhotoMode={handleChangeSlidePhotoMode}
+          onChangePhotoAspectRatio={handleChangeSlidePhotoAspectRatio}
+          onChangePhotoFilter={handleChangeSlidePhotoFilter}
+          onSyncPhotoToAllSlides={() => handleSyncPhotoToAllSlides()}
+          onExtractPaletteFromPhoto={() =>
+            handleExtractPaletteFromPhoto(activeSlidePhotoAssets.photoImage)
+          }
+          onExtractSilkFromPhoto={() =>
+            handleExtractSilkFromPhoto(activeSlidePhotoAssets.photoImage)
+          }
           onTriggerAreaOCR={() => void triggerAreaOCR()}
           onTriggerAreaScreenshot={() => void triggerAreaScreenshot()}
           onRegisterInlineImageFile={registerInlineImageFile}
-          onPromoteInlineImageToPhoto={promoteInlineImageToPhoto}
+          onPromoteInlineImageToPhoto={async (ref) => {
+            await handlePromoteInlineImageToSlidePhoto(ref);
+          }}
           onRemoveInlineImage={removeInlineImage}
           onUploadAvatar={handleUploadAvatar}
           onClearAvatar={handleClearAvatar}
@@ -1103,14 +1360,14 @@ export default function App() {
         open={lookbookOpen}
         input={lookbookInput}
         ratio={activeRatio}
-        baseTypography={prefs.typography}
+        baseTypography={activeSlideTypography}
         author={prefs.author}
         qrCode={prefs.qrCode}
         qrImage={qrImage}
         avatarImage={avatarImage}
-        photoImage={photoImage}
+        photoImage={activeSlidePhotoAssets.photoImage}
         inlineImages={inlineImages}
-        photoMode={photoMode}
+        photoMode={activeSlidePhotoAssets.photoMode}
         fonts={allFonts}
         fallbackFont={activeFont}
         onClose={closeLookbook}
@@ -1141,6 +1398,7 @@ export default function App() {
         }}
         nativeStatus={nativeStatus}
         onSetGlobalShortcut={handleSetGlobalShortcut}
+        onSetAiShortcut={handleSetAiShortcut}
         onGrantAccess={async () => {
           await grantAccess();
           refreshStatus();
@@ -1167,6 +1425,7 @@ export default function App() {
       <AiStudioModal
         open={aiModalOpen}
         initialMode={aiModalMode}
+        quickLaunch={aiQuickLaunch}
         currentText={input.text}
         activeProvider={activeEngine.provider}
         engineReady={activeEngine.ready}
@@ -1176,7 +1435,10 @@ export default function App() {
         localServers={localServers}
         keyState={keyState}
         onSelectEngine={(providerId, model) => void handleSelectAiEngine(providerId, model)}
-        onClose={() => setAiModalOpen(false)}
+        onClose={() => {
+          setAiModalOpen(false);
+          setAiQuickLaunch(null);
+        }}
         onOpenAiSettings={() => {
           setAiModalOpen(false);
           openSettings('ai');

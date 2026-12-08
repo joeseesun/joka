@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
+  Feather,
   KeyRound,
   Keyboard,
   RotateCcw,
@@ -36,26 +37,31 @@ interface ShortcutSettingsPanelProps {
   nativeStatus: Status | null;
   onGrantAccess: () => Promise<void>;
   shortcutValue: string;
+  aiShortcut?: string;
   silentShortcut?: string;
   ocrShortcut?: string;
   basketShortcut?: string;
   onSetGlobalShortcut: (accelerator: string) => Promise<void>;
+  onSetAiShortcut?: (accelerator: string) => Promise<void>;
   customShortcuts: ShortcutMap;
   onSaveCustomShortcuts: (next: ShortcutMap) => Promise<void>;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
 const DEFAULT_CAPTURE = 'Alt+CmdOrCtrl+P';
+const DEFAULT_AI_CAPTURE = 'Alt+CmdOrCtrl+G';
 
 export function ShortcutSettingsPanel({
   appInfo,
   nativeStatus,
   onGrantAccess,
   shortcutValue,
+  aiShortcut = DEFAULT_AI_CAPTURE,
   silentShortcut = 'Alt+Shift+CmdOrCtrl+P',
   ocrShortcut = 'Alt+Shift+CmdOrCtrl+S',
   basketShortcut = 'Alt+CmdOrCtrl+A',
   onSetGlobalShortcut,
+  onSetAiShortcut,
   customShortcuts,
   onSaveCustomShortcuts,
   onNotify,
@@ -65,7 +71,7 @@ export function ShortcutSettingsPanel({
   const [studioKeysExpanded, setStudioKeysExpanded] = useState(
     () => Object.keys(customShortcuts).length > 0,
   );
-  const [recordingGlobal, setRecordingGlobal] = useState(false);
+  const [recordingGlobalTarget, setRecordingGlobalTarget] = useState<'capture' | 'ai' | null>(null);
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [recordingAction, setRecordingAction] = useState<StudioActionId | null>(null);
   const [conflictNote, setConflictNote] = useState<{
@@ -77,28 +83,33 @@ export function ShortcutSettingsPanel({
   const activeMap = resolveShortcutMap(customShortcuts);
 
   useEffect(() => {
-    if (!recordingGlobal) return;
+    if (!recordingGlobalTarget) return;
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
       if (e.key === 'Escape') {
-        setRecordingGlobal(false);
+        setRecordingGlobalTarget(null);
         return;
       }
       const accel = acceleratorFromEvent(e);
       if (!accel) {
-        setGlobalError('全局划词快捷键需要至少包含一个修饰键（如 ⌘ / ⌥ / ⌃）');
+        setGlobalError('全局快捷键需要至少包含一个修饰键（如 ⌘ / ⌥ / ⌃）');
         return;
       }
-      setRecordingGlobal(false);
+      const target = recordingGlobalTarget;
+      setRecordingGlobalTarget(null);
       setGlobalError(null);
-      void onSetGlobalShortcut(accel).catch((err) => {
+      const action =
+        target === 'ai' && onSetAiShortcut
+          ? onSetAiShortcut(accel)
+          : onSetGlobalShortcut(accel);
+      void action.catch((err) => {
         setGlobalError(err instanceof Error ? err.message : '注册全局快捷键失败');
       });
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [recordingGlobal, onSetGlobalShortcut]);
+  }, [recordingGlobalTarget, onSetGlobalShortcut, onSetAiShortcut]);
 
   useEffect(() => {
     if (!recordingAction) return;
@@ -270,11 +281,11 @@ export function ShortcutSettingsPanel({
             <div className="flex items-center gap-1.5">
               <Keyboard size={14} className="text-[#7C3AED]" />
               <h4 className="text-[13px] font-bold text-[#181426]">
-                全局划词生成海报快捷键
+                全局划词 / 剪贴板生成海报
               </h4>
             </div>
             <p className="text-[11.5px] text-[#57506E]">
-              在微信、Safari、Notion 或任意 App 选中文字，按下此热键立即唤醒 Joka 排版。
+              在任意 App 选中文字/图片，或先复制内容到剪贴板，按下此热键立即唤醒 Joka 排版。
             </p>
           </div>
 
@@ -284,15 +295,17 @@ export function ShortcutSettingsPanel({
               onClick={() => {
                 setRecordingAction(null);
                 setGlobalError(null);
-                setRecordingGlobal((v) => !v);
+                setRecordingGlobalTarget((v) => (v === 'capture' ? null : 'capture'));
               }}
-              className={`min-w-[116px] rounded-xl border px-3 py-1.5 font-mono text-[12.5px] font-semibold transition ${
-                recordingGlobal
+              className={`min-w-[116px] rounded-xl border px-3 py-1.5 font-mono text-[12.5px] font-semibold transition-colors ${
+                recordingGlobalTarget === 'capture'
                   ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
                   : 'border-[#DFD5FA] bg-white text-[#181426] hover:border-[#7C3AED]'
               }`}
             >
-              {recordingGlobal ? '请按下新组合…' : prettyShortcut(activeShortcut)}
+              {recordingGlobalTarget === 'capture'
+                ? '请按下新组合…'
+                : prettyShortcut(activeShortcut)}
             </button>
             {activeShortcut !== DEFAULT_CAPTURE && (
               <button
@@ -301,6 +314,57 @@ export function ShortcutSettingsPanel({
                   setGlobalError(null);
                   void onSetGlobalShortcut(DEFAULT_CAPTURE)
                     .then(() => onNotify('已恢复默认划词快捷键 ⌥⌘P', 'info'))
+                    .catch((e) =>
+                      setGlobalError(e instanceof Error ? e.message : '恢复失败'),
+                    );
+                }}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E6E3F0] bg-white px-2.5 text-[11px] font-medium text-[#57506E] hover:text-[#181426]"
+              >
+                <RotateCcw size={11} />
+                <span>恢复默认</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6E3F0] pt-3">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5">
+              <Feather size={14} className="text-[#7C3AED]" />
+              <h4 className="text-[13px] font-bold text-[#181426]">
+                全局 AI 一键生成卡片
+              </h4>
+            </div>
+            <p className="text-[11.5px] text-[#57506E]">
+              自动读取选区或剪贴板文字，填入 AI 创作输入框并立即执行卡片生成（长文自动拆多图）。
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setRecordingAction(null);
+                setGlobalError(null);
+                setRecordingGlobalTarget((v) => (v === 'ai' ? null : 'ai'));
+              }}
+              className={`min-w-[116px] rounded-xl border px-3 py-1.5 font-mono text-[12.5px] font-semibold transition-colors ${
+                recordingGlobalTarget === 'ai'
+                  ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
+                  : 'border-[#DFD5FA] bg-white text-[#181426] hover:border-[#7C3AED]'
+              }`}
+            >
+              {recordingGlobalTarget === 'ai'
+                ? '请按下新组合…'
+                : prettyShortcut(aiShortcut || DEFAULT_AI_CAPTURE)}
+            </button>
+            {(aiShortcut || DEFAULT_AI_CAPTURE) !== DEFAULT_AI_CAPTURE && onSetAiShortcut && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGlobalError(null);
+                  void onSetAiShortcut(DEFAULT_AI_CAPTURE)
+                    .then(() => onNotify('已恢复默认 AI 生成快捷键 ⌥⌘G', 'info'))
                     .catch((e) =>
                       setGlobalError(e instanceof Error ? e.message : '恢复失败'),
                     );
@@ -419,7 +483,7 @@ export function ShortcutSettingsPanel({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setRecordingGlobal(false);
+                                  setRecordingGlobalTarget(null);
                                   setRecordingAction(isRec ? null : def.id);
                                 }}
                                 className={`min-w-[82px] rounded-lg border px-2.5 py-1 font-mono text-[11.5px] font-semibold transition-colors ${

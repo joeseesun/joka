@@ -93,9 +93,9 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchItem[] = [
     id: 'global-shortcuts',
     tab: 'shortcuts',
     tabLabel: '快捷键与权限',
-    title: '全局划词 / 静默 / OCR / 摘录篮快捷键',
-    desc: '自定义全局唤醒热键，在任意 App 选中即出图',
-    keywords: ['快捷键', '热键', '划词', '静默', '摘录篮', 'shortcut', 'hotkey'],
+    title: '全局划词 / 剪贴板 / AI 生卡 / OCR 快捷键',
+    desc: '自定义全局唤醒与 AI 一键生卡热键，支持选区与剪贴板内容',
+    keywords: ['快捷键', '热键', '划词', '剪贴板', 'ai', '生卡', '静默', '摘录篮', 'shortcut', 'hotkey'],
   },
   {
     id: 'studio-shortcuts',

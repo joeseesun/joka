@@ -10,6 +10,7 @@ features.test.ts: 双语块、行内代码与提示块、连续全角标点挤�
 fusion.test.ts: Wave 1 + Wave 2 全部 11 项核心融合能力的单元测试（语法高亮与 Diff、GFM 表格、4 种隐私打码与离线脱敏、贴纸徽章、丝绸流场与互补色派生、ClipClassifier 智能路由、零断行长图切片、Visual DNA 西文配对与配方往返）
 releaseNotes.test.ts: 更新日志 Markdown 解析、语义化版本号对比与下载字节数格式化单元测试
 shortcuts.test.ts: 快捷键组合归一化、MyGo 加速器格式化、冲突检测与展示文案单元测试
+slideIsolation.test.ts: 多图单页隔离核心逻辑单元测试（元素按 slideIndex 过滤与层内重排、单页顶图/底图隔离、单页排版与文本框覆盖、纯视觉空页保留、删页/移页原子索引重映射与偏好清洗）
 typography.test.ts: Markdown 解析、盘古之白、避头尾禁则、防孤字、竖排与 32 套主题/精选/氛围目录不变式单元测试
 wave3.test.ts: Wave 3 开源融合 Top 5 纯逻辑单元测试（Mermaid 流程图解析与块发射、PNG iTXt 配方自还原与防重复替换、Atkinson/Floyd/Risograph 像素抖动量化、手绘与滤镜配方码往返）
 

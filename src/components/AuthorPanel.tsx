@@ -5,7 +5,7 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ImagePlus, Layers, Palette, Stamp, Trash2, User } from 'lucide-react';
+import { Camera, CopyCheck, ImagePlus, Layers, Palette, Stamp, Trash2, User } from 'lucide-react';
 import type {
   AuthorProfile,
   PhotoFilterKind,
@@ -40,6 +40,8 @@ interface AuthorPanelProps {
   typography: PosterTypography;
   author: AuthorProfile;
   qrCode: QrCodeConfig;
+  slideIndex?: number;
+  slideTotal?: number;
   avatarDataUrl: string | null;
   photoDataUrl: string | null;
   qrDataUrl: string | null;
@@ -55,6 +57,9 @@ interface AuthorPanelProps {
   onUploadPhoto: (file: File) => Promise<void>;
   onClearPhoto: () => Promise<void>;
   onChangePhotoMode: (mode: PhotoMode) => void;
+  onChangePhotoAspectRatio?: (ratio: number | undefined) => void;
+  onChangePhotoFilter?: (filter: PhotoFilterKind) => void;
+  onSyncPhotoToAllSlides?: () => void;
   onExtractPaletteFromPhoto: () => void;
   onExtractSilkFromPhoto?: () => void;
   onTriggerAreaScreenshot?: () => void;
@@ -72,6 +77,8 @@ export function AuthorPanel({
   typography,
   author,
   qrCode,
+  slideIndex = 0,
+  slideTotal = 1,
   avatarDataUrl,
   photoDataUrl,
   qrDataUrl,
@@ -84,6 +91,9 @@ export function AuthorPanel({
   onUploadPhoto,
   onClearPhoto,
   onChangePhotoMode,
+  onChangePhotoAspectRatio,
+  onChangePhotoFilter,
+  onSyncPhotoToAllSlides,
   onExtractPaletteFromPhoto,
   onExtractSilkFromPhoto,
   onTriggerAreaScreenshot,
@@ -102,12 +112,14 @@ export function AuthorPanel({
     }
   }, [photoOpenSignal]);
 
-  const photoStatus =
+  const basePhotoStatus =
     photoDataUrl && photoMode !== 'none'
       ? PHOTO_MODES.find((m) => m.id === photoMode)?.label ?? '已配图'
       : photoDataUrl
         ? '已上传'
         : '可选';
+  const photoStatus =
+    slideTotal > 1 ? `仅第 ${slideIndex + 1} 张 · ${basePhotoStatus}` : basePhotoStatus;
 
   const brandStatusParts: string[] = [];
   if (typography.showAttribution) brandStatusParts.push('出处');
@@ -173,6 +185,16 @@ export function AuthorPanel({
                 >
                   更换配图
                 </button>
+                {slideTotal > 1 && onSyncPhotoToAllSlides && (
+                  <button
+                    type="button"
+                    onClick={onSyncPhotoToAllSlides}
+                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#E6E3F0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#57506E] hover:border-[#C4B5FD] hover:text-[#6D28D9]"
+                  >
+                    <CopyCheck size={11} />
+                    <span>同步到全部</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onExtractPaletteFromPhoto}
@@ -247,7 +269,13 @@ export function AuthorPanel({
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => onChangeTypography('photoAspectRatio', opt.ratio)}
+                        onClick={() => {
+                          if (onChangePhotoAspectRatio) {
+                            onChangePhotoAspectRatio(opt.ratio);
+                          } else {
+                            onChangeTypography('photoAspectRatio', opt.ratio);
+                          }
+                        }}
                         className={`whitespace-nowrap rounded-lg border py-1 text-[10px] font-medium transition ${
                           active
                             ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'
@@ -273,7 +301,13 @@ export function AuthorPanel({
                     <button
                       key={flt.id}
                       type="button"
-                      onClick={() => onChangeTypography('photoFilter', flt.id)}
+                      onClick={() => {
+                        if (onChangePhotoFilter) {
+                          onChangePhotoFilter(flt.id);
+                        } else {
+                          onChangeTypography('photoFilter', flt.id);
+                        }
+                      }}
                       className={`whitespace-nowrap rounded-lg border py-1 text-[10px] font-medium transition ${
                         active
                           ? 'border-[#7C3AED] bg-[#F5F0FF] text-[#6D28D9]'

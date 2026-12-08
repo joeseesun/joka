@@ -21,6 +21,7 @@ import (
 // DefaultShortcut is Joka's global capture accelerator (⌥⌘P on macOS).
 const (
 	DefaultShortcut       = "Alt+CmdOrCtrl+P"
+	DefaultAIShortcut     = "Alt+CmdOrCtrl+G"
 	DefaultSilentShortcut = "Alt+Shift+CmdOrCtrl+P"
 	DefaultOCRShortcut    = "Alt+Shift+CmdOrCtrl+S"
 	DefaultBasketShortcut = "Alt+CmdOrCtrl+A"
@@ -56,6 +57,7 @@ type AIProviderConfig struct {
 // Settings are the Go-side studio preferences persisted in Application Support/Joka/settings.json.
 type Settings struct {
 	Shortcut           string                      `json:"shortcut"`
+	AIShortcut         string                      `json:"aiShortcut,omitempty"`
 	SilentShortcut     string                      `json:"silentShortcut,omitempty"`
 	OCRShortcut        string                      `json:"ocrShortcut,omitempty"`
 	BasketShortcut     string                      `json:"basketShortcut,omitempty"`
@@ -86,6 +88,7 @@ func boolPtr(v bool) *bool {
 func defaultSettings() Settings {
 	return Settings{
 		Shortcut:           DefaultShortcut,
+		AIShortcut:         DefaultAIShortcut,
 		SilentShortcut:     DefaultSilentShortcut,
 		OCRShortcut:        DefaultOCRShortcut,
 		BasketShortcut:     DefaultBasketShortcut,
@@ -141,6 +144,9 @@ func settingsPath() string {
 func normalizeSettings(s Settings) Settings {
 	if strings.TrimSpace(s.Shortcut) == "" {
 		s.Shortcut = DefaultShortcut
+	}
+	if strings.TrimSpace(s.AIShortcut) == "" {
+		s.AIShortcut = DefaultAIShortcut
 	}
 	if strings.TrimSpace(s.SilentShortcut) == "" {
 		s.SilentShortcut = DefaultSilentShortcut

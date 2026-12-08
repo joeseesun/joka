@@ -2,7 +2,8 @@
 > L2 | Parent: ../../CLAUDE.md
 
 Member list
-types.ts: 定义海报、光影叠层、高亮笔触、个人印章署名（含 customDate）、底部二维码、多图分页、配图与配方（含近期版式、单页字体覆盖）契约；网络字体可有多个独立来源
+types.ts: 定义海报、光影叠层、高亮笔触、个人印章署名（含 customDate）、底部二维码、多图分页、单页配图与排版覆盖（SlidePhotoConfig / SlideTypographyOverride）、配图与配方契约；网络字体可有多个独立来源
+slideState.ts: 多图单页隔离状态纯函数引擎（按 slideIndex 过滤/标记/层内重排自由元素、单页顶图/底图与旧版图解析、单页排版覆盖合并与删页/移页索引重映射）
 dateFormat.ts: 本地日历日期解析与 YYYY-MM-DD 格式化器（防 UTC 时区偏移）
 aspectSnap.ts: 配图宽高比预设（21:9/16:9/3:2/4:3/1:1/3:4）、限幅、磁吸吸附及 2–4 张多图自适应宽度分割（Google Photos Justified 算法）纯函数
 assetPack.ts: 移植自 qiaomu-cover-design 的离线 3,100+ 商用免费素材库（1,200+ Fluent Emoji MIT 贴纸与 1,900+ Lucide ISC 线性图标 + 中英文搜索）
@@ -30,7 +31,7 @@ typography.ts: 纯函数中英混排引擎，支持显式单换行保留、粗�
 themes.ts: 定义画布比例、自定义比例解析器（resolvePosterRatio / CUSTOM_RATIO_PRESETS）、8 款精选主推 ID、33 款主题目录（含纯净无框画布 pure-canvas、大刊封面/包豪斯/酸性刊物/灵感小票/黑金典藏/苹果发布会）、默认署名/二维码及背景解析器
 lookbookGenerator.ts: 灵感画廊智能美学组合生成器，按明暗与主题气质动态混搭主题、底板、字体与光影肌理（支持换一批防重）
 qrcode.ts: 基于 uqr 的零外网二维码矩阵编码、URL 追踪参数清洗、字节可读性评估与随主题明暗自适应 Canvas 2D 圆角码绘制器
-paginator.ts: 支持手动 === 分页符与按画布比例智能拆页的多图组图分页引擎（含封面卡、防孤立标题及相册增删改移动纯函数）
+paginator.ts: 支持手动 === 分页符（保留纯视觉空页）与按画布比例智能拆页的多图组图分页引擎（含封面卡、防孤立标题及相册增删改移动纯函数）
 imagePalette.ts: 纯像素色彩量化与配图主色/辅助色/强调色提取引擎
 goldenSentence.ts: 启发式金句提取器与点句切换 ==高亮== 工具
 smartPolish.ts: 一键智能排版引擎，执行 PDF 硬断行合并、URL/代码外中文标点与弯引号/括号规整、短标题提升与金句高光提取

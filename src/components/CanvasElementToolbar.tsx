@@ -17,7 +17,9 @@ import {
   ArrowUpToLine,
   Bold,
   ChevronDown,
+  ClipboardPaste,
   Copy,
+  CopyCheck,
   FlipHorizontal2,
   Italic,
   Layers,
@@ -471,12 +473,17 @@ interface CanvasElementContextMenuProps {
   target: CanvasElement;
   xPct: number;
   yPct: number;
+  slideTotal?: number;
   hasCopiedStyle?: boolean;
+  hasCopiedElements?: boolean;
   onReorder?: (op: LayerReorderOp) => void;
   onAlignCenterX?: () => void;
   onAlignCenterY?: () => void;
   onCopyStyle?: () => void;
   onPasteStyle?: () => void;
+  onCopyElement?: () => void;
+  onPasteElements?: () => void;
+  onApplyToAllSlides?: () => void;
   onToggleFlipX?: () => void;
   onToggleLock?: () => void;
   onToggleLayer: () => void;
@@ -489,12 +496,17 @@ export function CanvasElementContextMenu({
   target,
   xPct,
   yPct,
+  slideTotal = 1,
   hasCopiedStyle = false,
+  hasCopiedElements = false,
   onReorder,
   onAlignCenterX,
   onAlignCenterY,
   onCopyStyle,
   onPasteStyle,
+  onCopyElement,
+  onPasteElements,
+  onApplyToAllSlides,
   onToggleFlipX,
   onToggleLock,
   onToggleLayer,
@@ -677,6 +689,54 @@ export function CanvasElementContextMenu({
             <span>锁定图层</span>
           </span>
           <span className="font-mono text-[10px] text-white/45">⌘L</span>
+        </button>
+      )}
+      {onCopyElement && (
+        <button
+          type="button"
+          onClick={() => {
+            onCopyElement();
+            onClose();
+          }}
+          className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Copy size={12} />
+            <span>复制元素</span>
+          </span>
+          <span className="font-mono text-[10px] text-white/45">⌘C</span>
+        </button>
+      )}
+      {hasCopiedElements && onPasteElements && (
+        <button
+          type="button"
+          onClick={() => {
+            onPasteElements();
+            onClose();
+          }}
+          className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[#DDD6FE] hover:bg-white/10"
+        >
+          <span className="inline-flex items-center gap-2">
+            <ClipboardPaste size={12} />
+            <span>粘贴到当前页</span>
+          </span>
+          <span className="font-mono text-[10px] text-white/45">⌘V</span>
+        </button>
+      )}
+      {slideTotal > 1 && onApplyToAllSlides && (
+        <button
+          type="button"
+          onClick={() => {
+            onApplyToAllSlides();
+            onClose();
+          }}
+          className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[#DDD6FE] hover:bg-white/10"
+        >
+          <span className="inline-flex items-center gap-2">
+            <CopyCheck size={12} />
+            <span>复制到所有页</span>
+          </span>
+          <span className="font-mono text-[10px] text-white/45">{slideTotal} 张</span>
         </button>
       )}
       <button

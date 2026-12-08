@@ -1,12 +1,12 @@
 /**
- * [INPUT]: depends on react, applyLocalCutoutToDataUrl from ../core/cutout, clampAspectRatio from ../core/aspectSnap, inlineImageOps from ../core/inlineImageOps, loadHtmlImage from ../lib/mediaStorage, CanvasElement/PhotoMode/PosterInput/PosterSlide/UserPrefs from ../core/types, ToastMessage from ../components/ui/Toast
- * [OUTPUT]: exports useCanvasActions hook bundling undoable hero/inline image deletion, side-by-side conversion, reordering, row-to-stack splitting, Word-style floating image conversion/upload/cutout, Unsplash photo insertion, and freeform canvas element CRUD
- * [POS]: direct-manipulation canvas action coordinator inside src/studio/, extracted to keep App.tsx focused
+ * [INPUT]: depends on react, applyLocalCutoutToDataUrl from ../core/cutout, clampAspectRatio from ../core/aspectSnap, inlineImageOps from ../core/inlineImageOps, filterElementsForSlide/patchSlideOverride/reorderSlideCanvasElement/stampElementSlide from ../core/slideState, loadHtmlImage from ../lib/mediaStorage, CanvasElement/PhotoMode/PosterInput/PosterSlide/UserPrefs from ../core/types, ToastMessage from ../components/ui/Toast
+ * [OUTPUT]: exports useCanvasActions hook bundling per-slide inline image ops, side-by-side conversion, floating image upload/conversion/cutout, Unsplash photo insertion, and slide-scoped freeform canvas element CRUD
+ * [POS]: direct-manipulation canvas action coordinator inside src/studio/, guaranteeing every element and text-clear action stays scoped to the active slide
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
-import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { useCallback, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { clampAspectRatio } from '../core/aspectSnap';
-import { reorderCanvasElement, type LayerReorderOp } from '../core/canvasElements';
+import type { LayerReorderOp } from '../core/canvasElements';
 import { applyLocalCutoutToDataUrl } from '../core/cutout';
 import {
   insertSideBySideImageInText,
@@ -15,6 +15,14 @@ import {
   splitImageRowToStackInText,
   swapInlineImagesInText,
 } from '../core/inlineImageOps';
+import {
+  cloneElementsForSlide,
+  cloneElementsToAllSlides,
+  filterElementsForSlide,
+  patchSlideOverride,
+  reorderSlideCanvasElement,
+  stampElementSlide,
+} from '../core/slideState';
 import type {
   CanvasElement,
   PhotoMode,
@@ -48,17 +56,20 @@ interface UseCanvasActionsOptions {
   clampedSlideIndex: number;
   photoDataUrl: string | null;
   photoMode: PhotoMode;
+  photoAspectRatio?: number;
   inlineImageUrls: Record<string, string>;
   setInput: Dispatch<SetStateAction<PosterInput>>;
   setPrefs: Dispatch<SetStateAction<UserPrefs>>;
   handleEditSlideText: (slideIndex: number, nextText: string) => void;
-  handleUploadPhoto: (file: File) => Promise<void>;
-  handleClearPhoto: () => Promise<void>;
-  handleChangePhotoMode: (mode: PhotoMode) => void;
-  applyPhotoDataUrl: (dataUrl: string, notifyText?: string) => Promise<boolean>;
+  handleClearSlidePhoto: () => Promise<void>;
+  handleApplySlidePhotoDataUrl: (
+    dataUrl: string,
+    notifyText?: string,
+    preferredMode?: PhotoMode,
+  ) => Promise<boolean>;
+  handlePromoteInlineImageToSlidePhoto: (ref: string) => Promise<boolean>;
   registerInlineImageFile: (file: File) => Promise<string | null>;
   registerInlineImageDataUrl: (dataUrl: string) => Promise<string | null>;
-  promoteInlineImageToPhoto: (ref: string) => Promise<void | boolean>;
   removeInlineImage: (ref: string) => void;
   showToast: (
     text: string,
@@ -74,92 +85,40 @@ export function useCanvasActions({
   clampedSlideIndex,
   photoDataUrl,
   photoMode,
+  photoAspectRatio,
   inlineImageUrls,
   setInput,
   setPrefs,
   handleEditSlideText,
-  handleUploadPhoto,
-  handleClearPhoto,
-  handleChangePhotoMode,
-  applyPhotoDataUrl,
+  handleClearSlidePhoto,
+  handleApplySlidePhotoDataUrl,
+  handlePromoteInlineImageToSlidePhoto,
   registerInlineImageFile,
   registerInlineImageDataUrl,
-  promoteInlineImageToPhoto,
   removeInlineImage,
   showToast,
 }: UseCanvasActionsOptions) {
+  const slideTotal = slides.length;
+  const copiedClipboardRef = useRef<{
+    elements: CanvasElement[];
+    sourceSlideIndex: number;
+    sameSlidePasteCount: number;
+  } | null>(null);
+  const [copiedElementsCount, setCopiedElementsCount] = useState(0);
+
   const getActiveSlideText = useCallback(
     () => slides[clampedSlideIndex]?.text ?? inputRef.current.text,
     [clampedSlideIndex, inputRef, slides],
   );
 
-  // 1. Delete Hero Photo with 1-click Undo Toast (Notion/Linear forgiving UX)
-  const handleDeleteHeroPhoto = useCallback(() => {
-    const prevUrl = photoDataUrl;
-    const prevMode = photoMode;
-    const prevAspect = prefsRef.current.typography.photoAspectRatio;
-    const prevFx = prefsRef.current.typography.photoFocalX;
-    const prevFy = prefsRef.current.typography.photoFocalY;
-    void handleClearPhoto();
-    setPrefs((prev) => ({
-      ...prev,
-      typography: {
-        ...prev.typography,
-        photoAspectRatio: undefined,
-        photoFocalX: 0.5,
-        photoFocalY: 0.5,
-      },
-    }));
-    if (prevUrl) {
-      showToast('已移除海报配图', 'info', {
-        label: '撤销',
-        onAction: () => {
-          void applyPhotoDataUrl(prevUrl).then((ok) => {
-            if (!ok) return;
-            handleChangePhotoMode(prevMode === 'none' ? 'top' : prevMode);
-            setPrefs((prev) => ({
-              ...prev,
-              typography: {
-                ...prev.typography,
-                photoAspectRatio: prevAspect,
-                photoFocalX: prevFx ?? 0.5,
-                photoFocalY: prevFy ?? 0.5,
-              },
-            }));
-          });
-        },
-      });
-    }
-  }, [
-    applyPhotoDataUrl,
-    handleChangePhotoMode,
-    handleClearPhoto,
-    photoDataUrl,
-    photoMode,
-    prefsRef,
-    setPrefs,
-    showToast,
-  ]);
-
-  // 2. Replace Hero Photo (inherits current mode, aspect ratio, filter; resets focal to center)
-  const handleReplaceHeroPhotoFile = useCallback(
-    (file: File) => {
-      setPrefs((prev) => ({
-        ...prev,
-        typography: { ...prev.typography, photoFocalX: 0.5, photoFocalY: 0.5 },
-      }));
-      void handleUploadPhoto(file);
-    },
-    [handleUploadPhoto, setPrefs],
-  );
-
-  // 3. Convert Hero Photo + New Image into a 2-up Adaptive Side-by-Side Row at top of slide
+  // 1. Convert current slide's Hero Photo + New Image into a 2-up Adaptive Side-by-Side Row
   const handleAddSideBySideFromHero = useCallback(
     (file: File, side: 'left' | 'right') => {
       void (async () => {
         const prevUrl = photoDataUrl;
         const prevMode = photoMode;
         const prevText = getActiveSlideText();
+        const targetIdx = clampedSlideIndex;
         const newRef = await registerInlineImageFile(file);
         if (!newRef) return;
         let heroRef: string | null = null;
@@ -172,29 +131,30 @@ export function useCanvasActions({
             : `![](${heroRef}#grid)\n![](${newRef}#grid)`
           : `![](${newRef})`;
         const nextText = prevText.trim() ? `${pairLines}\n\n${prevText.trim()}` : pairLines;
-        handleEditSlideText(clampedSlideIndex, nextText);
+        handleEditSlideText(targetIdx, nextText);
         if (prevUrl) {
-          await handleClearPhoto();
+          await handleClearSlidePhoto();
         }
         showToast('已转为并排双图（自适应宽度分割）', 'success', {
           label: '撤销',
           onAction: () => {
-            handleEditSlideText(clampedSlideIndex, prevText);
+            handleEditSlideText(targetIdx, prevText);
             if (prevUrl) {
-              void applyPhotoDataUrl(prevUrl).then(() => {
-                handleChangePhotoMode(prevMode === 'none' ? 'top' : prevMode);
-              });
+              void handleApplySlidePhotoDataUrl(
+                prevUrl,
+                undefined,
+                prevMode === 'none' ? 'top' : prevMode,
+              );
             }
           },
         });
       })();
     },
     [
-      applyPhotoDataUrl,
       clampedSlideIndex,
       getActiveSlideText,
-      handleChangePhotoMode,
-      handleClearPhoto,
+      handleApplySlidePhotoDataUrl,
+      handleClearSlidePhoto,
       handleEditSlideText,
       photoDataUrl,
       photoMode,
@@ -204,7 +164,7 @@ export function useCanvasActions({
     ],
   );
 
-  // 4. Inline Image Delete / Replace / Side-by-Side / Reorder / Split / Promote / Body Insert
+  // 2. Inline Image Delete / Replace / Side-by-Side / Reorder / Split / Promote / Body Insert
   const handleDeleteInlineImage = useCallback(
     (src: string) => {
       const prevText = getActiveSlideText();
@@ -269,13 +229,18 @@ export function useCanvasActions({
   const handlePromoteInlineToHero = useCallback(
     (src: string) => {
       void (async () => {
-        const res = await promoteInlineImageToPhoto(src);
-        if (res === false) return;
+        const ok = await handlePromoteInlineImageToSlidePhoto(src);
+        if (!ok) return;
         const nextText = removeInlineImageFromText(getActiveSlideText(), src);
         handleEditSlideText(clampedSlideIndex, nextText);
       })();
     },
-    [clampedSlideIndex, getActiveSlideText, handleEditSlideText, promoteInlineImageToPhoto],
+    [
+      clampedSlideIndex,
+      getActiveSlideText,
+      handleEditSlideText,
+      handlePromoteInlineImageToSlidePhoto,
+    ],
   );
 
   const handleInsertBodyImageFile = useCallback(
@@ -291,15 +256,16 @@ export function useCanvasActions({
     [clampedSlideIndex, getActiveSlideText, handleEditSlideText, registerInlineImageFile],
   );
 
-  // 5. Freeform Canvas Elements (Stickers / Icons / Shapes / Decor / Drawings / Art Text)
+  // 3. Slide-Scoped Freeform Canvas Elements (Stickers / Icons / Shapes / Decor / Drawings / Art Text / Floating Images)
   const handleInsertElement = useCallback(
     (el: CanvasElement) => {
+      const stamped = stampElementSlide(el, el.slideIndex ?? clampedSlideIndex);
       setInput((prev) => ({
         ...prev,
-        elements: [...(prev.elements ?? []), el],
+        elements: [...(prev.elements ?? []), stamped],
       }));
     },
-    [setInput],
+    [clampedSlideIndex, setInput],
   );
 
   const handleUpdateElement = useCallback(
@@ -337,6 +303,7 @@ export function useCanvasActions({
       const copies: CanvasElement[] = originals.map((orig, idx) => ({
         ...orig,
         id: `el-copy-${baseTs}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+        slideIndex: orig.slideIndex ?? clampedSlideIndex,
         locked: false,
         x: Math.min(0.94, Number((orig.x + 0.03).toFixed(4))),
         y: Math.min(0.94, Number((orig.y + 0.03).toFixed(4))),
@@ -347,7 +314,7 @@ export function useCanvasActions({
       }));
       return copies.map((c) => c.id);
     },
-    [inputRef, setInput],
+    [clampedSlideIndex, inputRef, setInput],
   );
 
   /** Atomic batch delete for multi-select Delete/Backspace (pushes 1 single Undo step + Toast undo) */
@@ -382,6 +349,7 @@ export function useCanvasActions({
       const copy: CanvasElement = {
         ...orig,
         id: copyId,
+        slideIndex: orig.slideIndex ?? clampedSlideIndex,
         locked: false,
         x: Math.min(0.94, Number((orig.x + 0.03).toFixed(4))),
         y: Math.min(0.94, Number((orig.y + 0.03).toFixed(4))),
@@ -392,7 +360,7 @@ export function useCanvasActions({
       }));
       return copyId;
     },
-    [inputRef, setInput],
+    [clampedSlideIndex, inputRef, setInput],
   );
 
   const handleDuplicateBodyTextToElement = useCallback(
@@ -433,6 +401,7 @@ export function useCanvasActions({
         label: plainLabel,
         svgBody: '',
         viewBox: '0 0 100 40',
+        slideIndex: clampedSlideIndex,
         x: Math.min(0.92, Number(((opts.x ?? 0.5) + 0.03).toFixed(4))),
         y: Math.min(0.92, Number(((opts.y ?? 0.5) + 0.03).toFixed(4))),
         size: Math.max(0.22, Math.min(0.94, opts.size ?? 0.68)),
@@ -460,7 +429,7 @@ export function useCanvasActions({
       }));
       return copyId;
     },
-    [getActiveSlideText, prefsRef, setInput],
+    [clampedSlideIndex, getActiveSlideText, prefsRef, setInput],
   );
 
   const handleDuplicateHeroToFloating = useCallback(
@@ -478,13 +447,14 @@ export function useCanvasActions({
         naturalAspect,
         frameStyle: photoMode === 'polaroid' ? 'polaroid' : 'rounded',
         layer: 'front',
+        slideIndex: clampedSlideIndex,
         label: '配图副本',
         svgBody: '',
         viewBox: '0 0 100 100',
         x: Math.min(0.94, Number(((rect?.x ?? 0.5) + 0.03).toFixed(4))),
         y: Math.min(0.94, Number(((rect?.y ?? 0.36) + 0.03).toFixed(4))),
         size: Math.max(0.12, Math.min(0.94, Number((rect?.size ?? 0.72).toFixed(4)))),
-        aspect: rect?.aspect ?? prefsRef.current.typography.photoAspectRatio ?? naturalAspect,
+        aspect: rect?.aspect ?? photoAspectRatio ?? naturalAspect,
         rotation: 0,
         opacity: 1,
         colorMode: 'theme-accent',
@@ -495,7 +465,14 @@ export function useCanvasActions({
       }));
       return id;
     },
-    [photoDataUrl, photoMode, prefsRef, registerInlineImageDataUrl, setInput],
+    [
+      clampedSlideIndex,
+      photoAspectRatio,
+      photoDataUrl,
+      photoMode,
+      registerInlineImageDataUrl,
+      setInput,
+    ],
   );
 
   const handleDuplicateInlineToFloating = useCallback(
@@ -514,6 +491,7 @@ export function useCanvasActions({
         naturalAspect,
         frameStyle: 'rounded',
         layer: 'front',
+        slideIndex: clampedSlideIndex,
         label: '插图副本',
         svgBody: '',
         viewBox: '0 0 100 100',
@@ -531,7 +509,89 @@ export function useCanvasActions({
       }));
       return id;
     },
-    [inlineImageUrls, setInput],
+    [clampedSlideIndex, inlineImageUrls, setInput],
+  );
+
+  const handleCopyElements = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return;
+      const idSet = new Set(ids);
+      const selected = (inputRef.current.elements ?? [])
+        .filter((el) => idSet.has(el.id))
+        .map((el) => ({ ...el }));
+      if (selected.length === 0) return;
+      copiedClipboardRef.current = {
+        elements: selected,
+        sourceSlideIndex: clampedSlideIndex,
+        sameSlidePasteCount: 0,
+      };
+      setCopiedElementsCount(selected.length);
+      showToast(
+        slideTotal > 1
+          ? `已复制 ${selected.length} 个元素（切换卡片后按 ⌘V 原位粘贴）`
+          : `已复制 ${selected.length} 个元素（按 ⌘V 粘贴）`,
+        'info',
+      );
+    },
+    [clampedSlideIndex, inputRef, showToast, slideTotal],
+  );
+
+  const handlePasteCopiedElements = useCallback((): string[] => {
+    const clip = copiedClipboardRef.current;
+    if (!clip || clip.elements.length === 0) return [];
+    const isSameSlide = clip.sourceSlideIndex === clampedSlideIndex;
+    const repeat = isSameSlide ? clip.sameSlidePasteCount + 1 : 0;
+    if (isSameSlide) {
+      clip.sameSlidePasteCount = repeat;
+    }
+    const copies = cloneElementsForSlide(
+      clip.elements,
+      clampedSlideIndex,
+      clip.sourceSlideIndex,
+      repeat,
+    );
+    if (copies.length === 0) return [];
+    setInput((prev) => ({
+      ...prev,
+      elements: [...(prev.elements ?? []), ...copies],
+    }));
+    if (!isSameSlide && slideTotal > 1) {
+      showToast(
+        `已原位粘贴 ${copies.length} 个元素到第 ${clampedSlideIndex + 1} 张`,
+        'success',
+      );
+    }
+    return copies.map((c) => c.id);
+  }, [clampedSlideIndex, setInput, showToast, slideTotal]);
+
+  const handleApplyElementsToAllSlides = useCallback(
+    (ids: string[]) => {
+      if (slideTotal <= 1 || ids.length === 0) return;
+      const idSet = new Set(ids);
+      const originals = (inputRef.current.elements ?? []).filter((el) => idSet.has(el.id));
+      if (originals.length === 0) return;
+      const created = cloneElementsToAllSlides(originals, clampedSlideIndex, slideTotal);
+      if (created.length === 0) return;
+      const createdIdSet = new Set(created.map((c) => c.id));
+      setInput((prev) => ({
+        ...prev,
+        elements: [...(prev.elements ?? []), ...created],
+      }));
+      showToast(
+        `已将 ${originals.length} 个元素原位复制到其余 ${slideTotal - 1} 张卡片`,
+        'success',
+        {
+          label: '撤销',
+          onAction: () => {
+            setInput((prev) => ({
+              ...prev,
+              elements: (prev.elements ?? []).filter((el) => !createdIdSet.has(el.id)),
+            }));
+          },
+        },
+      );
+    },
+    [clampedSlideIndex, inputRef, setInput, showToast, slideTotal],
   );
 
   const handleDeleteElement = useCallback(
@@ -560,19 +620,21 @@ export function useCanvasActions({
     (id: string, op: LayerReorderOp) => {
       setInput((prev) => {
         const cur = prev.elements ?? [];
-        const next = reorderCanvasElement(cur, id, op);
+        const next = reorderSlideCanvasElement(cur, id, op, clampedSlideIndex, slideTotal);
         if (next === cur) return prev;
         return { ...prev, elements: next };
       });
     },
-    [setInput],
+    [clampedSlideIndex, setInput, slideTotal],
   );
 
   const handleUndoLastDrawing = useCallback(() => {
     const cur = inputRef.current.elements ?? [];
     let lastDrawIdx = -1;
     for (let i = cur.length - 1; i >= 0; i--) {
-      if (cur[i]?.kind === 'drawing') {
+      const item = cur[i];
+      const matchesSlide = slideTotal <= 1 || (item?.slideIndex ?? 0) === clampedSlideIndex;
+      if (item?.kind === 'drawing' && matchesSlide) {
         lastDrawIdx = i;
         break;
       }
@@ -583,15 +645,18 @@ export function useCanvasActions({
       ...prev,
       elements: (prev.elements ?? []).filter((el) => el.id !== removed.id),
     }));
-  }, [inputRef, setInput]);
+  }, [clampedSlideIndex, inputRef, setInput, slideTotal]);
 
   const handleClearDrawings = useCallback(() => {
     const prevElements = inputRef.current.elements ?? [];
-    const drawings = prevElements.filter((el) => el.kind === 'drawing');
+    const drawings = filterElementsForSlide(prevElements, clampedSlideIndex, slideTotal).filter(
+      (el) => el.kind === 'drawing',
+    );
     if (drawings.length === 0) return;
+    const drawIds = new Set(drawings.map((d) => d.id));
     setInput((prev) => ({
       ...prev,
-      elements: (prev.elements ?? []).filter((el) => el.kind !== 'drawing'),
+      elements: (prev.elements ?? []).filter((el) => !drawIds.has(el.id)),
     }));
     showToast(`已清空 ${drawings.length} 笔手绘涂鸦`, 'info', {
       label: '撤销',
@@ -602,23 +667,37 @@ export function useCanvasActions({
         }));
       },
     });
-  }, [inputRef, setInput, showToast]);
+  }, [clampedSlideIndex, inputRef, setInput, showToast, slideTotal]);
 
   const handleClearBodyText = useCallback(() => {
     const prevText = getActiveSlideText();
     if (!prevText.trim()) return;
-    handleEditSlideText(clampedSlideIndex, '');
-    setPrefs((prev) => ({
-      ...prev,
-      typography: { ...prev.typography, textBox: undefined },
-    }));
-    showToast('已清空正文文字（保留纯视觉画布）', 'info', {
-      label: '撤销',
-      onAction: () => handleEditSlideText(clampedSlideIndex, prevText),
-    });
-  }, [clampedSlideIndex, getActiveSlideText, handleEditSlideText, setPrefs, showToast]);
+    const targetIdx = clampedSlideIndex;
+    handleEditSlideText(targetIdx, '');
+    if (slideTotal > 1) {
+      setPrefs((prev) => ({
+        ...prev,
+        slideOverrides: patchSlideOverride(prev.slideOverrides, targetIdx, { textBox: null }),
+      }));
+    } else {
+      setPrefs((prev) => ({
+        ...prev,
+        typography: { ...prev.typography, textBox: undefined },
+      }));
+    }
+    showToast(
+      slideTotal > 1
+        ? `已清空第 ${targetIdx + 1} 张正文文字（保留纯视觉画布）`
+        : '已清空正文文字（保留纯视觉画布）',
+      'info',
+      {
+        label: '撤销',
+        onAction: () => handleEditSlideText(targetIdx, prevText),
+      },
+    );
+  }, [clampedSlideIndex, getActiveSlideText, handleEditSlideText, setPrefs, showToast, slideTotal]);
 
-  // 6. Unsplash High-Res Photo Insertion (Hero / Backdrop / Inline / Word-Style Floating)
+  // 4. Unsplash High-Res Photo Insertion (Hero / Backdrop / Inline / Word-Style Floating)
   const handleInsertUnsplashImage = useCallback(
     async (dataUrl: string, target: 'hero' | 'backdrop' | 'inline' | 'floating', alt: string) => {
       if (target === 'floating') {
@@ -634,6 +713,7 @@ export function useCanvasActions({
           naturalAspect,
           frameStyle: 'shadow',
           layer: 'front',
+          slideIndex: clampedSlideIndex,
           label: alt.trim().slice(0, 18) || '浮动图片',
           svgBody: '',
           viewBox: '0 0 100 100',
@@ -660,23 +740,19 @@ export function useCanvasActions({
         handleEditSlideText(clampedSlideIndex, next);
         return;
       }
-      const ok = await applyPhotoDataUrl(dataUrl);
-      if (!ok) return;
-      handleChangePhotoMode(target === 'backdrop' ? 'backdrop' : 'top');
-      setPrefs((prev) => ({
-        ...prev,
-        typography: { ...prev.typography, photoFocalX: 0.5, photoFocalY: 0.5 },
-      }));
+      await handleApplySlidePhotoDataUrl(
+        dataUrl,
+        undefined,
+        target === 'backdrop' ? 'backdrop' : 'top',
+      );
     },
     [
-      applyPhotoDataUrl,
       clampedSlideIndex,
       getActiveSlideText,
-      handleChangePhotoMode,
+      handleApplySlidePhotoDataUrl,
       handleEditSlideText,
       registerInlineImageDataUrl,
       setInput,
-      setPrefs,
     ],
   );
 
@@ -685,9 +761,12 @@ export function useCanvasActions({
       const ref = await registerInlineImageDataUrl(dataUrl);
       if (!ref) return null;
       const naturalAspect = await measureAspectFromSrc(dataUrl);
-      const existingCount = (inputRef.current.elements ?? []).filter(
-        (it) => it.kind === 'image',
-      ).length;
+      const slideEls = filterElementsForSlide(
+        inputRef.current.elements,
+        clampedSlideIndex,
+        slideTotal,
+      );
+      const existingCount = slideEls.filter((it) => it.kind === 'image').length;
       const offset = Math.min(0.18, (existingCount % 5) * 0.045);
       const id = createFloatingImageId();
       const el: CanvasElement = {
@@ -698,6 +777,7 @@ export function useCanvasActions({
         naturalAspect,
         frameStyle: 'shadow',
         layer: 'front',
+        slideIndex: clampedSlideIndex,
         label: (label || '浮动图片').trim().slice(0, 18) || '浮动图片',
         svgBody: '',
         viewBox: '0 0 100 100',
@@ -715,10 +795,10 @@ export function useCanvasActions({
       }));
       return id;
     },
-    [inputRef, registerInlineImageDataUrl, setInput],
+    [clampedSlideIndex, inputRef, registerInlineImageDataUrl, setInput, slideTotal],
   );
 
-  // 7. Word-Style Floating Image Actions (Upload / Convert from Hero or Inline / Local Cutout)
+  // 5. Word-Style Floating Image Actions (Upload / Convert from Hero or Inline / Local Cutout)
   const handleAddFloatingImageFile = useCallback(
     (file: File) => {
       void (async () => {
@@ -731,9 +811,12 @@ export function useCanvasActions({
         } finally {
           URL.revokeObjectURL(objectUrl);
         }
-        const existingCount = (inputRef.current.elements ?? []).filter(
-          (it) => it.kind === 'image',
-        ).length;
+        const slideEls = filterElementsForSlide(
+          inputRef.current.elements,
+          clampedSlideIndex,
+          slideTotal,
+        );
+        const existingCount = slideEls.filter((it) => it.kind === 'image').length;
         const offset = Math.min(0.18, (existingCount % 5) * 0.045);
         const el: CanvasElement = {
           id: createFloatingImageId(),
@@ -743,6 +826,7 @@ export function useCanvasActions({
           naturalAspect,
           frameStyle: 'shadow',
           layer: 'front',
+          slideIndex: clampedSlideIndex,
           label: file.name.replace(/\.[^.]+$/, '').slice(0, 18) || '浮动图片',
           svgBody: '',
           viewBox: '0 0 100 100',
@@ -760,7 +844,7 @@ export function useCanvasActions({
         }));
       })();
     },
-    [inputRef, registerInlineImageFile, setInput],
+    [clampedSlideIndex, inputRef, registerInlineImageFile, setInput, slideTotal],
   );
 
   const handleConvertHeroToFloating = useCallback(
@@ -768,7 +852,8 @@ export function useCanvasActions({
       if (!photoDataUrl) return;
       const prevUrl = photoDataUrl;
       const prevMode = photoMode;
-      const prevAspect = prefsRef.current.typography.photoAspectRatio;
+      const prevAspect = photoAspectRatio;
+      const targetIdx = clampedSlideIndex;
       void (async () => {
         const ref = await registerInlineImageDataUrl(prevUrl);
         if (!ref) return;
@@ -782,6 +867,7 @@ export function useCanvasActions({
           naturalAspect,
           frameStyle: prevMode === 'polaroid' ? 'polaroid' : 'rounded',
           layer: 'front',
+          slideIndex: targetIdx,
           label: '浮动配图',
           svgBody: '',
           viewBox: '0 0 100 100',
@@ -797,7 +883,7 @@ export function useCanvasActions({
           ...prev,
           elements: [...(prev.elements ?? []), el],
         }));
-        await handleClearPhoto();
+        await handleClearSlidePhoto();
         showToast('已转为自由浮动图（保留原位与尺寸，可任意拖放缩放）', 'success', {
           label: '撤销',
           onAction: () => {
@@ -805,30 +891,24 @@ export function useCanvasActions({
               ...prev,
               elements: (prev.elements ?? []).filter((item) => item.id !== id),
             }));
-            void applyPhotoDataUrl(prevUrl).then((ok) => {
-              if (!ok) return;
-              handleChangePhotoMode(prevMode === 'none' ? 'top' : prevMode);
-              if (prevAspect !== undefined) {
-                setPrefs((prev) => ({
-                  ...prev,
-                  typography: { ...prev.typography, photoAspectRatio: prevAspect },
-                }));
-              }
-            });
+            void handleApplySlidePhotoDataUrl(
+              prevUrl,
+              undefined,
+              prevMode === 'none' ? 'top' : prevMode,
+            );
           },
         });
       })();
     },
     [
-      applyPhotoDataUrl,
-      handleChangePhotoMode,
-      handleClearPhoto,
+      clampedSlideIndex,
+      handleApplySlidePhotoDataUrl,
+      handleClearSlidePhoto,
+      photoAspectRatio,
       photoDataUrl,
       photoMode,
-      prefsRef,
       registerInlineImageDataUrl,
       setInput,
-      setPrefs,
       showToast,
     ],
   );
@@ -836,6 +916,7 @@ export function useCanvasActions({
   const handleConvertInlineToFloating = useCallback(
     (src: string, rect?: { x: number; y: number; size: number; aspect: number }) => {
       const prevText = getActiveSlideText();
+      const targetIdx = clampedSlideIndex;
       const dataUrl = inlineImageUrls[src] ?? src;
       void (async () => {
         const naturalAspect = await measureAspectFromSrc(dataUrl);
@@ -848,6 +929,7 @@ export function useCanvasActions({
           naturalAspect,
           frameStyle: 'rounded',
           layer: 'front',
+          slideIndex: targetIdx,
           label: '浮动插图',
           svgBody: '',
           viewBox: '0 0 100 100',
@@ -860,7 +942,7 @@ export function useCanvasActions({
           colorMode: 'theme-accent',
         };
         const nextText = removeInlineImageFromText(prevText, src);
-        handleEditSlideText(clampedSlideIndex, nextText);
+        handleEditSlideText(targetIdx, nextText);
         setInput((prev) => ({
           ...prev,
           elements: [...(prev.elements ?? []), el],
@@ -872,7 +954,7 @@ export function useCanvasActions({
               ...prev,
               elements: (prev.elements ?? []).filter((item) => item.id !== id),
             }));
-            handleEditSlideText(clampedSlideIndex, prevText);
+            handleEditSlideText(targetIdx, prevText);
           },
         });
       })();
@@ -924,32 +1006,12 @@ export function useCanvasActions({
     [inlineImageUrls, inputRef, registerInlineImageDataUrl, setInput, showToast],
   );
 
-  // 8. Zero-Model Instant Local Flat-Background Cutout (ported from qiaomu-cover-design)
-  const handleCutoutHeroPhoto = useCallback(() => {
-    if (!photoDataUrl) return;
-    const prevUrl = photoDataUrl;
-    void (async () => {
-      const cutUrl = await applyLocalCutoutToDataUrl(prevUrl);
-      if (!cutUrl) {
-        showToast('该图片背景非纯色，暂无法自动抠除透明底', 'info');
-        return;
-      }
-      const ok = await applyPhotoDataUrl(cutUrl);
-      if (!ok) return;
-      showToast('已本地一键抠除纯色背景（透明 PNG）', 'success', {
-        label: '撤销',
-        onAction: () => {
-          void applyPhotoDataUrl(prevUrl);
-        },
-      });
-    })();
-  }, [applyPhotoDataUrl, photoDataUrl, showToast]);
-
   const handleCutoutInlineImage = useCallback(
     (src: string) => {
       const origUrl = inlineImageUrls[src];
       if (!origUrl) return;
       const prevText = getActiveSlideText();
+      const targetIdx = clampedSlideIndex;
       void (async () => {
         const cutUrl = await applyLocalCutoutToDataUrl(origUrl);
         if (!cutUrl) {
@@ -959,10 +1021,10 @@ export function useCanvasActions({
         const nextRef = await registerInlineImageDataUrl(cutUrl);
         if (!nextRef) return;
         const nextText = replaceInlineImageInText(prevText, src, nextRef);
-        handleEditSlideText(clampedSlideIndex, nextText);
+        handleEditSlideText(targetIdx, nextText);
         showToast('已本地一键抠除纯色背景', 'success', {
           label: '撤销',
-          onAction: () => handleEditSlideText(clampedSlideIndex, prevText),
+          onAction: () => handleEditSlideText(targetIdx, prevText),
         });
       })();
     },
@@ -977,8 +1039,6 @@ export function useCanvasActions({
   );
 
   return {
-    handleDeleteHeroPhoto,
-    handleReplaceHeroPhotoFile,
     handleAddSideBySideFromHero,
     handleDeleteInlineImage,
     handleReplaceInlineImageFile,
@@ -996,6 +1056,10 @@ export function useCanvasActions({
     handleDuplicateBodyTextToElement,
     handleDuplicateHeroToFloating,
     handleDuplicateInlineToFloating,
+    copiedElementsCount,
+    handleCopyElements,
+    handlePasteCopiedElements,
+    handleApplyElementsToAllSlides,
     handleDeleteElement,
     handleReorderElement,
     handleUndoLastDrawing,
@@ -1007,7 +1071,6 @@ export function useCanvasActions({
     handleConvertHeroToFloating,
     handleConvertInlineToFloating,
     handleCutoutElement,
-    handleCutoutHeroPhoto,
     handleCutoutInlineImage,
   };
 }

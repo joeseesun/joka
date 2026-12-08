@@ -240,7 +240,8 @@ export function deliveryToInput(
 export const NOTICE_TEXT: Record<string, string> = {
   'no-access': '需要「辅助功能」权限，才能读取其他 App 里选中的文字或图片',
   private: '密码管理器里的内容不会被读取',
-  empty: '没有读到选中的文字或图片。先选中内容，再按快捷键',
+  empty: '没有读到选中的内容或新的剪贴板内容。先选中或复制后，再按快捷键',
+  'ai-empty': '剪贴板和当前选区没有可用文字。先选中或复制一段文字，再按快捷键',
   'ocr-empty': '未在截图区域识别到文字，请尝试放大选区或更换清晰区域',
   'ocr-no-screen': '截屏 OCR 需要「屏幕录制」权限才能读取其他窗口文字（开启后请重启 Joka）',
   'ocr-error': '离线截屏 OCR 识别失败，请重试',
@@ -361,6 +362,7 @@ export function prettyShortcut(a: string): string {
 export const getNativeSettings = (): Promise<Settings> =>
   Studio.getSettings().catch(() => ({
     shortcut: 'Alt+CmdOrCtrl+P',
+    aiShortcut: 'Alt+CmdOrCtrl+G',
     silentShortcut: 'Alt+Shift+CmdOrCtrl+P',
     ocrShortcut: 'Alt+Shift+CmdOrCtrl+S',
     basketShortcut: 'Alt+CmdOrCtrl+A',

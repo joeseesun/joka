@@ -70,13 +70,19 @@ interface PosterPreviewProps {
   albumMode: boolean;
   slides: PosterSlide[];
   input: PosterInput;
+  activeSlideElements: CanvasElement[];
+  activeTypography: PosterTypography;
   prefs: UserPrefs;
   activeTheme: PosterTheme;
   activeRatio: PosterRatio;
   resolvedBackground: ResolvedBackground | null;
   avatarImage: HTMLImageElement | null;
   photoImage: HTMLImageElement | null;
+  legacyPhotoImage?: HTMLImageElement | null;
+  legacyPhotoDataUrl?: string | null;
+  legacyPhotoMode?: PhotoMode;
   inlineImages?: Record<string, HTMLImageElement | null>;
+  inlineImageUrls?: Record<string, string>;
   qrImage: HTMLImageElement | null;
   photoMode: PhotoMode;
   onPrevSlide: () => void;
@@ -86,7 +92,7 @@ interface PosterPreviewProps {
   onSelectAllFonts: (fontId: string) => void;
   onSelectSlideFont: (slideIndex: number, fontId: string) => void;
   onClearSlideFont: (slideIndex: number) => void;
-  onChangeFontScale: (scale: number) => void;
+  onChangeFontScale: (scale: number, scope?: 'single' | 'all') => void;
   onEditSlideText: (slideIndex: number, nextText: string) => void;
   onDeleteSlide: (slideIndex: number) => void;
   onMoveSlide: (from: number, to: number) => void;
@@ -116,6 +122,12 @@ interface PosterPreviewProps {
   onBatchUpdateElements?: (patches: Record<string, Partial<CanvasElement>>) => void;
   onBatchDuplicateElements?: (ids: string[]) => string[];
   onBatchDeleteElements?: (ids: string[]) => void;
+  copiedElementsCount?: number;
+  pastedSelectIds?: string[];
+  onPastedSelectHandled?: () => void;
+  onCopyElements?: (ids: string[]) => void;
+  onPasteElements?: () => string[];
+  onApplyElementsToAllSlides?: (ids: string[]) => void;
   onDuplicateElement?: (id: string) => string | null | void;
   onDuplicateBodyTextToElement?: (opts: {
     fontId?: string;
@@ -192,13 +204,19 @@ export function PosterPreview({
   albumMode,
   slides,
   input,
+  activeSlideElements,
+  activeTypography,
   prefs,
   activeTheme,
   activeRatio,
   resolvedBackground,
   avatarImage,
   photoImage,
+  legacyPhotoImage,
+  legacyPhotoDataUrl,
+  legacyPhotoMode,
   inlineImages,
+  inlineImageUrls,
   qrImage,
   photoMode,
   onPrevSlide,
@@ -238,6 +256,12 @@ export function PosterPreview({
   onBatchUpdateElements,
   onBatchDuplicateElements,
   onBatchDeleteElements,
+  copiedElementsCount = 0,
+  pastedSelectIds,
+  onPastedSelectHandled,
+  onCopyElements,
+  onPasteElements,
+  onApplyElementsToAllSlides,
   onDuplicateElement,
   onDuplicateBodyTextToElement,
   onDuplicateHeroToFloating,
@@ -281,7 +305,7 @@ export function PosterPreview({
     if (!onInsertElement) return;
     setEditingText(false);
     setDrawingMode(false);
-    const existingTextCount = (input.elements ?? []).filter(
+    const existingTextCount = activeSlideElements.filter(
       (el) => el.kind === 'text' && (!el.textPresetId || el.textPresetId === 'free'),
     ).length;
     const offset = Math.min(0.16, (existingTextCount % 5) * 0.04);
@@ -295,6 +319,7 @@ export function PosterPreview({
       label: '文字块',
       svgBody: '',
       viewBox: '0 0 100 40',
+      slideIndex,
       x: 0.5,
       y: Number(Math.min(0.84, 0.44 + offset).toFixed(3)),
       size: 0.52,
@@ -313,7 +338,7 @@ export function PosterPreview({
     onInsertElement(newEl);
     setSelectedElementId(id);
     setAutoEditElementId(id);
-  }, [input.elements, onInsertElement]);
+  }, [activeSlideElements, onInsertElement, slideIndex]);
   const [copyPulse, setCopyPulse] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [zoomToast, setZoomToast] = useState<string | null>(null);
@@ -402,6 +427,7 @@ export function PosterPreview({
   useEffect(() => {
     setEditingText(false);
     setDrawingMode(false);
+    setSelectedElementId(null);
   }, [slideIndex, albumMode, feedMode]);
 
   useEffect(() => {
@@ -698,7 +724,8 @@ export function PosterPreview({
                   slideTotal={slideTotal}
                   hasOverride={hasSlideFontOverride}
                   loadingFontId={loadingFontId}
-                  fontScale={prefs.typography.fontScale}
+                  fontScale={activeTypography.fontScale}
+                  globalFontScale={prefs.typography.fontScale}
                   onChangeFontScale={onChangeFontScale}
                   onClose={() => setFontPopoverOpen(false)}
                   onSelectAll={onSelectAllFonts}
@@ -936,10 +963,12 @@ export function PosterPreview({
             activeRatio={activeRatio}
             resolvedBackground={resolvedBackground}
             avatarImage={avatarImage}
-            photoImage={photoImage}
+            photoImage={legacyPhotoImage ?? photoImage}
+            photoDataUrl={legacyPhotoDataUrl}
             inlineImages={inlineImages}
+            inlineImageUrls={inlineImageUrls}
             qrImage={qrImage}
-            photoMode={photoMode}
+            photoMode={legacyPhotoMode ?? photoMode}
             onSelectSlide={(idx) => {
               onSelectSlide(idx);
               onToggleAlbumMode();
@@ -1010,7 +1039,7 @@ export function PosterPreview({
                       accentColor={activeTheme.accent}
                       inkColor={activeTheme.ink}
                       drawingCount={
-                        (input.elements ?? []).filter((el) => el.kind === 'drawing').length
+                        activeSlideElements.filter((el) => el.kind === 'drawing').length
                       }
                       onFinishStroke={onInsertElement}
                       onUndoLastStroke={onUndoLastDrawing}
@@ -1047,16 +1076,20 @@ export function PosterPreview({
                       latinFontId={prefs.typography.latinFontId}
                       photoMode={photoMode}
                       hasPhoto={Boolean(photoImage)}
-                      photoAspectRatio={prefs.typography.photoAspectRatio}
-                      inlineImageAspectRatio={prefs.typography.inlineImageAspectRatio}
-                      photoFocalX={prefs.typography.photoFocalX}
-                      photoFocalY={prefs.typography.photoFocalY}
-                      imageRowMode={prefs.typography.imageRowMode}
-                      textBox={prefs.typography.textBox}
-                      textAlign={prefs.typography.align}
+                      photoAspectRatio={activeTypography.photoAspectRatio}
+                      inlineImageAspectRatio={activeTypography.inlineImageAspectRatio}
+                      photoFocalX={activeTypography.photoFocalX}
+                      photoFocalY={activeTypography.photoFocalY}
+                      imageRowMode={activeTypography.imageRowMode}
+                      textBox={activeTypography.textBox}
+                      textAlign={activeTypography.align}
                       photoNaturalRatio={photoNaturalRatio}
                       inlineImages={inlineImages}
-                      elements={input.elements}
+                      elements={activeSlideElements}
+                      slideTotal={slideTotal}
+                      hasCopiedElements={copiedElementsCount > 0}
+                      pastedSelectIds={pastedSelectIds}
+                      onPastedSelectHandled={onPastedSelectHandled}
                       externalFileDragging={dragging}
                       editingText={editingText}
                       onEditingTextChange={setEditingText}
@@ -1082,6 +1115,9 @@ export function PosterPreview({
                       onBatchUpdateElements={onBatchUpdateElements}
                       onBatchDuplicateElements={onBatchDuplicateElements}
                       onBatchDeleteElements={onBatchDeleteElements}
+                      onCopyElements={onCopyElements}
+                      onPasteElements={onPasteElements}
+                      onApplyElementsToAllSlides={onApplyElementsToAllSlides}
                       onInsertElement={onInsertElement}
                       onDuplicateElement={onDuplicateElement}
                       onDuplicateBodyTextToElement={onDuplicateBodyTextToElement}
@@ -1108,7 +1144,7 @@ export function PosterPreview({
                     !drawingMode &&
                     !photoImage &&
                     !activeSlideText.trim() &&
-                    (input.elements?.length ?? 0) === 0 && (
+                    activeSlideElements.length === 0 && (
                       <div className="pointer-events-none absolute inset-0 z-15 flex items-center justify-center p-6">
                         <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-dashed border-[#7C3AED]/30 bg-white/75 px-5 py-4 text-center backdrop-blur-md">
                           <span className="text-[12.5px] font-semibold text-[#181426]">
@@ -1196,7 +1232,7 @@ export function PosterPreview({
               <div className="absolute bottom-full left-1/2 z-40 mb-2 -translate-x-1/2">
                 <CanvasLayersPopover
                   open={layersPopoverOpen}
-                  elements={input.elements ?? []}
+                  elements={activeSlideElements}
                   selectedElementId={selectedElementId}
                   hasText={activeSlideText.trim().length > 0}
                   textSnippet={activeSlideText.replace(/[#>*=`\-\n]+/g, ' ').trim().slice(0, 22)}
@@ -1306,7 +1342,7 @@ export function PosterPreview({
                   <Layers size={12} />
                   <span>
                     图层
-                    {(input.elements?.length ?? 0) > 0 ? ` ${input.elements!.length}` : ''}
+                    {activeSlideElements.length > 0 ? ` ${activeSlideElements.length}` : ''}
                   </span>
                 </button>
               </>

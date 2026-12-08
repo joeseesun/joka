@@ -1,6 +1,6 @@
 /**
  * [INPUT]: none (standalone domain type definitions)
- * [OUTPUT]: exports PosterRatioId, ThemeCategory, PosterLayoutKind, PosterThemeId, PaddingPreset, BackgroundMode, LightOverlayKind, HighlightStyle, CardSurfaceStyle, PaperTextureKind, CardRadiusPreset, FramePresentation, DecorMarkStyle, CardElevation, VerticalAlign, SlideNumberStyle, ExportFormat, PhotoMode, SealStyle, QrCodeMode, QrCodePlacement, QrCodeConfig, AuthorProfile, SavedLook, PosterSlide, PosterRenderOptions, SolidBackgroundPreset, GradientBackgroundPreset, PosterBackground, ResolvedBackground, AmbientGradientPreset, FontCategory, PosterFontSource, PosterFont, PosterTheme, PosterRatio, PosterInput, PosterTypography, DraftPayload, UserPrefs, RenderResult
+ * [OUTPUT]: exports PosterRatioId, ThemeCategory, PosterLayoutKind, PosterThemeId, PaddingPreset, BackgroundMode, LightOverlayKind, HighlightStyle, CardSurfaceStyle, PaperTextureKind, CardRadiusPreset, FramePresentation, DecorMarkStyle, CardElevation, VerticalAlign, SlideNumberStyle, ExportFormat, PhotoMode, SealStyle, QrCodeMode, QrCodePlacement, QrCodeConfig, AuthorProfile, SavedLook, PosterSlide, SlidePhotoConfig, SlideTypographyOverride, PosterRenderOptions, SolidBackgroundPreset, GradientBackgroundPreset, PosterBackground, ResolvedBackground, AmbientGradientPreset, FontCategory, PosterFontSource, PosterFont, PosterTheme, PosterRatio, PosterInput, PosterTypography, DraftPayload, UserPrefs, RenderResult
  * [POS]: foundational domain schema shared by core renderer, storage layer, and UI components
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -413,6 +413,8 @@ export interface CanvasElement {
   locked?: boolean;
   /** Horizontal mirror flip for images, stickers, icons, shapes, decor, and drawings */
   flipX?: boolean;
+  /** 0-based slide index this element belongs to (undefined = slide 0 for backwards compatibility) */
+  slideIndex?: number;
   /** Normalized center X (0..1) on logical canvas */
   x: number;
   /** Normalized center Y (0..1) on logical canvas */
@@ -429,12 +431,39 @@ export interface CanvasElement {
   customColor?: string;
 }
 
+export interface SlidePhotoConfig {
+  /** Image ref ('joka-img://...') or legacy sentinel '__legacy_photo__' */
+  src: string;
+  mode: PhotoMode;
+  aspectRatio?: number;
+  focalX?: number;
+  focalY?: number;
+  filter?: PhotoFilterKind;
+}
+
+export interface SlideTypographyOverride {
+  fontScale?: number;
+  lineHeight?: number;
+  letterSpacing?: number;
+  align?: PosterTypography['align'];
+  verticalAlign?: VerticalAlign;
+  paddingPreset?: PaddingPreset;
+  dropCap?: boolean;
+  /** null explicitly clears an inherited global textBox on this slide; undefined inherits */
+  textBox?: FloatingTextBox | null;
+  /** null explicitly clears an inherited global inlineImageAspectRatio on this slide */
+  inlineImageAspectRatio?: number | null;
+  imageRowMode?: 'adaptive' | 'equal';
+}
+
 export interface PosterInput {
   text: string;
   attribution: string;
   kicker: string;
   sourceUrl?: string;
   elements?: CanvasElement[];
+  /** Per-slide hero/backdrop photo configs keyed by 0-based slide index */
+  slidePhotos?: Record<number, SlidePhotoConfig>;
 }
 
 export interface PosterTypography {
@@ -514,6 +543,7 @@ export interface UserPrefs {
   showSelectionPill: boolean;
   recentThemes?: PosterThemeId[];
   slideFontOverrides?: Record<number, string>;
+  slideOverrides?: Record<number, SlideTypographyOverride>;
 }
 
 export interface LayoutBlockRect {

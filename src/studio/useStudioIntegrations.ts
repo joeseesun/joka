@@ -28,6 +28,7 @@ import {
   getUpdateStatusNative,
   hasAPIKeysNative,
   installUpdateNative,
+  isDesktopRuntime,
   relaunchAppNative,
   saveNativeSettings,
   setOpenAtLoginNative,
@@ -167,7 +168,12 @@ export function useStudioIntegrations({
     }
   }, [refreshKeyState]);
 
-  const persistNativeSettings = useCallback(async (next: Settings) => {
+  const persistNativeSettings = useCallback(async (next: Settings, strict = false) => {
+    if (strict && isDesktopRuntime()) {
+      const saved = await saveNativeSettings(next);
+      setNativeSettings(saved);
+      return;
+    }
     const saved = await saveNativeSettings(next).catch(() => next);
     setNativeSettings(saved);
   }, []);

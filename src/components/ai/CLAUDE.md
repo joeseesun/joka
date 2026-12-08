@@ -11,6 +11,6 @@ AiSlideDeckWorkspace.tsx: 右侧卡片舞台工作区，含一键精简偏长页
 AiStudioFooter.tsx: 结构化小红书配文分块复制视图（AiCaptionPanel，支持单条备选标题/正文/#标签独立复制）与卡片导入画布操作栏（AiStudioFooter，含一键自动生成配文工作流）
 AiStudioModal.tsx: Gamma 风格双栏分屏 AI 创作工作台弹窗外壳，集成顶栏 4 模式切换、左侧常驻参数栏与右侧大纲/流式/卡片结果舞台
 aiStudioUtils.ts: AI 创作工作台纯辅助函数与类型定义（卡片/流 ID 生成、列表排序、最近主题本地持久化）
-useAiStudioState.ts: AI 创作工作台状态与流式任务协调 hook，管理流式事件订阅与原生取消、两段式大纲状态、跨 Tab 缓存、撤销栈、历史主题持久化、全套/单卡/续写与偏长页批量精简调用
+useAiStudioState.ts: AI 创作工作台状态与流式任务协调 hook，管理全局快捷键一键载入与自动生卡（quickLaunch）、流式事件订阅与原生取消、两段式大纲状态、跨 Tab 缓存、撤销栈、历史主题持久化、全套/单卡/续写与偏长页批量精简调用
 
 [PROTOCOL]: Update this header on change, then check CLAUDE.md
