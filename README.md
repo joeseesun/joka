@@ -47,9 +47,9 @@ Joka 是一个轻量、零云端依赖的桌面文字海报与自由画布工作
 
 | 平台 | 状态 | 签名 / 公证 | 下载地址 | 能力边界 |
 | --- | --- | --- | --- | --- |
-| **macOS (Apple Silicon)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.8.0-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.0-arm64.dmg) | 完整能力，支持全局划词/抓图、静默复制、离线 OCR、截屏丝绸卡、自由画布与离线字体 |
-| **macOS (Intel x86_64)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.8.0-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.0-amd64.dmg) | 完整能力，支持全局划词/抓图、静默复制、离线 OCR、截屏丝绸卡、自由画布与离线字体 |
-| **Windows x64** | 预览版 | 未签名（SmartScreen 需点「仍要运行」） | [Joka-0.8.0-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.8.0-windows-amd64.zip) | 完整自由画布工作室、Markdown 自由文字、离线核心字体、手绘纸感、流程图与导出；暂不支持全局划词 |
+| **macOS (Apple Silicon)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.8.1-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.1-arm64.dmg) | 完整能力，支持全局划词/抓图、静默复制、离线 OCR、自由画布、流式 AI 与本机推理自动探测 |
+| **macOS (Intel x86_64)** | 正式版 | Developer ID 签名 + Apple 公证 | [Joka-0.8.1-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.1-amd64.dmg) | 完整能力，支持全局划词/抓图、静默复制、离线 OCR、自由画布、流式 AI 与本机推理自动探测 |
+| **Windows x64** | 预览版 | 未签名（SmartScreen 需点「仍要运行」） | [Joka-0.8.1-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.8.1-windows-amd64.zip) | 完整自由画布工作室、Markdown 自由文字、离线核心字体、流式 AI、本机推理探测与导出；暂不支持全局划词 |
 | **Android（移动版）** | 预览版 | 直接安装 APK | [Joka-Mobile-0.1.0-android.apk](https://joka.qiaomu.ai/downloads/Joka-Mobile-0.1.0-android.apk) | 触屏海报工作室、相册批量保存与 BYOK AI |
 | **iOS（TestFlight）** | 内测版 | Apple TestFlight（iOS 17+） | [加入 TestFlight 内测](https://testflight.apple.com/join/TqDYubzP) | 触屏海报工作室、相册批量保存与 BYOK AI |
 
@@ -98,7 +98,7 @@ JOKA_E2E=1 go test ./internal/grab
 | 区域截屏离线 Apple Vision OCR 识别（全局） | `⌥⇧⌘S` |
 | 加入多段摘录篮（全局，自动去重） | `⌥⌘A` |
 | 复制高清海报 / 保存文件 | `⇧⌘C` / `⌘S`（也可双击画布复制） |
-| 撤销 / 重做（全局画布含样式与元素） | `⌘Z` / `⇧⌘Z` |
+| 撤销 / 重做 / 清空画布内容（保留主题与字体） | `⌘Z` / `⇧⌘Z` / `⇧⌘⌫` |
 | 插入自由文字 / 涂鸦 / 图层面板 | `T` / `D` / `L` |
 | 复制对象 / 拷贝粘贴样式 / 水平翻转 / 锁定 | `⌘D`（`⌥拖`） / `⌥⌘C` `⌥⌘V` / `⇧H` / `⌘L` |
 | 多选对齐均分 / 框选 | `Shift+点选` / 空白画布拉框 / `⌘A` |
@@ -141,10 +141,10 @@ JOKA_E2E=1 go test ./internal/grab
 - **32 Curated Themes, 10 Scene Backdrops & 8 Decor Mark Styles**: Includes custom 2D HSV color pickers for accent & body ink colors, 10 procedural scene backgrounds, 8 switchable or hideable decor marks, 3 card shadow levels, vertical text alignment, album grid overview, in-font size scaling, custom font import (`.ttf`/`.otf`/`.woff2`), 5 highlight brushes, bilingual `::` blocks, CJK punctuation optical kerning, pangu spacing, seals, local UTF-8 QR codes, and uncompressed multi-slide folder export with smart content-first naming.
 - **Privacy First**: Zero cloud accounts, zero telemetry on your text, and automatic exclusion of password managers and secure fields.
 
-### Downloads (`v0.8.0`)
-- **macOS (Apple Silicon, Developer ID signed & Apple notarized)**: [Joka-0.8.0-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.0-arm64.dmg)
-- **macOS (Intel x86_64, Developer ID signed & Apple notarized)**: [Joka-0.8.0-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.0-amd64.dmg)
-- **Windows x64 (Preview, unsigned executable)**: [Joka-0.8.0-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.8.0-windows-amd64.zip) *(Supports the full local freeform canvas studio, Markdown text boxes, 4 bundled offline CJK fonts & AI Xiaohongshu carousel tools via paste/typing; global cross-app shortcut capture is macOS-only.)*
+### Downloads (`v0.8.1`)
+- **macOS (Apple Silicon, Developer ID signed & Apple notarized)**: [Joka-0.8.1-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.1-arm64.dmg)
+- **macOS (Intel x86_64, Developer ID signed & Apple notarized)**: [Joka-0.8.1-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.1-amd64.dmg)
+- **Windows x64 (Preview, unsigned executable)**: [Joka-0.8.1-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.8.1-windows-amd64.zip) *(Supports the full local freeform canvas studio, Markdown text boxes, 4 bundled offline CJK fonts, streaming AI & local LLM server auto-discovery via paste/typing; global cross-app shortcut capture is macOS-only.)*
 - **Android Mobile (Preview APK)**: [Joka-Mobile-0.1.0-android.apk](https://joka.qiaomu.ai/downloads/Joka-Mobile-0.1.0-android.apk)
 - **iOS Mobile (TestFlight Beta)**: [Join TestFlight Beta](https://testflight.apple.com/join/TqDYubzP)
 - **All Releases & Checksums**: [GitHub Releases](https://github.com/joeseesun/joka/releases) · [SHA256SUMS.txt](https://joka.qiaomu.ai/downloads/SHA256SUMS.txt)

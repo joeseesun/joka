@@ -4,7 +4,7 @@
  * [POS]: right-hand detail editor panels inside src/components/settings/ keeping AiModelSettings.tsx concise (<400 lines)
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -15,8 +15,10 @@ import {
   KeyRound,
   Loader2,
   RefreshCw,
+  Search,
   TerminalSquare,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   aiTestNative,
@@ -244,7 +246,8 @@ export function ApiProviderEditor({
   const [baseUrl, setBaseUrl] = useState(provider.baseUrl);
   const [model, setModel] = useState(provider.model);
   const [protocol, setProtocol] = useState(provider.protocol || 'openai');
-  const [liveModels, setLiveModels] = useState<string[]>([]);
+  const [liveModels, setLiveModels] = useState<string[] | null>(null);
+  const [modelQuery, setModelQuery] = useState('');
   const [fetchingModels, setFetchingModels] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
@@ -257,9 +260,15 @@ export function ApiProviderEditor({
     setModel(provider.model);
     setProtocol(provider.protocol || 'openai');
     setKeyInput('');
-    setLiveModels([]);
+    setLiveModels(null);
+    setModelQuery('');
     setTestResult(null);
-  }, [provider.id, provider.baseUrl, provider.model, provider.protocol]);
+    setShowAdvanced(!provider.needsKey || provider.id === 'custom');
+  }, [provider.id]);
+
+  useEffect(() => {
+    setModel(provider.model);
+  }, [provider.model]);
 
   const currentCfg = (): AIProviderConfig => ({
     ...provider,
@@ -268,7 +277,41 @@ export function ApiProviderEditor({
     model: model.trim(),
   });
 
-  const saveKey = async () => {
+  const syncLiveModels = async (cfg: AIProviderConfig, silentOnError = false) => {
+    setFetchingModels(true);
+    if (!silentOnError) setTestResult(null);
+    try {
+      const ids = await listProviderModelsNative(cfg);
+      if (ids.length > 0) {
+        setLiveModels(ids);
+        const keepCurrent = cfg.model.trim() && ids.includes(cfg.model.trim());
+        const nextModel = keepCurrent ? cfg.model.trim() : ids[0]!;
+        setModel(nextModel);
+        await onUpdateProvider({
+          ...cfg,
+          model: nextModel,
+          models: ids,
+        });
+        setTestResult({
+          ok: true,
+          msg: `已同步 ${ids.length} 个真实可用模型${!keepCurrent ? `，已自动切换为 ${nextModel}` : ''}`,
+        });
+      } else if (!silentOnError) {
+        setTestResult({ ok: false, msg: '接口未返回模型列表，请手动填写模型名' });
+      }
+    } catch (err) {
+      if (!silentOnError) {
+        setTestResult({
+          ok: false,
+          msg: err instanceof Error ? err.message : '获取模型失败',
+        });
+      }
+    } finally {
+      setFetchingModels(false);
+    }
+  };
+
+  const saveKey = async (autoFetch = true) => {
     if (!keyInput.trim()) return;
     setSavingKey(true);
     try {
@@ -276,6 +319,9 @@ export function ApiProviderEditor({
       setKeyInput('');
       await onRefreshKeys();
       onNotify('API Key 已加密存入系统钥匙串', 'success');
+      if (autoFetch && (baseUrl.trim() || protocol === 'anthropic')) {
+        await syncLiveModels(currentCfg(), true);
+      }
     } catch (err) {
       onNotify(err instanceof Error ? err.message : '保存 Key 失败', 'error');
     } finally {
@@ -290,32 +336,19 @@ export function ApiProviderEditor({
   };
 
   const fetchModels = async () => {
-    setFetchingModels(true);
-    setTestResult(null);
-    try {
-      if (keyInput.trim()) await saveKey();
-      const cfg = currentCfg();
-      await onUpdateProvider(cfg);
-      const ids = await listProviderModelsNative(cfg);
-      setLiveModels(ids);
-      if (!ids.length) {
-        setTestResult({ ok: false, msg: '接口未返回模型列表，请手动填写模型名' });
-      }
-    } catch (err) {
-      setTestResult({
-        ok: false,
-        msg: err instanceof Error ? err.message : '获取模型失败',
-      });
-    } finally {
-      setFetchingModels(false);
+    if (keyInput.trim()) {
+      await saveKey(false);
     }
+    const cfg = currentCfg();
+    await onUpdateProvider(cfg);
+    await syncLiveModels(cfg, false);
   };
 
   const testConnection = async () => {
     setTesting(true);
     setTestResult(null);
     try {
-      if (keyInput.trim()) await saveKey();
+      if (keyInput.trim()) await saveKey(false);
       const cfg = currentCfg();
       await onUpdateProvider(cfg);
       const res = await aiTestNative(cfg);
@@ -332,9 +365,24 @@ export function ApiProviderEditor({
     }
   };
 
-  const allModels = Array.from(
-    new Set([...(provider.models ?? []), ...liveModels, model].filter(Boolean)),
-  ).slice(0, 32);
+  const allModels = useMemo(() => {
+    // Once real live models are fetched, strictly prefer them so stale presets never linger
+    const source = liveModels ?? provider.models ?? [];
+    return Array.from(new Set([...source, ...(model.trim() ? [model.trim()] : [])]));
+  }, [liveModels, provider.models, model]);
+
+  const filteredModels = useMemo(() => {
+    const tokens = modelQuery
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (tokens.length === 0) return allModels;
+    return allModels.filter((m) => {
+      const lower = m.toLowerCase();
+      return tokens.every((tok) => lower.includes(tok));
+    });
+  }, [allModels, modelQuery]);
 
   return (
     <div className="space-y-4">
@@ -363,12 +411,12 @@ export function ApiProviderEditor({
         </button>
       </div>
 
-      {provider.needsKey && (
+      {(provider.needsKey || provider.group === 'local') && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#181426]">
               <KeyRound size={13} className="text-[#7C3AED]" />
-              <span>API Key</span>
+              <span>{provider.needsKey ? 'API Key' : 'API Key（本机服务可选）'}</span>
               {hasKey && (
                 <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#047857]">
                   已保存
@@ -433,19 +481,28 @@ export function ApiProviderEditor({
 
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <label className="text-[12px] font-semibold text-[#181426]">模型名称</label>
+          <label className="text-[12px] font-semibold text-[#181426]">
+            模型名称
+            {allModels.length > 0 && (
+              <span className="ml-1.5 font-mono text-[10.5px] font-normal text-[#8C85A3]">
+                ({allModels.length} 个可用)
+              </span>
+            )}
+          </label>
           <button
             type="button"
             onClick={() => void fetchModels()}
             disabled={fetchingModels}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6D28D9] hover:underline disabled:opacity-50"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium text-[#6D28D9] hover:underline disabled:opacity-50"
           >
             {fetchingModels ? (
               <Loader2 size={11} className="animate-spin" />
             ) : (
               <RefreshCw size={11} />
             )}
-            <span>拉取在线模型列表</span>
+            <span>
+              {provider.group === 'local' ? '刷新本机模型列表' : '拉取在线模型列表'}
+            </span>
           </button>
         </div>
         <input
@@ -453,29 +510,76 @@ export function ApiProviderEditor({
           value={model}
           onChange={(e) => setModel(e.target.value)}
           onBlur={() => void onUpdateProvider(currentCfg())}
-          placeholder="如 deepseek-chat / ep-... / gpt-4.1-mini"
+          placeholder="如 deepseek-chat / qwen4-35b-a3b / gpt-4.1-mini"
           spellCheck={false}
           className="h-9 w-full rounded-lg border border-[#E6E3F0] bg-[#F7F6FC] px-3 text-[12.5px] text-[#181426] outline-none focus:border-[#7C3AED] focus:bg-white"
         />
+        {allModels.length >= 6 && (
+          <div className="relative pt-0.5">
+            <Search
+              size={12}
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8C85A3]"
+            />
+            <input
+              type="text"
+              value={modelQuery}
+              onChange={(e) => setModelQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && filteredModels.length > 0) {
+                  e.preventDefault();
+                  const picked = filteredModels[0]!;
+                  setModel(picked);
+                  void onUpdateProvider({ ...currentCfg(), model: picked });
+                }
+              }}
+              placeholder={`搜索 ${allModels.length} 个模型（支持多词，如 qwen 35b / deepseek）…`}
+              spellCheck={false}
+              className="h-8 w-full rounded-lg border border-[#E6E3F0] bg-white pl-7 pr-16 text-[11.5px] text-[#181426] outline-none focus:border-[#7C3AED]"
+            />
+            <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
+              {modelQuery.trim() && (
+                <>
+                  <span className="font-mono text-[10px] text-[#8C85A3]">
+                    {filteredModels.length}/{allModels.length}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="清空模型搜索"
+                    onClick={() => setModelQuery('')}
+                    className="inline-flex h-4 w-4 items-center justify-center rounded text-[#8C85A3] hover:bg-[#F5F4FA] hover:text-[#181426]"
+                  >
+                    <X size={11} />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
         {allModels.length > 0 && (
-          <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto pt-1">
-            {allModels.map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => {
-                  setModel(m);
-                  void onUpdateProvider({ ...currentCfg(), model: m });
-                }}
-                className={`rounded-lg border px-2 py-0.5 text-[11px] transition ${
-                  model === m
-                    ? 'border-[#7C3AED] bg-[#F4F0FF] font-semibold text-[#6D28D9]'
-                    : 'border-[#E6E3F0] bg-white text-[#57506E] hover:border-[#C4B5FD]'
-                }`}
-              >
-                {m}
-              </button>
-            ))}
+          <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overflow-x-hidden pt-1">
+            {filteredModels.length > 0 ? (
+              filteredModels.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setModel(m);
+                    void onUpdateProvider({ ...currentCfg(), model: m });
+                  }}
+                  className={`max-w-full truncate rounded-lg border px-2 py-0.5 text-[11px] transition-colors ${
+                    model === m
+                      ? 'border-[#7C3AED] bg-[#F4F0FF] font-semibold text-[#6D28D9]'
+                      : 'border-[#E6E3F0] bg-white text-[#57506E] hover:border-[#C4B5FD]'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))
+            ) : (
+              <p className="py-1 text-[11px] text-[#8C85A3]">
+                未找到匹配「{modelQuery.trim()}」的模型，可直接在上方输入框手动填写
+              </p>
+            )}
           </div>
         )}
       </div>

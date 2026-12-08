@@ -11,6 +11,7 @@ import {
   type AICompleteRequest,
   type AICompleteResult,
   type AIProviderConfig,
+  type AIStreamEvent,
   type AITestResult,
   type AppInfo,
   type BasketItemPreview,
@@ -19,6 +20,7 @@ import {
   type CapturedImage,
   type Delivery,
   type FoundAgent,
+  type FoundLocalServer,
   type Settings,
   type Status,
   type UnsplashPhoto,
@@ -39,6 +41,7 @@ export type {
   AICompleteRequest,
   AICompleteResult,
   AIProviderConfig,
+  AIStreamEvent,
   AITestResult,
   AppInfo,
   BasketItemPreview,
@@ -47,6 +50,7 @@ export type {
   CapturedImage,
   Delivery,
   FoundAgent,
+  FoundLocalServer,
   Settings,
   Status,
   UnsplashPhoto,
@@ -381,8 +385,37 @@ export const listProviderModelsNative = (cfg: AIProviderConfig): Promise<string[
 export const detectLocalAgentsNative = (): Promise<FoundAgent[]> =>
   Studio.detectAgents().catch(() => []);
 
+export const detectLocalServersNative = (): Promise<FoundLocalServer[]> =>
+  Studio.detectLocalServers().catch(() => []);
+
+export const probeLocalServerNative = (
+  target: string,
+  apiKey = '',
+): Promise<FoundLocalServer> => Studio.probeLocalServer(target, apiKey);
+
 export const aiCompleteNative = (req: AICompleteRequest): Promise<AICompleteResult> =>
   Studio.aiComplete(req);
+
+export const cancelAiStreamNative = (streamId: string): void => {
+  if (!streamId) return;
+  void Studio.cancelAIStream(streamId).catch(() => {});
+};
+
+export function subscribeAiStream(
+  streamId: string,
+  onDelta: (delta: string) => void,
+): () => void {
+  if (!streamId) return () => {};
+  try {
+    return events.aiStream.on((ev: AIStreamEvent) => {
+      if (ev.streamId === streamId && ev.delta) {
+        onDelta(ev.delta);
+      }
+    });
+  } catch {
+    return () => {};
+  }
+}
 
 export const aiTestNative = (cfg: AIProviderConfig): Promise<AITestResult> =>
   Studio.aiTest(cfg);

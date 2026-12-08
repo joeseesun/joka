@@ -11,11 +11,12 @@ import {
   isEngineReady,
   mergeProviders,
 } from '../../lib/aiProviders';
-import type { FoundAgent, Settings } from '../../native/bridge';
+import type { FoundAgent, FoundLocalServer, Settings } from '../../native/bridge';
 
 interface AiEngineSwitcherProps {
   nativeSettings: Settings;
   agents: FoundAgent[];
+  localServers?: FoundLocalServer[];
   keyState: Record<string, boolean>;
   engineReady: boolean;
   engineLabel: string;
@@ -27,6 +28,7 @@ interface AiEngineSwitcherProps {
 export function AiEngineSwitcher({
   nativeSettings,
   agents,
+  localServers = [],
   keyState,
   engineReady,
   engineLabel,
@@ -56,8 +58,8 @@ export function AiEngineSwitcher({
   }, [open]);
 
   const providers = useMemo(
-    () => mergeProviders(nativeSettings.providers, agents),
-    [nativeSettings.providers, agents],
+    () => mergeProviders(nativeSettings.providers, agents, localServers),
+    [nativeSettings.providers, agents, localServers],
   );
 
   const cliProviders = useMemo(

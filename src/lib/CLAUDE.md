@@ -2,7 +2,7 @@
 > L2 | Parent: ../../CLAUDE.md
 
 Member list
-aiPrompts.ts: Joka 专属 Markdown 与小红书轮播 Prompt 引擎，含 2–18 张自定义页数限幅与推荐、单卡局部改写 Prompt、卡片拆合/字数统计与围栏清洗工具
+aiPrompts.ts: Joka 专属 Markdown 与小红书轮播 Prompt 引擎，含 2–18 张自定义页数限幅与推荐、6 种叙事结构模板与场景灵感模板、单卡局部改写与 AI 续写下一张 Prompt、结构化配文分块解析、卡片拆合/字数统计与围栏清洗工具
 aiProviders.ts: AI 服务商预设目录、分组、本机 CLI Agent 映射与当前激活推理引擎解析
 customFontsDb.ts: 基于 IndexedDB 持久化用户上传的本地字体文件（TTF/OTF/WOFF2）并注册至 FontFaceSet
 draftHistory.ts: 经 kv.ts 维护最近草稿快照列表，保障 AI 改写或重新划词前的文案可随时恢复

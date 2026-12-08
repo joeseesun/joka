@@ -10,6 +10,7 @@ export interface AICompleteRequest {
   system: string;
   user: string;
   maxTokens?: number;
+  streamId?: string;
 }
 
 /** AICompleteResult returns the generated text and elapsed latency in milliseconds. */
@@ -31,6 +32,14 @@ export interface AIProviderConfig {
   models?: string[];
   needsKey: boolean;
   keyUrl?: string;
+}
+
+/** AIStreamEvent delivers incremental text chunks for an in-flight streaming AI request. */
+export interface AIStreamEvent {
+  streamId: string;
+  delta?: string;
+  done?: boolean;
+  error?: string;
 }
 
 /** AITestResult verifies a provider or local CLI connection. */
@@ -121,6 +130,17 @@ export interface FoundAgent {
   plan: string;
   installUrl: string;
   models?: string[];
+}
+
+/** FoundLocalServer describes a running local OpenAI-compatible inference server discovered on loopback. */
+export interface FoundLocalServer {
+  id: string;
+  name: string;
+  framework: string;
+  baseUrl: string;
+  port: number;
+  models: string[];
+  needsKey: boolean;
 }
 
 /** Settings are the Go-side studio preferences persisted in Application Support/Joka/settings.json. */
@@ -231,7 +251,10 @@ export interface UpdateSnapshot {
 
 /** Studio is the API of the poster studio page. */
 export const Studio = {
-  /** AIComplete runs a prompt against a configured HTTP provider or local CLI agent. */
+  /**
+   * AIComplete runs a prompt against a configured HTTP provider or local CLI agent.
+   * When req.StreamID is non-empty, text deltas are pushed incrementally via AIStream events and the request can be cancelled via CancelAIStream.
+   */
   aiComplete: bind<[AICompleteRequest], AICompleteResult>("Studio.AIComplete", (req: AICompleteRequest) => [req]),
   /** AITest performs a quick ping check against an HTTP provider or local CLI agent. */
   aiTest: bind<[AIProviderConfig], AITestResult>("Studio.AITest", (cfg: AIProviderConfig) => [cfg]),
@@ -239,6 +262,8 @@ export const Studio = {
   appInfo: bind<[], AppInfo>("Studio.AppInfo", () => []),
   /** BasketStatus returns the current collected basket items. */
   basketStatus: bind<[], BasketSnapshot>("Studio.BasketStatus", () => []),
+  /** CancelAIStream aborts an in-flight streaming AI request by its StreamID. */
+  cancelAIStream: bind<[string], void>("Studio.CancelAIStream", (streamID: string) => [streamID]),
   /** CheckUpdate checks the signed GitHub release feed for a newer version. */
   checkUpdate: bind<[], UpdateCheckResult>("Studio.CheckUpdate", () => []),
   /** ChooseExportDir lets the user pick a default directory for saving posters. */
@@ -252,6 +277,8 @@ export const Studio = {
   copyImage: bind<[string], void>("Studio.CopyImage", (png: string) => [png]),
   /** DetectAgents scans the machine for installed local AI CLI tools and their login states. */
   detectAgents: bind<[], FoundAgent[]>("Studio.DetectAgents", () => []),
+  /** DetectLocalServers probes standard loopback ports for running OpenAI-compatible local inference frameworks (LM Studio, oMLX, vLLM, llama.cpp, MLX, Ollama, Jan, etc.). */
+  detectLocalServers: bind<[], FoundLocalServer[]>("Studio.DetectLocalServers", () => []),
   /** DownloadUnsplashPhoto downloads the 1080px regular image and pings Unsplash's download endpoint per API terms. */
   downloadUnsplashPhoto: bind<[UnsplashPhoto], CapturedImage>("Studio.DownloadUnsplashPhoto", (photo: UnsplashPhoto) => [photo]),
   /**
@@ -295,6 +322,8 @@ export const Studio = {
   openExternal: bind<[string], void>("Studio.OpenExternal", (rawURL: string) => [rawURL]),
   /** OpenFolder opens a folder in Finder/Explorer, defaulting to the configured export directory. */
   openFolder: bind<[string], void>("Studio.OpenFolder", (path: string) => [path]),
+  /** ProbeLocalServer probes a user-specified loopback port or URL for an OpenAI-compatible local inference server and returns its loaded model list. */
+  probeLocalServer: bind<[string, string], FoundLocalServer>("Studio.ProbeLocalServer", (target: string, apiKey: string) => [target, apiKey]),
   /** RelaunchApp restarts Joka so a staged update takes effect immediately. */
   relaunchApp: bind<[], void>("Studio.RelaunchApp", () => []),
   /** RemoveBasketItem deletes one collected item from the basket by ID. */
@@ -344,6 +373,8 @@ export const Studio = {
 export const events = {
   /** BasketUpdated tells the page whenever the Multi-Grab Collector Basket changes. */
   basketUpdated: event<BasketSnapshot>("basketUpdated"),
+  /** AIStream pushes incremental AI generation chunks to the studio page. */
+  aiStream: event<AIStreamEvent>("aiStream"),
   /** Captured tells the page a new Delivery waits: it calls Studio.Take. */
   captured: event<number>("captured"),
   /** UpdateProgress tells the page how far the update download has progressed. */

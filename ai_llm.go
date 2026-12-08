@@ -100,6 +100,11 @@ func setAPIKey(providerID, key string) error {
 	return mygo.Secrets.Set(secretKey, []byte(trimmed))
 }
 
+func isLoopbackHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	return h == "localhost" || h == "127.0.0.1" || h == "::1" || h == "0.0.0.0"
+}
+
 func newHTTPClient(proxyURL string, timeout time.Duration) *http.Client {
 	transport := &http.Transport{
 		Proxy:               http.ProxyFromEnvironment,
@@ -109,7 +114,19 @@ func newHTTPClient(proxyURL string, timeout time.Duration) *http.Client {
 	}
 	if p := strings.TrimSpace(proxyURL); p != "" {
 		if parsed, err := url.Parse(p); err == nil && parsed.Scheme != "" {
-			transport.Proxy = http.ProxyURL(parsed)
+			transport.Proxy = func(req *http.Request) (*url.URL, error) {
+				if req != nil && req.URL != nil && isLoopbackHost(req.URL.Hostname()) {
+					return nil, nil
+				}
+				return parsed, nil
+			}
+		}
+	} else {
+		transport.Proxy = func(req *http.Request) (*url.URL, error) {
+			if req != nil && req.URL != nil && isLoopbackHost(req.URL.Hostname()) {
+				return nil, nil
+			}
+			return http.ProxyFromEnvironment(req)
 		}
 	}
 	return &http.Client{
@@ -260,24 +277,46 @@ func listProviderModels(ctx context.Context, cfg AIProviderConfig, apiKey, proxy
 		return nil, formatHTTPError(resp.StatusCode, body)
 	}
 
+	out, err := parseModelIDsFromBody(body)
+	if err != nil {
+		return nil, fmt.Errorf("解析模型列表失败：%w", err)
+	}
+	return out, nil
+}
+
+func parseModelIDsFromBody(body []byte) ([]string, error) {
 	var payload struct {
 		Data []struct {
 			ID string `json:"id"`
 		} `json:"data"`
+		Models []struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		} `json:"models"`
 	}
 	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, fmt.Errorf("解析模型列表失败：%w", err)
+		return nil, err
 	}
-	seen := make(map[string]struct{}, len(payload.Data))
-	out := make([]string, 0, len(payload.Data))
-	for _, item := range payload.Data {
-		id := strings.TrimSpace(item.ID)
+	seen := make(map[string]struct{}, len(payload.Data)+len(payload.Models))
+	out := make([]string, 0, len(payload.Data)+len(payload.Models))
+	add := func(raw string) {
+		id := strings.TrimSpace(raw)
 		if id == "" {
-			continue
+			return
 		}
 		if _, exists := seen[id]; !exists {
 			seen[id] = struct{}{}
 			out = append(out, id)
+		}
+	}
+	for _, item := range payload.Data {
+		add(item.ID)
+	}
+	for _, item := range payload.Models {
+		if item.ID != "" {
+			add(item.ID)
+		} else {
+			add(item.Name)
 		}
 	}
 	sort.Strings(out)

@@ -92,7 +92,19 @@ type AICompleteRequest struct {
 	System    string           `json:"system"`
 	User      string           `json:"user"`
 	MaxTokens int              `json:"maxTokens,omitempty"`
+	StreamID  string           `json:"streamId,omitempty"`
 }
+
+// AIStreamEvent delivers incremental text chunks for an in-flight streaming AI request.
+type AIStreamEvent struct {
+	StreamID string `json:"streamId"`
+	Delta    string `json:"delta,omitempty"`
+	Done     bool   `json:"done,omitempty"`
+	Error    string `json:"error,omitempty"`
+}
+
+// AIStream pushes incremental AI generation chunks to the studio page.
+var AIStream = mygo.NewEvent[AIStreamEvent]("aiStream")
 
 // AICompleteResult returns the generated text and elapsed latency in milliseconds.
 type AICompleteResult struct {
@@ -118,6 +130,8 @@ type Studio struct {
 	pending          *Delivery
 	shortcut         string
 	shortcutErr      string
+	aiStreamMu       sync.Mutex
+	aiStreams        map[string]context.CancelFunc
 	auxShortcuts     []string
 	basket           []basketEntry
 	lastClipImgCount int
@@ -766,15 +780,104 @@ func (s *Studio) DetectAgents(ctx context.Context) []FoundAgent {
 	return detectLocalAgents(ctx)
 }
 
+// DetectLocalServers probes standard loopback ports for running OpenAI-compatible local inference frameworks (LM Studio, oMLX, vLLM, llama.cpp, MLX, Ollama, Jan, etc.).
+func (s *Studio) DetectLocalServers(ctx context.Context) []FoundLocalServer {
+	return detectLocalServers(ctx)
+}
+
+// ProbeLocalServer probes a user-specified loopback port or URL for an OpenAI-compatible local inference server and returns its loaded model list.
+func (s *Studio) ProbeLocalServer(ctx context.Context, target, apiKey string) (FoundLocalServer, error) {
+	return probeLocalServer(ctx, target, apiKey)
+}
+
+// CancelAIStream aborts an in-flight streaming AI request by its StreamID.
+func (s *Studio) CancelAIStream(streamID string) {
+	id := strings.TrimSpace(streamID)
+	if id == "" {
+		return
+	}
+	s.aiStreamMu.Lock()
+	cancel := s.aiStreams[id]
+	delete(s.aiStreams, id)
+	s.aiStreamMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
 // AIComplete runs a prompt against a configured HTTP provider or local CLI agent.
+// When req.StreamID is non-empty, text deltas are pushed incrementally via AIStream events and the request can be cancelled via CancelAIStream.
 func (s *Studio) AIComplete(ctx context.Context, req AICompleteRequest) (AICompleteResult, error) {
 	started := time.Now()
 	settings := loadSettings()
+	streamID := strings.TrimSpace(req.StreamID)
+	isCLI := req.Provider.Protocol == "cli" || strings.HasPrefix(req.Provider.ID, "cli-")
+
+	if streamID != "" {
+		streamCtx, cancel := context.WithCancel(ctx)
+		s.aiStreamMu.Lock()
+		if s.aiStreams == nil {
+			s.aiStreams = make(map[string]context.CancelFunc)
+		}
+		if prev := s.aiStreams[streamID]; prev != nil {
+			prev()
+		}
+		s.aiStreams[streamID] = cancel
+		s.aiStreamMu.Unlock()
+
+		defer func() {
+			cancel()
+			s.aiStreamMu.Lock()
+			delete(s.aiStreams, streamID)
+			s.aiStreamMu.Unlock()
+		}()
+
+		emitStream := func(ev AIStreamEvent) {
+			if studioWin != nil {
+				AIStream.Emit(studioWin, ev)
+			}
+		}
+		coalescer := newStreamCoalescer(func(chunk string) {
+			emitStream(AIStreamEvent{
+				StreamID: streamID,
+				Delta:    chunk,
+			})
+		})
+
+		var (
+			text string
+			err  error
+		)
+		if isCLI {
+			kind := strings.TrimPrefix(req.Provider.ID, "cli-")
+			text, err = runLocalAgentStream(streamCtx, kind, req.Provider.Model, req.System, req.User, settings.Proxy, coalescer.Push)
+		} else {
+			text, err = completeHTTPStream(streamCtx, req.Provider, getAPIKey(req.Provider.ID), req.System, req.User, settings.Proxy, req.MaxTokens, coalescer.Push)
+		}
+		coalescer.Flush()
+		if err != nil {
+			emitStream(AIStreamEvent{
+				StreamID: streamID,
+				Done:     true,
+				Error:    err.Error(),
+			})
+			return AICompleteResult{}, err
+		}
+		emitStream(AIStreamEvent{
+			StreamID: streamID,
+			Done:     true,
+		})
+		return AICompleteResult{
+			Text:      text,
+			LatencyMs: time.Since(started).Milliseconds(),
+		}, nil
+	}
+
 	var (
 		text string
 		err  error
 	)
-	if req.Provider.Protocol == "cli" || strings.HasPrefix(req.Provider.ID, "cli-") {
+	if isCLI {
 		kind := strings.TrimPrefix(req.Provider.ID, "cli-")
 		text, err = runLocalAgent(ctx, kind, req.Provider.Model, req.System, req.User, settings.Proxy)
 	} else {

@@ -1,10 +1,10 @@
 /**
  * [INPUT]: depends on react, core/types, core/fonts, core/renderer, core/canvasElements, core/color
- * [OUTPUT]: exports usePosterRender hook providing 60FPS direct-canvas preview (zero toBlob PNG lag), 1x fast interactive drag rendering, 2x Retina settle, and exportReady state
+ * [OUTPUT]: exports usePosterRender hook providing 60FPS direct-canvas preview (zero toBlob PNG lag), 1x fast interactive drag rendering, 2x Retina settle, resolved loaded CSS font families for WYSIWYG inline editing, and exportReady state
  * [POS]: preview rendering pipeline hook inside src/studio/, extracted from App.tsx
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { preloadCanvasElements } from '../core/canvasElements';
 import { resolveCardSurfaceTheme, resolveEffectiveTheme } from '../core/color';
 import { POSTER_FONTS, loadLatinFont, loadPosterFont } from '../core/fonts';
@@ -67,6 +67,7 @@ export function usePosterRender({
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [truncated, setTruncated] = useState(false);
   const [interactiveRects, setInteractiveRects] = useState<InteractiveOverlayRects | null>(null);
+  const [resolvedFamilies, setResolvedFamilies] = useState<Record<string, string>>({});
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const layoutBlocksRef = useRef<LayoutBlockRect[]>([]);
@@ -166,6 +167,24 @@ export function usePosterRender({
         }
         if (request.signal.aborted) return;
       }
+      const syncResolvedFamilies = () => {
+        if (resolvedFamilyMap.size === 0) return;
+        setResolvedFamilies((prev) => {
+          let changed = false;
+          for (const [id, fam] of resolvedFamilyMap) {
+            if (prev[id] !== fam) {
+              changed = true;
+              break;
+            }
+          }
+          if (!changed) return prev;
+          const next = { ...prev };
+          for (const [id, fam] of resolvedFamilyMap) {
+            next[id] = fam;
+          }
+          return next;
+        });
+      };
       const buildCatalog = () =>
         resolvedFamilyMap.size > 0
           ? fonts.map((f) =>
@@ -178,6 +197,7 @@ export function usePosterRender({
           if (request.signal.aborted) return;
         }
         setLoadingFontId(null);
+        syncResolvedFamilies();
         draw(activeFont, activeFont.name, true, buildCatalog());
         return;
       }
@@ -203,8 +223,10 @@ export function usePosterRender({
       setLoadingFontId(null);
       if (loadedFamily) {
         resolvedFamilyMap.set(activeFont.id, loadedFamily);
+        syncResolvedFamilies();
         draw({ ...activeFont, family: loadedFamily }, activeFont.name, true, buildCatalog());
       } else {
+        syncResolvedFamilies();
         draw(fallbackFont, '系统字体', true, buildCatalog());
       }
     };
@@ -242,11 +264,29 @@ export function usePosterRender({
     skipElementId,
   ]);
 
+  const resolvedFont = useMemo(
+    () =>
+      resolvedFamilies[activeFont.id]
+        ? { ...activeFont, family: resolvedFamilies[activeFont.id]! }
+        : activeFont,
+    [activeFont, resolvedFamilies],
+  );
+
+  const resolvedFonts = useMemo(
+    () =>
+      fonts.map((f) =>
+        resolvedFamilies[f.id] ? { ...f, family: resolvedFamilies[f.id]! } : f,
+      ),
+    [fonts, resolvedFamilies],
+  );
+
   return {
     canvasRef,
     layoutBlocksRef,
     logicalDimensionsRef,
     resolvedFontRef,
+    resolvedFont,
+    resolvedFonts,
     interactiveRects,
     loadingFontId,
     previewCanvas,

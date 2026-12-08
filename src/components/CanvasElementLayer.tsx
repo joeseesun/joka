@@ -48,6 +48,7 @@ import { CanvasMultiSelectBar } from './CanvasMultiSelectBar';
 interface CanvasElementLayerProps {
   elements: CanvasElement[];
   activeTheme: PosterTheme;
+  activeFont?: PosterFont;
   fonts?: PosterFont[];
   latinFontId?: LatinFontId;
   inlineImages?: Record<string, HTMLImageElement | null>;
@@ -142,6 +143,7 @@ type CopiedStyleSnapshot = Pick<
 export function CanvasElementLayer({
   elements,
   activeTheme,
+  activeFont,
   fonts = [],
   latinFontId,
   inlineImages,
@@ -1204,9 +1206,10 @@ export function CanvasElementLayer({
         const curLayer = el.layer ?? 'front';
         const curFrame = el.frameStyle ?? 'rounded';
 
-        const chosenFont = el.fontId ? fonts.find((f) => f.id === el.fontId) : undefined;
-        const freeFontStack = chosenFont
-          ? getFontStack(chosenFont, latinFontId)
+        const effectiveFont =
+          (el.fontId ? fonts.find((f) => f.id === el.fontId) : undefined) ?? activeFont;
+        const freeFontStack = effectiveFont
+          ? getFontStack(effectiveFont, latinFontId)
           : '"LXGW WenKai", "Noto Sans SC", sans-serif';
         const freeTextColor =
           el.colorMode === 'custom' && el.customColor
@@ -1330,8 +1333,9 @@ export function CanvasElementLayer({
                   color: freeTextColor,
                   fontFamily: freeFontStack,
                   fontSize: `${Math.max(10, Math.round(curFontSize * cssScale))}px`,
-                  fontWeight: el.fontWeight === 'bold' ? 700 : chosenFont?.weight ?? 500,
+                  fontWeight: el.fontWeight === 'bold' ? 700 : effectiveFont?.weight ?? 500,
                   fontStyle: el.fontItalic ? 'italic' : 'normal',
+                  letterSpacing: el.letterSpacing ? `${el.letterSpacing}em` : undefined,
                   textAlign: el.textAlign ?? 'left',
                   lineHeight: el.lineHeight ?? 1.35,
                   backgroundColor:
@@ -1486,8 +1490,9 @@ export function CanvasElementLayer({
                     color: freeTextColor,
                     fontFamily: freeFontStack,
                     fontSize: `${Math.max(11, Math.round(curFontSize * cssScale))}px`,
-                    fontWeight: el.fontWeight === 'bold' ? 700 : chosenFont?.weight ?? 500,
+                    fontWeight: el.fontWeight === 'bold' ? 700 : effectiveFont?.weight ?? 500,
                     fontStyle: el.fontItalic ? 'italic' : 'normal',
+                    letterSpacing: el.letterSpacing ? `${el.letterSpacing}em` : undefined,
                     textAlign: el.textAlign ?? 'left',
                     lineHeight: el.lineHeight ?? 1.35,
                   }}
@@ -1535,6 +1540,7 @@ export function CanvasElementLayer({
                     commitInlineText(el, draftEditText);
                     setEditingTextId(null);
                   }}
+                  style={{ fontFamily: freeFontStack }}
                   className="w-full bg-transparent text-center text-[12px] font-bold text-[#181426] outline-none"
                 />
               </div>

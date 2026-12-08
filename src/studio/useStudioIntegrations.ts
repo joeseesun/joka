@@ -22,6 +22,7 @@ import {
 import {
   checkUpdateNative,
   detectLocalAgentsNative,
+  detectLocalServersNative,
   getAppInfoNative,
   getNativeSettings,
   getUpdateStatusNative,
@@ -36,6 +37,7 @@ import {
   subscribeUpdateState,
   type AppInfo,
   type FoundAgent,
+  type FoundLocalServer,
   type Settings,
   type UpdateCheckResult,
   type UpdateProgressEvent,
@@ -121,6 +123,8 @@ export function useStudioIntegrations({
   const [keyState, setKeyState] = useState<Record<string, boolean>>({});
   const [agents, setAgents] = useState<FoundAgent[]>([]);
   const [agentsChecking, setAgentsChecking] = useState(false);
+  const [localServers, setLocalServers] = useState<FoundLocalServer[]>([]);
+  const [localServersChecking, setLocalServersChecking] = useState(false);
   const [customShortcuts, setCustomShortcuts] = useState<ShortcutMap>({});
   const [draftHistory, setDraftHistory] = useState<DraftSnapshot[]>([]);
   const [appInfo, setAppInfo] = useState<AppInfo>({
@@ -137,12 +141,31 @@ export function useStudioIntegrations({
     error: null,
   });
 
-  const refreshKeyState = useCallback(async () => {
-    const ids = AI_PRESETS.filter((p) => p.needsKey).map((p) => p.id);
+  const refreshKeyState = useCallback(async (extraIds: string[] = []) => {
+    const ids = Array.from(
+      new Set([
+        ...AI_PRESETS.map((p) => p.id),
+        ...extraIds,
+      ]),
+    );
     const res = await hasAPIKeysNative(ids);
     setKeyState(res);
     return res;
   }, []);
+
+  const refreshLocalServers = useCallback(async () => {
+    setLocalServersChecking(true);
+    try {
+      const found = await detectLocalServersNative();
+      setLocalServers(found);
+      if (found.length > 0) {
+        await refreshKeyState(found.map((s) => s.id));
+      }
+      return found;
+    } finally {
+      setLocalServersChecking(false);
+    }
+  }, [refreshKeyState]);
 
   const persistNativeSettings = useCallback(async (next: Settings) => {
     const saved = await saveNativeSettings(next).catch(() => next);
@@ -346,11 +369,12 @@ export function useStudioIntegrations({
         setUpdateState(snapshotToUpdateState(updateSnap));
       }
       void refreshAgents(latestSettings, keys);
+      void refreshLocalServers();
     })();
     return () => {
       active = false;
     };
-  }, [onOpenSettingsFromMenu, ready, refreshKeyState, showToast]);
+  }, [onOpenSettingsFromMenu, ready, refreshKeyState, refreshLocalServers, showToast]);
 
   useEffect(() => {
     const unsubProgress = subscribeUpdateProgress((ev) => {
@@ -371,9 +395,13 @@ export function useStudioIntegrations({
     });
     const unsubSettings = subscribeOpenSettings((tab) => {
       const valid: SettingsTabId =
-        tab === 'ai' || tab === 'shortcuts' || tab === 'general' || tab === 'about'
+        tab === 'ai' ||
+        tab === 'shortcuts' ||
+        tab === 'general' ||
+        tab === 'advanced' ||
+        tab === 'about'
           ? tab
-          : 'ai';
+          : 'general';
       onOpenSettingsFromMenu(valid);
     });
     return () => {
@@ -391,6 +419,9 @@ export function useStudioIntegrations({
     agents,
     agentsChecking,
     refreshAgents,
+    localServers,
+    localServersChecking,
+    refreshLocalServers,
     customShortcuts,
     updateCustomShortcuts,
     draftHistory,

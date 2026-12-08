@@ -210,6 +210,9 @@ export default function App() {
     agents,
     agentsChecking,
     refreshAgents,
+    localServers,
+    localServersChecking,
+    refreshLocalServers,
     customShortcuts,
     updateCustomShortcuts,
     draftHistory,
@@ -231,13 +234,13 @@ export default function App() {
   });
 
   const activeEngine = useMemo(
-    () => resolveActiveEngine(nativeSettings, keyState, agents),
-    [nativeSettings, keyState, agents],
+    () => resolveActiveEngine(nativeSettings, keyState, agents, localServers),
+    [nativeSettings, keyState, agents, localServers],
   );
 
   const handleSelectAiEngine = useCallback(
     async (providerId: string, model?: string) => {
-      const merged = mergeProviders(nativeSettings.providers, agents);
+      const merged = mergeProviders(nativeSettings.providers, agents, localServers);
       const target = merged[providerId];
       if (!target) return;
       const nextModel = model ?? target.model;
@@ -460,6 +463,8 @@ export default function App() {
     layoutBlocksRef,
     logicalDimensionsRef,
     resolvedFontRef,
+    resolvedFont,
+    resolvedFonts,
     interactiveRects,
     loadingFontId,
     previewCanvas,
@@ -662,12 +667,86 @@ export default function App() {
   addFloatingDataUrlRef.current = handleAddFloatingImageDataUrl;
   addFloatingFileRef.current = handleAddFloatingImageFile;
 
+  const hasCanvasContent = Boolean(
+    input.text.trim() ||
+      input.attribution.trim() ||
+      input.kicker?.trim() ||
+      (input.elements && input.elements.length > 0) ||
+      photoDataUrl,
+  );
+
+  const handleClearCanvas = useCallback(() => {
+    const curInput = inputRef.current;
+    const curPhotoUrl = photoDataUrl;
+    const curPhotoMode = photoMode;
+    const hasAny = Boolean(
+      curInput.text.trim() ||
+        curInput.attribution.trim() ||
+        curInput.kicker?.trim() ||
+        (curInput.elements && curInput.elements.length > 0) ||
+        curPhotoUrl,
+    );
+    if (!hasAny) {
+      showToast('画布已经是空的', 'info');
+      return;
+    }
+    if (curInput.text.trim() || (curInput.elements && curInput.elements.length > 0)) {
+      void recordDraftSnapshot(curInput, '清空画布前备份');
+    }
+    setStudioState((prev) => ({
+      prefs: {
+        ...prev.prefs,
+        typography: {
+          ...prev.prefs.typography,
+          textBox: undefined,
+          slideFontIds: undefined,
+        },
+      },
+      input: {
+        text: '',
+        attribution: '',
+        kicker: '',
+        sourceUrl: undefined,
+        elements: [],
+      },
+    }));
+    setSlideIndex(0);
+    setAlbumMode(false);
+    if (curPhotoUrl) {
+      void handleClearPhoto();
+    }
+    showToast('已清空画布内容（已保留主题与字体）', 'info', {
+      label: '撤销',
+      onAction: () => {
+        undo();
+        if (curPhotoUrl) {
+          void applyPhotoDataUrl(curPhotoUrl).then((ok) => {
+            if (ok && curPhotoMode !== 'none') {
+              handleChangePhotoMode(curPhotoMode);
+            }
+          });
+        }
+      },
+    });
+  }, [
+    photoDataUrl,
+    photoMode,
+    recordDraftSnapshot,
+    setStudioState,
+    handleClearPhoto,
+    showToast,
+    undo,
+    applyPhotoDataUrl,
+    handleChangePhotoMode,
+  ]);
+
   useStudioKeyboard({
     modalOpen: lookbookOpen || settingsOpen || aiModalOpen || assetModalTab !== null,
     slidesCount: slides.length,
     customShortcuts,
     onUndo: undo,
     onRedo: redo,
+    onClearCanvas: handleClearCanvas,
     onPrevSlide: () => setSlideIndex((i) => Math.max(0, i - 1)),
     onNextSlide: () => setSlideIndex((i) => Math.min(slides.length - 1, i + 1)),
     onSelectSlide: setSlideIndex,
@@ -679,7 +758,7 @@ export default function App() {
     onCopy: () => void handleCopy(),
     onDownload: () => void handleDownload(),
     onDownloadAll: () => void handleDownloadAll(),
-    onOpenSettings: () => openSettings('ai'),
+    onOpenSettings: () => openSettings('general'),
   });
 
   const handleApplyAiMarkdown = useCallback(
@@ -799,6 +878,8 @@ export default function App() {
         onSkipUpdate={skipUpdate}
         onUndo={undo}
         onRedo={redo}
+        hasCanvasContent={hasCanvasContent}
+        onClearCanvas={handleClearCanvas}
         onOpenAiStudio={() => openAiStudio('writeXhs')}
         onOpenLookbook={() => setLookbookOpen(true)}
         onRandomInspiration={handleRandomInspiration}
@@ -821,7 +902,7 @@ export default function App() {
           pixelHeight={dimensions.height}
           fontBusy={loadingFontId !== null}
           fontName={loadingFontId ? activeFont.name : previewFontName || activeFont.name}
-          fonts={allFonts}
+          fonts={resolvedFonts}
           globalFontId={prefs.fontId}
           activeSlideFontId={activeFont.id}
           hasSlideFontOverride={hasSlideFontOverride}
@@ -872,7 +953,7 @@ export default function App() {
           onSmartSliceExport={(r) => void handleSmartSliceExport(r)}
           exportingAll={exportingAll}
           interactiveRects={interactiveRects}
-          activeFont={activeFont}
+          activeFont={resolvedFont}
           onChangePhotoMode={handleChangePhotoMode}
           onChangePhotoAspectRatio={(ratio) =>
             setPrefs((prev) => ({
@@ -941,6 +1022,8 @@ export default function App() {
             }))
           }
           isPureCanvas={prefs.themeId === 'pure-canvas'}
+          hasCanvasContent={hasCanvasContent}
+          onClearCanvas={handleClearCanvas}
           modalOpen={lookbookOpen || settingsOpen || aiModalOpen || assetModalTab !== null}
           onTogglePureCanvas={() => {
             if (prefs.themeId === 'pure-canvas') {
@@ -1051,6 +1134,11 @@ export default function App() {
         onDetectAgents={async () => {
           await refreshAgents();
         }}
+        localServers={localServers}
+        localServersChecking={localServersChecking}
+        onDetectLocalServers={async () => {
+          await refreshLocalServers();
+        }}
         nativeStatus={nativeStatus}
         onSetGlobalShortcut={handleSetGlobalShortcut}
         onGrantAccess={async () => {
@@ -1085,6 +1173,7 @@ export default function App() {
         engineLabel={activeEngine.label}
         nativeSettings={nativeSettings}
         agents={agents}
+        localServers={localServers}
         keyState={keyState}
         onSelectEngine={(providerId, model) => void handleSelectAiEngine(providerId, model)}
         onClose={() => setAiModalOpen(false)}

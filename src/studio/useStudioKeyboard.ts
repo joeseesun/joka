@@ -19,6 +19,7 @@ interface UseStudioKeyboardOptions {
   customShortcuts: ShortcutMap;
   onUndo: () => void;
   onRedo: () => void;
+  onClearCanvas?: () => void;
   onPrevSlide: () => void;
   onNextSlide: () => void;
   onSelectSlide: (index: number) => void;
@@ -39,6 +40,7 @@ export function useStudioKeyboard({
   customShortcuts,
   onUndo,
   onRedo,
+  onClearCanvas,
   onPrevSlide,
   onNextSlide,
   onSelectSlide,
@@ -78,6 +80,19 @@ export function useStudioKeyboard({
       if (!isEditable && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         onUndo();
+        return;
+      }
+
+      if (
+        !isEditable &&
+        onClearCanvas &&
+        (e.metaKey || e.ctrlKey) &&
+        e.shiftKey &&
+        !e.altKey &&
+        (e.key === 'Backspace' || e.key === 'Delete')
+      ) {
+        e.preventDefault();
+        onClearCanvas();
         return;
       }
 
@@ -171,6 +186,7 @@ export function useStudioKeyboard({
     customShortcuts,
     onUndo,
     onRedo,
+    onClearCanvas,
     onPrevSlide,
     onNextSlide,
     onSelectSlide,

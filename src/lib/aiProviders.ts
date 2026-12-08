@@ -4,7 +4,12 @@
  * [POS]: SubCast-style provider catalogue & resolution layer inside src/lib/
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
-import type { AIProviderConfig, FoundAgent, Settings } from '../native/bridge';
+import type {
+  AIProviderConfig,
+  FoundAgent,
+  FoundLocalServer,
+  Settings,
+} from '../native/bridge';
 
 export const RECOMMENDED_PROVIDER_IDS = ['deepseek', 'doubao', 'siliconflow', 'openrouter'];
 
@@ -217,9 +222,23 @@ export function agentToProviderConfig(agent: FoundAgent): AIProviderConfig {
   };
 }
 
+export function localServerToProviderConfig(srv: FoundLocalServer): AIProviderConfig {
+  return {
+    id: srv.id,
+    name: srv.name,
+    group: 'local',
+    protocol: 'openai',
+    baseUrl: srv.baseUrl,
+    model: srv.models[0] ?? '',
+    models: srv.models ?? [],
+    needsKey: srv.needsKey,
+  };
+}
+
 export function mergeProviders(
   saved?: Record<string, AIProviderConfig>,
   agents: FoundAgent[] = [],
+  localServers: FoundLocalServer[] = [],
 ): Record<string, AIProviderConfig> {
   const merged: Record<string, AIProviderConfig> = {};
   for (const preset of AI_PRESETS) {
@@ -231,6 +250,33 @@ export function mergeProviders(
           models: existing.models?.length ? existing.models : preset.models,
         }
       : { ...preset };
+  }
+  // Preserve any custom/discovered local inference servers already persisted in settings.json
+  if (saved) {
+    for (const [id, cfg] of Object.entries(saved)) {
+      if (!merged[id] && cfg.protocol !== 'cli') {
+        merged[id] = { ...cfg };
+      }
+    }
+  }
+  // Overlay live discovered local inference servers (LM Studio, oMLX, vLLM, llama.cpp, MLX, Ollama, etc.)
+  for (const srv of localServers) {
+    const base = localServerToProviderConfig(srv);
+    const existing = merged[srv.id];
+    const liveModels = srv.models?.length ? srv.models : (existing?.models ?? []);
+    const chosenModel =
+      existing?.model && (!liveModels.length || liveModels.includes(existing.model))
+        ? existing.model
+        : (liveModels[0] ?? existing?.model ?? '');
+    merged[srv.id] = {
+      ...base,
+      ...(existing ?? {}),
+      name: srv.name || existing?.name || base.name,
+      baseUrl: existing?.baseUrl?.trim() ? existing.baseUrl : srv.baseUrl,
+      models: liveModels,
+      model: chosenModel,
+      needsKey: srv.needsKey,
+    };
   }
   for (const ag of agents) {
     const id = agentProviderId(ag.kind);
@@ -268,8 +314,9 @@ export function resolveActiveEngine(
   settings: Settings,
   keyState: Record<string, boolean>,
   agents: FoundAgent[],
+  localServers: FoundLocalServer[] = [],
 ): { provider: AIProviderConfig | null; ready: boolean; label: string } {
-  const providers = mergeProviders(settings.providers, agents);
+  const providers = mergeProviders(settings.providers, agents, localServers);
   const chosenId = settings.activeProvider;
   if (chosenId && providers[chosenId]) {
     const p = providers[chosenId]!;

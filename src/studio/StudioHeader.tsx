@@ -9,6 +9,7 @@ import {
   Copy,
   Dices,
   Download,
+  Eraser,
   Feather,
   FolderDown,
   GalleryHorizontalEnd,
@@ -68,6 +69,8 @@ interface StudioHeaderProps {
   onSkipUpdate: (version: string) => Promise<void>;
   onUndo: () => void;
   onRedo: () => void;
+  hasCanvasContent?: boolean;
+  onClearCanvas?: () => void;
   onOpenAiStudio: () => void;
   onOpenLookbook: () => void;
   onRandomInspiration: () => void;
@@ -107,6 +110,8 @@ export function StudioHeader({
   onSkipUpdate,
   onUndo,
   onRedo,
+  hasCanvasContent = false,
+  onClearCanvas,
   onOpenAiStudio,
   onOpenLookbook,
   onRandomInspiration,
@@ -309,6 +314,23 @@ export function StudioHeader({
                   </kbd>
                 )}
               </button>
+              {onClearCanvas && (
+                <button
+                  type="button"
+                  disabled={!hasCanvasContent}
+                  className={`${MENU_ITEM} disabled:opacity-40`}
+                  onClick={() => {
+                    onClearCanvas();
+                    close();
+                  }}
+                >
+                  <Eraser size={13} className="text-rose-500" />
+                  <span className="flex-1 whitespace-nowrap">清空画布内容</span>
+                  <kbd className="rounded bg-[#F5F4FA] px-1.5 py-0.5 font-mono text-[10px] text-[#8C85A3]">
+                    {IS_MAC ? '⇧⌘⌫' : 'Ctrl+Shift+⌫'}
+                  </kbd>
+                </button>
+              )}
               <button
                 type="button"
                 className={MENU_ITEM}
@@ -356,7 +378,7 @@ export function StudioHeader({
           <button
             type="button"
             aria-label="打开偏好设置"
-            onClick={() => onOpenSettings('ai')}
+            onClick={() => onOpenSettings('general')}
             className="relative inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E6E3F0] bg-white text-[#57506E] transition hover:border-[#D4CEE6] hover:bg-[#F7F6FC] hover:text-[#181426]"
           >
             <Settings size={14} />

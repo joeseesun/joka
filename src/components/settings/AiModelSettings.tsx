@@ -5,15 +5,23 @@
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 import { useMemo, useState } from 'react';
-import { ChevronDown, Loader2, RefreshCw } from 'lucide-react';
+import { ChevronDown, Loader2, Plus, RefreshCw, Server } from 'lucide-react';
 import {
   AI_GROUPS,
   RECOMMENDED_PROVIDER_IDS,
   agentProviderId,
+  isEngineReady,
+  localServerToProviderConfig,
   mergeProviders,
   resolveActiveEngine,
 } from '../../lib/aiProviders';
-import type { AIProviderConfig, FoundAgent, Settings } from '../../native/bridge';
+import {
+  probeLocalServerNative,
+  type AIProviderConfig,
+  type FoundAgent,
+  type FoundLocalServer,
+  type Settings,
+} from '../../native/bridge';
 import { Tooltip } from '../ui/Tooltip';
 import {
   AgentDetailEditor,
@@ -29,6 +37,9 @@ interface AiModelSettingsProps {
   agents: FoundAgent[];
   agentsChecking: boolean;
   onDetectAgents: () => Promise<void>;
+  localServers: FoundLocalServer[];
+  localServersChecking: boolean;
+  onDetectLocalServers: () => Promise<void>;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
@@ -40,25 +51,46 @@ export function AiModelSettings({
   agents,
   agentsChecking,
   onDetectAgents,
+  localServers,
+  localServersChecking,
+  onDetectLocalServers,
   onNotify,
 }: AiModelSettingsProps) {
   const providersMap = useMemo(
-    () => mergeProviders(nativeSettings.providers, agents),
-    [nativeSettings.providers, agents],
+    () => mergeProviders(nativeSettings.providers, agents, localServers),
+    [nativeSettings.providers, agents, localServers],
   );
   const activeEngine = useMemo(
-    () => resolveActiveEngine(nativeSettings, keyState, agents),
-    [nativeSettings, keyState, agents],
+    () => resolveActiveEngine(nativeSettings, keyState, agents, localServers),
+    [nativeSettings, keyState, agents, localServers],
   );
 
   const [selectedId, setSelectedId] = useState<string>(
     activeEngine.provider?.id ?? 'deepseek',
   );
   const [moreProviders, setMoreProviders] = useState(false);
+  const [probeOpen, setProbeOpen] = useState(false);
+  const [probeTarget, setProbeTarget] = useState('');
+  const [probing, setProbing] = useState(false);
+
+  const discoveredLocalIds = useMemo(
+    () => new Set(localServers.map((s) => s.id)),
+    [localServers],
+  );
+  const savedLocalCustomProviders = useMemo(
+    () =>
+      Object.values(providersMap).filter(
+        (p) => p.group === 'local' && p.id.startsWith('local-') && !discoveredLocalIds.has(p.id),
+      ),
+    [providersMap, discoveredLocalIds],
+  );
 
   const apiProviders = useMemo(
-    () => Object.values(providersMap).filter((p) => p.protocol !== 'cli'),
-    [providersMap],
+    () =>
+      Object.values(providersMap).filter(
+        (p) => p.protocol !== 'cli' && !(p.group === 'local' && (discoveredLocalIds.has(p.id) || p.id.startsWith('local-'))),
+      ),
+    [providersMap, discoveredLocalIds],
   );
   const featuredApis = useMemo(() => {
     const picked = apiProviders.filter(
@@ -94,34 +126,124 @@ export function AiModelSettings({
   };
 
   const setAsDefault = async (id: string) => {
+    const target = providersMap[id];
     await onSaveNativeSettings({
       ...nativeSettings,
+      providers: target
+        ? {
+            ...(nativeSettings.providers ?? {}),
+            [id]: target,
+          }
+        : nativeSettings.providers,
       activeProvider: id,
       modelChosen: true,
     });
-    onNotify(`已将「${providersMap[id]?.name ?? id}」设为默认 AI 引擎`, 'success');
+    onNotify(`已将「${target?.name ?? id}」设为默认 AI 引擎`, 'success');
   };
+
+  const handleProbeCustomPort = async () => {
+    const target = probeTarget.trim();
+    if (!target || probing) return;
+    setProbing(true);
+    try {
+      const found = await probeLocalServerNative(target);
+      const cfg = localServerToProviderConfig(found);
+      await updateProvider(cfg);
+      setSelectedId(cfg.id);
+      setProbeTarget('');
+      setProbeOpen(false);
+      await onDetectLocalServers();
+      onNotify(
+        found.models.length > 0
+          ? `已接入 ${found.name}，发现 ${found.models.length} 个模型（${found.models[0]}）`
+          : found.needsKey
+            ? `已发现 ${found.name}，请填入对应 API Key`
+            : `已接入 ${found.name}`,
+        'success',
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : '未检测到可用的本机推理服务', 'error');
+    } finally {
+      setProbing(false);
+    }
+  };
+
+  const readyEngines = useMemo(
+    () =>
+      Object.values(providersMap).filter((p) => {
+        if (p.protocol === 'cli') {
+          return isEngineReady(p, keyState, agents);
+        }
+        if (p.group === 'local') {
+          return discoveredLocalIds.has(p.id) && (!p.needsKey || Boolean(keyState[p.id]));
+        }
+        return Boolean(keyState[p.id]);
+      }),
+    [providersMap, keyState, agents, discoveredLocalIds],
+  );
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E6E3F0] bg-[#F7F6FC] px-3.5 py-2.5">
-        <div className="min-w-0">
-          <p className="text-[12.5px] font-semibold text-[#181426]">
-            当前默认引擎：{activeEngine.label}
-          </p>
-          <p className="text-[11px] text-[#57506E]">
-            {activeEngine.ready
-              ? '已就绪，可用于「AI 创作」、长文拆小红书多图、金句润色和配文生成。'
-              : '请从下方选择已登录的本机 AI CLI，或填写任意服务商 API Key。'}
-          </p>
+      <div className="space-y-2.5 rounded-2xl border border-[#DFD5FA] bg-[#FAF9FE] px-4 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                activeEngine.ready ? 'bg-[#10B981]' : 'bg-[#F59E0B]'
+              }`}
+            />
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-bold text-[#181426]">
+                当前默认引擎：{activeEngine.label}
+              </p>
+              <p className="text-[11.5px] text-[#57506E]">
+                {activeEngine.ready
+                  ? '已就绪，可用于 AI 流式多图创作、长文拆卡、润色高亮与配文生成。'
+                  : '从下方任选一个本机 AI CLI、本机推理服务，或填入云端 API Key 即可开始使用。'}
+              </p>
+            </div>
+          </div>
+          {nativeSettings.autoPicked &&
+            activeEngine.provider?.id === nativeSettings.autoPicked &&
+            !nativeSettings.modelChosen && (
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#047857]">
+                已自动接入本机 AI
+              </span>
+            )}
         </div>
-        {nativeSettings.autoPicked &&
-          activeEngine.provider?.id === nativeSettings.autoPicked &&
-          !nativeSettings.modelChosen && (
-            <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[10.5px] font-medium text-[#047857]">
-              已自动接入本机 AI
+
+        {readyEngines.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-[#ECE9F5] pt-2.5">
+            <span className="shrink-0 text-[11px] font-semibold text-[#8C85A3]">
+              已就绪 · 快速切换：
             </span>
-          )}
+            {readyEngines.slice(0, 6).map((eng) => {
+              const active = activeEngine.provider?.id === eng.id;
+              return (
+                <button
+                  key={eng.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedId(eng.id);
+                    if (!active) void setAsDefault(eng.id);
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                    active
+                      ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
+                      : 'border-[#E6E3F0] bg-white text-[#181426] hover:border-[#C4B5FD] hover:bg-[#F4F0FF]'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      active ? 'bg-white' : 'bg-[#10B981]'
+                    }`}
+                  />
+                  <span>{eng.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="grid min-h-[380px] grid-cols-1 gap-4 md:grid-cols-[235px_minmax(0,1fr)]">
@@ -177,6 +299,149 @@ export function AiModelSettings({
                       </span>
                       <span className="shrink-0 text-[10px] text-[#8C85A3]">
                         {isDef ? '默认' : st.text}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-[#E6E3F0] pt-2.5">
+            <div className="mb-1.5 flex items-center justify-between px-1">
+              <span className="text-[11px] font-bold text-[#57506E]">
+                本机推理服务（免 Key）
+              </span>
+              <div className="flex items-center gap-0.5">
+                <Tooltip content="探测自定义端口（如 oMLX / llama.cpp / vLLM）" side="top">
+                  <button
+                    type="button"
+                    aria-label="探测自定义本机端口"
+                    onClick={() => setProbeOpen((v) => !v)}
+                    className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors ${
+                      probeOpen
+                        ? 'bg-[#EDE9FE] text-[#6D28D9]'
+                        : 'text-[#57506E] hover:bg-white hover:text-[#181426]'
+                    }`}
+                  >
+                    <Plus size={12} />
+                  </button>
+                </Tooltip>
+                <Tooltip content="扫描本机推理服务（LM Studio / oMLX / vLLM / llama.cpp / Ollama）" side="top">
+                  <button
+                    type="button"
+                    aria-label="扫描本机推理服务"
+                    onClick={() => void onDetectLocalServers()}
+                    disabled={localServersChecking}
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#57506E] transition-colors hover:bg-white hover:text-[#181426] disabled:opacity-40"
+                  >
+                    {localServersChecking ? (
+                      <Loader2 size={12} className="animate-spin" />
+                    ) : (
+                      <RefreshCw size={12} />
+                    )}
+                  </button>
+                </Tooltip>
+              </div>
+            </div>
+
+            {probeOpen && (
+              <div className="mb-2 space-y-1.5 rounded-lg border border-[#DFD5FA] bg-white p-2">
+                <input
+                  type="text"
+                  value={probeTarget}
+                  onChange={(e) => setProbeTarget(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleProbeCustomPort();
+                    }
+                  }}
+                  placeholder="输入端口如 8000 / 8080"
+                  spellCheck={false}
+                  className="h-7 w-full rounded-md border border-[#E6E3F0] bg-[#FAF9FE] px-2 text-[11.5px] text-[#181426] outline-none focus:border-[#7C3AED] focus:bg-white"
+                />
+                <button
+                  type="button"
+                  disabled={!probeTarget.trim() || probing}
+                  onClick={() => void handleProbeCustomPort()}
+                  className="inline-flex h-7 w-full items-center justify-center gap-1 rounded-md bg-[#7C3AED] text-[11px] font-semibold text-white transition-colors hover:bg-[#6D28D9] disabled:opacity-45"
+                >
+                  {probing ? <Loader2 size={11} className="animate-spin" /> : <Server size={11} />}
+                  <span>{probing ? '探测中…' : '探测并自动接入'}</span>
+                </button>
+              </div>
+            )}
+
+            {localServers.length === 0 && savedLocalCustomProviders.length === 0 ? (
+              <p className="rounded-lg bg-white/70 px-2.5 py-2 text-[11px] leading-relaxed text-[#8C85A3]">
+                {localServersChecking
+                  ? '正在扫描本机常用推理端口…'
+                  : '未检测到运行中的 LM Studio / oMLX / vLLM / llama.cpp / Ollama。启动服务后点刷新，或点 + 探测自定义端口。'}
+              </p>
+            ) : (
+              <div className="space-y-1">
+                {localServers.map((srv) => {
+                  const active = selectedId === srv.id;
+                  const isDef = activeEngine.provider?.id === srv.id;
+                  return (
+                    <button
+                      key={srv.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedId(srv.id);
+                        // Persist discovered local server cleanly so it stays available everywhere
+                        const cur = providersMap[srv.id];
+                        if (cur && !nativeSettings.providers?.[srv.id]) {
+                          void updateProvider(cur);
+                        }
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors ${
+                        active
+                          ? 'bg-white text-[#181426] shadow-2xs ring-1 ring-[#C4B5FD]'
+                          : 'text-[#57506E] hover:bg-white/70 hover:text-[#181426]'
+                      }`}
+                    >
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${
+                          srv.needsKey && !keyState[srv.id] ? 'bg-[#F59E0B]' : 'bg-[#10B981]'
+                        }`}
+                      />
+                      <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+                        {srv.name}
+                      </span>
+                      <span className="shrink-0 text-[10px] text-[#8C85A3]">
+                        {isDef
+                          ? '默认'
+                          : srv.models.length > 0
+                            ? `${srv.models.length} 模型`
+                            : srv.needsKey
+                              ? '需 Key'
+                              : '在线'}
+                      </span>
+                    </button>
+                  );
+                })}
+                {savedLocalCustomProviders.map((p) => {
+                  const active = selectedId === p.id;
+                  const isDef = activeEngine.provider?.id === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setSelectedId(p.id)}
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors ${
+                        active
+                          ? 'bg-white text-[#181426] shadow-2xs ring-1 ring-[#C4B5FD]'
+                          : 'text-[#57506E] hover:bg-white/70 hover:text-[#181426]'
+                      }`}
+                    >
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#CBD5E1]" />
+                      <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+                        {p.name}
+                      </span>
+                      <span className="shrink-0 text-[10px] text-[#8C85A3]">
+                        {isDef ? '默认' : '离线'}
                       </span>
                     </button>
                   );

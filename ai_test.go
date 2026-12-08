@@ -168,3 +168,143 @@ func TestNormalizeSettings(t *testing.T) {
 		t.Fatalf("expected AutoCheckUpdate default true")
 	}
 }
+
+func TestOpenAIStreamSSEAndFallback(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/sse/chat/completions":
+			w.Header().Set("Content-Type", "text/event-stream")
+			flusher, _ := w.(http.Flusher)
+			chunks := []string{
+				`data: {"choices":[{"delta":{"content":"# 封面"}}]}`,
+				`data: {"choices":[{"delta":{"content":"标题\n\n==="}}]}`,
+				`data: {"choices":[{"delta":{"content":"\n\n## 第二张"}}]}`,
+				`data: [DONE]`,
+			}
+			for _, c := range chunks {
+				_, _ = w.Write([]byte(c + "\n\n"))
+				if flusher != nil {
+					flusher.Flush()
+				}
+			}
+		case "/json/chat/completions":
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"choices": []map[string]any{
+					{"message": map[string]any{"content": "非流式兜底内容"}},
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	var deltas []string
+	text, err := completeHTTPStream(
+		context.Background(),
+		AIProviderConfig{ID: "deepseek", Name: "DeepSeek", Protocol: "openai", BaseURL: srv.URL + "/sse", Model: "deepseek-chat", NeedsKey: true},
+		"k", "sys", "usr", "", 512,
+		func(d string) { deltas = append(deltas, d) },
+	)
+	if err != nil {
+		t.Fatalf("SSE error: %v", err)
+	}
+	if len(deltas) != 3 || !strings.Contains(text, "# 封面标题") || !strings.Contains(text, "## 第二张") {
+		t.Fatalf("unexpected SSE deltas=%#v text=%q", deltas, text)
+	}
+
+	var fallbackDeltas []string
+	fbText, err := completeHTTPStream(
+		context.Background(),
+		AIProviderConfig{ID: "relay", Name: "Relay", Protocol: "openai", BaseURL: srv.URL + "/json", Model: "gpt-4o", NeedsKey: true},
+		"k", "sys", "usr", "", 512,
+		func(d string) { fallbackDeltas = append(fallbackDeltas, d) },
+	)
+	if err != nil {
+		t.Fatalf("JSON fallback error: %v", err)
+	}
+	if fbText != "非流式兜底内容" || len(fallbackDeltas) != 1 {
+		t.Fatalf("unexpected fallback deltas=%#v text=%q", fallbackDeltas, fbText)
+	}
+}
+
+func TestAnthropicStreamSSEAndClaudeParser(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		lines := []string{
+			`event: content_block_delta`,
+			`data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"第一句"}}`,
+			``,
+			`event: content_block_delta`,
+			`data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"，第二句"}}`,
+			``,
+			`event: message_stop`,
+			`data: {"type":"message_stop"}`,
+			``,
+		}
+		_, _ = w.Write([]byte(strings.Join(lines, "\n")))
+	}))
+	defer srv.Close()
+
+	var chunks []string
+	got, err := completeHTTPStream(
+		context.Background(),
+		AIProviderConfig{ID: "anthropic", Name: "Claude", Protocol: "anthropic", BaseURL: srv.URL, Model: "claude-sonnet-4-5", NeedsKey: true},
+		"ant-key", "sys", "usr", "", 512,
+		func(d string) { chunks = append(chunks, d) },
+	)
+	if err != nil {
+		t.Fatalf("anthropic SSE error: %v", err)
+	}
+	if got != "第一句，第二句" || len(chunks) != 2 {
+		t.Fatalf("unexpected anthropic SSE got=%q chunks=%#v", got, chunks)
+	}
+
+	d, fin, isErr, _ := extractClaudeStreamDelta(`{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"你好"}}}`)
+	if d != "你好" || fin != "" || isErr {
+		t.Fatalf("unexpected claude delta parse: d=%q fin=%q err=%v", d, fin, isErr)
+	}
+	d2, fin2, isErr2, _ := extractClaudeStreamDelta(`{"type":"result","is_error":false,"result":"完整结果"}`)
+	if d2 != "" || fin2 != "完整结果" || isErr2 {
+		t.Fatalf("unexpected claude result parse: d=%q fin=%q err=%v", d2, fin2, isErr2)
+	}
+}
+
+func TestProbeLocalServerAndFrameworkDetection(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/models":
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Server", "llama.cpp")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": []map[string]any{
+					{"id": "qwen4-35b-a3b-q4_k_m", "owned_by": "llamacpp"},
+				},
+			})
+		case "/auth/v1/models":
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"error":{"message":"invalid api key"}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	found, err := probeLocalServer(context.Background(), srv.URL+"/v1", "")
+	if err != nil {
+		t.Fatalf("probeLocalServer error: %v", err)
+	}
+	if found.Framework != "llama.cpp" || len(found.Models) != 1 || found.Models[0] != "qwen4-35b-a3b-q4_k_m" {
+		t.Fatalf("unexpected found server: %#v", found)
+	}
+
+	authFound, err := probeLocalServer(context.Background(), srv.URL+"/auth/v1", "")
+	if err != nil {
+		t.Fatalf("probeLocalServer auth error: %v", err)
+	}
+	if !authFound.NeedsKey {
+		t.Fatalf("expected NeedsKey=true for 401 local server, got %#v", authFound)
+	}
+}

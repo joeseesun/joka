@@ -1692,6 +1692,7 @@ export function CanvasDirectOverlay({
         <CanvasElementLayer
           elements={elements}
           activeTheme={activeTheme}
+          activeFont={activeFont}
           fonts={fonts}
           latinFontId={latinFontId}
           inlineImages={inlineImages}
@@ -2395,6 +2396,7 @@ export function CanvasDirectOverlay({
                   style={{
                     color: rects.inkColor,
                     fontFamily: editorFontStack,
+                    fontWeight: activeFont.weight ?? 400,
                     fontSize: `${editorFontSize}px`,
                     lineHeight: 1.55,
                     textAlign: rects.centerAlign ? 'center' : 'left',

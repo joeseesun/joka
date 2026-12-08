@@ -8,7 +8,7 @@ main.tsx: React 挂载入口，外包错误边界，崩溃时给出「重新加�
 App.tsx: 工作室总协调者，串起偏好、草稿、字体、预览渲染、组图与导出；采用冷瓷紫灰悬浮卡片布局，经 useNativeCapture 接收划词，经 native/bridge 在访达中显示已保存的文件
 StudioHeader.tsx: 悬浮毛玻璃顶栏，含品牌 Logo、划词快捷键胶囊、多段摘录篮状态与一键合成组图/清空、撤销/重做、灵感画廊、随机灵感按钮、更多菜单（含区域截屏离线 OCR）与导出忙碌态控制
 usePosterExport.ts: 导出协调 hook，含防连点重入锁、单图复制/保存、多图文件夹导出、零断行长图智能切片导出（handleSmartSliceExport）与后台静默渲染复制（renderSilentAndCopy）
-usePosterRender.ts: 异步中西文字体加载（含 Visual DNA 西文配对）、降级预览、1×交互降采样直绘 `<canvas>` 零 PNG 编码（含浮动元素图片预加载与 skipElementId 隐藏）与 layoutBlocksRef 输出 hook
+usePosterRender.ts: 异步中西文字体加载（含 Visual DNA 西文配对与已加载字体族 resolvedFont/resolvedFonts 输出供画布原位编辑同步）、降级预览、1×交互降采样直绘 `<canvas>` 零 PNG 编码（含浮动元素图片预加载与 skipElementId 隐藏）与 layoutBlocksRef 输出 hook
 useToast.ts: 支持操作按钮延长停留与鼠标悬停暂停倒计时的通知状态 hook
 useStudioKeyboard.ts: 工作室快捷键、⌘W 隐藏窗口、⌘Z/⇧⌘Z 撤销重做及多图左右键与 1-9 数字直达切页 hook
 AccessBanner.tsx: 仅在划词不可用时出现的悬浮提示条：缺辅助功能权限时引导授权，快捷键被占用时报告原因

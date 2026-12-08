@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Eraser,
   Heart,
   ImagePlus,
   Layers,
@@ -47,6 +48,8 @@ import { CanvasDrawingLayer } from './CanvasDrawingLayer';
 import { CanvasLayersPopover } from './CanvasLayersPopover';
 import { QuickFontPopover } from './QuickFontPopover';
 import { SlideAlbumView } from './SlideAlbumView';
+import { Tooltip } from './ui/Tooltip';
+import { IS_MAC } from '../lib/shortcuts';
 
 interface PosterPreviewProps {
   previewCanvas: HTMLCanvasElement | null;
@@ -160,6 +163,8 @@ interface PosterPreviewProps {
   onChangeTextAlign?: (align: PosterTypography['align']) => void;
   isPureCanvas?: boolean;
   onTogglePureCanvas?: () => void;
+  hasCanvasContent?: boolean;
+  onClearCanvas?: () => void;
   modalOpen?: boolean;
   onDragElementIdChange?: (id: string | null) => void;
   onOpenAssetModal?: () => void;
@@ -253,6 +258,8 @@ export function PosterPreview({
   onChangeTextAlign,
   isPureCanvas = false,
   onTogglePureCanvas,
+  hasCanvasContent = false,
+  onClearCanvas,
   modalOpen = false,
   onDragElementIdChange,
   onOpenAssetModal,
@@ -714,6 +721,22 @@ export function PosterPreview({
               <Square size={10} />
               <span>{isPureCanvas ? '无框中' : '纯净画布'}</span>
             </button>
+          )}
+          {!albumMode && !feedMode && hasCanvasContent && onClearCanvas && (
+            <Tooltip
+              content="清空画布内容（保留主题与字体，支持 ⌘Z 撤销）"
+              shortcut={IS_MAC ? '⇧⌘⌫' : 'Ctrl+Shift+⌫'}
+              side="bottom"
+            >
+              <button
+                type="button"
+                onClick={onClearCanvas}
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-white/80 px-2.5 py-0.5 font-medium text-[#57506E] ring-1 ring-[#E6E3F0]/90 backdrop-blur-md transition-colors hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
+              >
+                <Eraser size={10} />
+                <span>清空</span>
+              </button>
+            </Tooltip>
           )}
         </div>
 
