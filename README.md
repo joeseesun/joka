@@ -63,6 +63,12 @@ Joka 是一个轻量、零云端依赖的桌面文字海报与自由画布工作
 
 ### 最快方式（macOS）
 
+```bash
+brew install --cask joeseesun/tap/joka
+```
+
+或者手动下载安装：
+
 1. 下载对应芯片的 `.dmg`（Apple Silicon 选 `arm64`，Intel 选 `amd64`），打开并将 **Joka.app** 拖入 `/Applications`。
 2. 首次打开后，若顶部提示授权「辅助功能」，点击 **去开启** 在「系统设置 → 隐私与安全性 → 辅助功能」中打开 Joka。
 3. 在任意应用选中文字，按 **⌥⌘P** 即可生成海报。
@@ -150,6 +156,7 @@ JOKA_E2E=1 go test ./internal/grab
 - **Privacy First**: Zero cloud accounts, zero telemetry on your text, and automatic exclusion of password managers and secure fields.
 
 ### Downloads (`v0.8.2`)
+- **macOS (Homebrew, Apple Silicon & Intel)**: `brew install --cask joeseesun/tap/joka`
 - **macOS (Apple Silicon, Developer ID signed & Apple notarized)**: [Joka-0.8.2-arm64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.2-arm64.dmg)
 - **macOS (Intel x86_64, Developer ID signed & Apple notarized)**: [Joka-0.8.2-amd64.dmg](https://joka.qiaomu.ai/downloads/Joka-0.8.2-amd64.dmg)
 - **Windows x64 (Preview, unsigned executable)**: [Joka-0.8.2-windows-amd64.zip](https://joka.qiaomu.ai/downloads/Joka-0.8.2-windows-amd64.zip) *(Supports the full local freeform canvas studio, per-slide isolation, Markdown text boxes, 4 bundled offline CJK fonts, streaming AI & local LLM server auto-discovery via paste/typing; global cross-app shortcut capture is macOS-only.)*
